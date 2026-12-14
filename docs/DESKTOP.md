@@ -64,12 +64,22 @@ for a phone to reach, so its links open **the intern link page** instead: the sa
 `firebase.json`). The two meet in Keystone's Firebase (`client/src/internLink.ts`):
 
 - **What the link shows.** After each saved version, any computer with Onboard open publishes each open link's view
-  (what Onboard's own `GET /api/submit/<token>` answers) to `keystone/apg/isys_links/<token>`, with its expiry, and
-  removes the documents of links that were turned off, expired or archived (`desktop/onboard/links.ts`). The page reads
-  that one document, signed in as nobody: the random token in the address is what opens it, as on the office computer,
-  and only until it expires. Nobody but a member lists the links.
+  (what Onboard's own `GET /api/submit/<token>` answers) to `keystone/apg/isys_links/<token>`, with the intern's email
+  address and the link's expiry. It removes the documents of links that were turned off, expired or archived
+  (`desktop/onboard/links.ts`). A link is made only once the intern's record has an email address.
+- **Signing in.** Having the link opens nothing. The page asks for the intern's email address and Firebase emails a
+  sign-in link to it (`client/src/link/SignIn.tsx`). Signed in with the address on the record, the intern reads that
+  one document until the link expires; any other address, or none, is refused by Keystone's rules. The page never says
+  whether an address is the one HR has. The intern stays signed in on that phone until **Sign out**, and the email field
+  shows the address they signed in with, read-only.
+- **A password made beforehand is no use.** Anyone can make a Firebase account with a password for someone else's
+  address, and once its owner verifies it with a sign-in link, that password would sign in as them. So each time an
+  intern signs in from an emailed link, the page gives the account a random password nobody knows, which also ends the
+  account's other sessions. Keystone's rules never open a link to a Keystone member, so this never touches a member's
+  account.
 - **What the intern sends** goes to that link's inbox, `isys_links/<token>/inbox/<id>`, with its files in Storage under
-  `keystone/apg/intake/<token>/`. The intern can add requests while the link is open; they can never read them back.
+  `keystone/apg/intake/<token>/`. The signed-in intern can add requests while the link is open; they can never read them
+  back.
   The page shows the change as Onboard would make it straight away, kept on the phone until it is in.
 - **Taking it in.** Any computer with Onboard open claims each request (one computer at a time), runs it through
   Onboard's own submit routes, exactly as the office server would take it from the phone, then records it as received,
@@ -98,7 +108,10 @@ other APG apps.
 2. Keystone's `firestore.rules` and `storage.rules` with the `isys_…` and `intake` rules must be published to the
    project (`firebase deploy --only firestore:rules,storage` from Keystone), or every save is refused.
 3. The intern link page must be on the project's Hosting (`npm run deploy:link`, with the same `VITE_FIREBASE_*`
-   variables as the release), or links made in the app open nothing.
+   variables as the release), or links made in the app open nothing. Its sign-in needs **Email link (passwordless
+   sign-in)** switched on under Authentication › Sign-in method › Email/Password, and the Hosting address
+   (`apg-keystone.web.app`) among Authentication's authorized domains (a project's own Hosting addresses are by
+   default).
 4. Push a tag: `git tag v0.2.0 && git push origin v0.2.0`. `.github/workflows/release.yml` builds Windows and both Macs
    and publishes the release once all three installers are attached.
 
@@ -118,7 +131,8 @@ builds the installer for this computer. Linux needs WebKitGTK (`libwebkit2gtk-4.
 
 Onboard and Certify also need `VITE_FIREBASE_STORAGE_EMULATOR=127.0.0.1:9199` with the emulators. For interns' links,
 serve the link page with `npm run dev:link -w client` (port 5184, the same variables) and start the desktop pages with
-`VITE_INTERN_LINK_URL=http://localhost:5184`.
+`VITE_INTERN_LINK_URL=http://localhost:5184`. The Auth emulator sends no email: the sign-in links it would have sent
+are listed at `http://127.0.0.1:9099/emulator/v1/projects/<project>/oobCodes`.
 
 `npm test` runs the in-page servers' tests (`client/src/desktop/test/`): the Express stand-in, saving to Firebase and
 replaying on a newer version, the link requests, and Onboard's server tests again on sql.js.

@@ -1,0 +1,12 @@
+/* The intern link page's sign-in (SignIn.tsx): the address form inside the message panel, and the bar that says who is
+   signed in above the submit screens. */
+.link-sign-in { display: grid; gap: 14px; width: 100%; max-width: 380px; margin-top: 6px; text-align: left; }
+.link-sign-in .btn { width: 100%; min-height: 44px; justify-content: center; }
+.link-sign-in .input { min-height: 44px; }
+.submit-message .btn-outline { min-height: 44px; }
+
+.link-account { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 760px; margin: 0 auto; padding: 4px 16px 0; color: var(--muted); font-size: .8125rem; }
+.link-account > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-account strong { color: var(--ink); font-weight: 600; }
+.link-account .btn { flex: none; }
+.link-account .btn { min-height: 44px; }

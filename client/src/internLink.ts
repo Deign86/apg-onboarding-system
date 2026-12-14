@@ -13,12 +13,16 @@ import {
  * no server is on the office network for an intern's phone to reach, so a link opens a page on Keystone's Firebase
  * Hosting instead, and the two meet in Keystone's Firebase:
  *
- *   keystone/apg/isys_links/{token}            what the link shows: the view Onboard's own submit route answers, its
- *                                               expiry, and which of the intern's requests HR's app has taken in.
- *                                               Anyone holding the link reads it until it expires; members write it.
+ *   keystone/apg/isys_links/{token}            what the link shows: the view Onboard's own submit route answers, the
+ *                                               intern's email address, its expiry, and which of the intern's
+ *                                               requests HR's app has taken in. Only the intern reads it, signed in
+ *                                               with that address from an emailed link, until it expires; members
+ *                                               write it.
  *   keystone/apg/isys_links/{token}/inbox/{id} a request the intern made on the page, as Onboard's submit route would
- *                                               take it. Anyone holding an open link adds one; only members read them.
- *   keystone/apg/intake/{token}/{file}         a file sent with one (Firebase Storage): written once, read by members.
+ *                                               take it. The signed-in intern adds one while the link is open; only
+ *                                               members read them.
+ *   keystone/apg/intake/{token}/{file}         a file sent with one (Firebase Storage): written once by the signed-in
+ *                                               intern, read by members.
  *
  * Any computer with Onboard open takes each request in through Onboard's own submit routes, then removes it and its
  * files. Keystone's firestore.rules and storage.rules hold the rules (docs/adr/0071 there).
@@ -30,12 +34,23 @@ export const intakePath = (token: string, name: string) => `keystone/apg/intake/
 /** A link's token: what intern_links.token holds (records.ts › internForToken checks the same). */
 export const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
 
+/**
+ * The address an intern signs in with, as the link document keeps it and Keystone's rules compare it with the signed-in
+ * account's: trimmed and in lower case, or null when the record has none that could receive a sign-in link.
+ */
+export function linkEmail(email: string | null | undefined): string | null {
+  const address = String(email ?? '').trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(address) && address.length <= 254 ? address : null;
+}
+
 /** How many of the intern's requests the link document remembers as taken in or refused. */
 export const REMEMBERED = 50;
 
 export interface LinkDocument {
   /** The SubmissionView as JSON. */
   view: string;
+  /** The intern's email address, as linkEmail writes it: the one the page signs them in with. */
+  email: string;
   /** When the link stops working (a Firestore Timestamp: the rules compare it with the time of a request). */
   expiresAt: { toMillis(): number };
   updatedAt: unknown;

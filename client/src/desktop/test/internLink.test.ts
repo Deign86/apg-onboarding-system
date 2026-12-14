@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SubmissionView } from '@apg/shared';
-import { expectedView, inboxRoute, methodOf } from '../../internLink.ts';
+import { expectedView, inboxRoute, linkEmail, methodOf } from '../../internLink.ts';
 
 const TOKEN = 'UWsijRrMciIPmAjXj0OiZC68qxWrMDDm';
 
@@ -45,5 +45,15 @@ describe("an intern link's requests", () => {
     // The view it started from is left as it was.
     expect(view().requirements[0].submitted).toBe(false);
     expect(details.requirements[0].submitted).toBe(false);
+  });
+
+  it("sign in with the address on the intern's record, as Keystone's rules compare it", () => {
+    expect(linkEmail('  Juan.DelaCruz@Example.com ')).toBe('juan.delacruz@example.com');
+    // No address, or one no sign-in link could reach: no link is published.
+    expect(linkEmail('')).toBeNull();
+    expect(linkEmail(null)).toBeNull();
+    expect(linkEmail('juan delacruz@example.com')).toBeNull();
+    expect(linkEmail('juan@example')).toBeNull();
+    expect(linkEmail(`${'a'.repeat(250)}@example.com`)).toBeNull();
   });
 });

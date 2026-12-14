@@ -108,6 +108,8 @@ async function send(token: string, method: string, path: string, request: Reques
     const text = await request.text();
     body = text ? (JSON.parse(text) as Record<string, unknown>) : {};
   }
+  // The intern signed in with the address on their record, so it is the one sent (the page shows it read-only).
+  if (route.kind === 'profile' && 'email' in body) body.email = view.profile.email;
   const sentBody = JSON.stringify(body);
   if (sentBody.length > 20_000) return json(413, { error: 'That is too long to send.' });
 

@@ -29,6 +29,7 @@ import { ApiError, api, errorMessage, uploadWithProgress } from '../api.ts';
 import { Brand, formatTimestamp } from '../components/ui.tsx';
 import { useUnsavedWarning } from '../components/Dialog.tsx';
 import { WorkDaysPicker } from '../components/WorkDaysPicker.tsx';
+import { signedInAs } from '../place.ts';
 import { useToast } from '../toasts.tsx';
 import './submit.css';
 
@@ -227,6 +228,8 @@ function DetailsStep({
   const input = (spec: FieldSpec) => {
     const id = `submit-${spec.key}`;
     const message = visibleError(spec.key);
+    // On the intern link page the intern signed in with their email address, so it stays the one HR has.
+    const locked = spec.key === 'email' && Boolean(signedInAs());
     return (
       <div key={spec.key} className={`field submit-field s-${spec.span}`}>
         <label htmlFor={id}>
@@ -241,11 +244,17 @@ function DetailsStep({
           autoComplete={spec.autoComplete}
           placeholder={spec.placeholder}
           value={values[spec.key] ?? ''}
+          readOnly={locked}
           aria-invalid={Boolean(message)}
-          aria-describedby={message ? `${id}-error` : undefined}
+          aria-describedby={message ? `${id}-error` : locked ? `${id}-locked` : undefined}
           onChange={(event) => set(spec.key, event.target.value)}
           onBlur={() => leave(spec)}
         />
+        {locked ? (
+          <span id={`${id}-locked`} className="field-hint">
+            You signed in with this address. To use another one, ask APG HR.
+          </span>
+        ) : null}
         <span id={`${id}-error`}>
           <FieldError message={message} />
         </span>

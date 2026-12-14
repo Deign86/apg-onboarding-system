@@ -6,10 +6,12 @@ import { answerInThePage } from '../place.ts';
 import { RouterProvider } from '../router.tsx';
 import { ToastProvider, useToast } from '../toasts.tsx';
 import '../styles.css';
+import { SignIn } from './SignIn.tsx';
 import { REFUSED_EVENT, answerLinkRequests } from './backend.ts';
 
 // The intern link page, on Keystone's Firebase Hosting: an intern's private link (/submit/<token>) opens Onboard's own
-// submit screens, answered from the link's documents in Keystone's Firebase (backend.ts). Nothing else is here.
+// submit screens once the intern has signed in with their email address (SignIn.tsx), answered from the link's
+// documents in Keystone's Firebase (backend.ts). Nothing else is here.
 answerInThePage();
 answerLinkRequests();
 applySavedTextSize();
@@ -41,7 +43,13 @@ createRoot(document.getElementById('root')!).render(
     <RouterProvider>
       <ToastProvider>
         <Refusals />
-        {token ? <SubmitPage token={token} /> : <NoLink />}
+        {token ? (
+          <SignIn token={token}>
+            <SubmitPage token={token} />
+          </SignIn>
+        ) : (
+          <NoLink />
+        )}
       </ToastProvider>
     </RouterProvider>
   </StrictMode>,

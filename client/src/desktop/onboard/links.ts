@@ -12,7 +12,7 @@ import {
   setDoc,
 } from 'firebase/firestore';
 import { deleteObject, getBytes, ref } from 'firebase/storage';
-import { INBOX, type InboxItem, LINKS, type LinkDocument, REMEMBERED, TOKEN, inboxRoute, methodOf } from '../../internLink.ts';
+import { INBOX, type InboxItem, LINKS, type LinkDocument, REMEMBERED, TOKEN, inboxRoute, linkEmail, methodOf } from '../../internLink.ts';
 import { open } from '../cloud.ts';
 import type { FileReader, Router } from '../server/express.ts';
 import { answer, toLocalRequest } from '../server/host.ts';
@@ -21,8 +21,9 @@ import type { SqliteDb } from '../server/sqlite.ts';
 /**
  * Interns' links in the desktop app (internLink.ts has the layout). While Onboard is open, this computer:
  *
- * - **publishes** each open link's view, as Onboard's own `GET /submit/<token>` answers it, after every version it opens
- *   or saves, and removes the documents of links that closed (expired, turned off, archived intern);
+ * - **publishes** each open link's view, as Onboard's own `GET /submit/<token>` answers it, with the intern's email
+ *   address, which the link page signs them in with, after every version it opens or saves; and removes the documents
+ *   of links that closed (expired, turned off, archived intern) or whose intern has no email address to sign in with;
  * - **takes in** what interns sent on the link page: each request is claimed (so two computers never take it twice),
  *   run through Onboard's submit routes like any request in the page, and then removed with its files.
  *
@@ -47,10 +48,11 @@ export interface LinkParts {
 interface Active {
   token: string;
   expiresAt: string;
+  email: string;
 }
 
 export class InternLinks {
-  /** What was last published for each token (the view's JSON), so only changes are written. */
+  /** What was last published for each token (the email and the view's JSON), so only changes are written. */
   private published = new Map<string, string>();
   private listed = false;
   private latest: Uint8Array | null = null;
@@ -88,37 +90,41 @@ export class InternLinks {
     const cloud = open();
     const links = collection(cloud.company, LINKS);
     if (!this.listed) {
-      for (const found of (await getDocs(links)).docs) this.published.set(found.id, String((found.data() as Partial<LinkDocument>).view ?? ''));
+      for (const found of (await getDocs(links)).docs) {
+        const data = found.data() as Partial<LinkDocument>;
+        this.published.set(found.id, `${data.email ?? ''}\n${data.view ?? ''}`);
+      }
       this.listed = true;
     }
     const db = this.parts.openCopy(bytes);
-    const views = new Map<string, { view: string; expiresAt: string }>();
+    const views = new Map<string, { view: string; expiresAt: string; email: string }>();
     try {
       const active = db
         .prepare(
-          `SELECT l.token AS token, l.expires_at AS expiresAt FROM intern_links l JOIN interns i ON i.id = l.intern_id
+          `SELECT l.token AS token, l.expires_at AS expiresAt, i.email AS email FROM intern_links l JOIN interns i ON i.id = l.intern_id
            WHERE l.revoked_at IS NULL AND l.expires_at > :now AND i.archived_at IS NULL`,
         )
         .all({ now: new Date().toISOString() }) as unknown as Active[];
       const app = this.parts.routes(db);
       for (const link of active) {
-        if (!TOKEN.test(link.token)) continue;
+        const email = linkEmail(link.email);
+        if (!TOKEN.test(link.token) || !email) continue;
         const request = await toLocalRequest(new Request(`http://page.desktop/api/submit/${link.token}`), '');
         const response = await answer(app, request, this.parts.readFile);
-        if (response.ok) views.set(link.token, { view: await response.text(), expiresAt: link.expiresAt });
+        if (response.ok) views.set(link.token, { view: await response.text(), expiresAt: link.expiresAt, email });
       }
     } finally {
       db.close();
     }
 
-    for (const [token, { view, expiresAt }] of views) {
-      if (this.published.get(token) === view) continue;
+    for (const [token, { view, expiresAt, email }] of views) {
+      if (this.published.get(token) === `${email}\n${view}`) continue;
       await setDoc(
         doc(links, token),
-        { view, expiresAt: Timestamp.fromDate(new Date(expiresAt)), updatedAt: serverTimestamp() },
+        { view, email, expiresAt: Timestamp.fromDate(new Date(expiresAt)), updatedAt: serverTimestamp() },
         { merge: true },
       );
-      this.published.set(token, view);
+      this.published.set(token, `${email}\n${view}`);
     }
     for (const token of [...this.published.keys()]) {
       if (views.has(token)) continue;

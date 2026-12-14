@@ -28,6 +28,18 @@ export function answerInThePage(): void {
   inPage = true;
 }
 
+let signedIn: string | null = null;
+
+/** The intern link page (src/link): the address the intern signed in with, which their record's email must stay. */
+export function signInAs(email: string | null): void {
+  signedIn = email;
+}
+
+/** The address the intern signed in with on the intern link page, or null anywhere else. */
+export function signedInAs(): string | null {
+  return signedIn;
+}
+
 /** Whether `/api` requests are answered in the page (only fetch reaches them there, not XMLHttpRequest). */
 export function answeredInThePage(): boolean {
   return desktop || inPage;

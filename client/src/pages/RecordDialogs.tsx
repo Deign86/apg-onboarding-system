@@ -7,6 +7,7 @@ import { Pager, usePaging } from '../components/Pager.tsx';
 import { QrCode, downloadQrPng } from '../components/QrCode.tsx';
 import { QrBigView } from '../components/QrBigView.tsx';
 import { LoadFailed, formatTimestamp, useLoad } from '../components/ui.tsx';
+import { linkEmail } from '../internLink.ts';
 import { inDesktopApp, internLinkPage } from '../place.ts';
 import { Link } from '../router.tsx';
 import { useSession } from '../session.tsx';
@@ -129,6 +130,18 @@ export function LinkDialog({
   const link = record.link;
   const active = Boolean(link && !link.revoked && !link.expired);
   const base = linkBase(settings?.linkBaseUrl);
+  // In the desktop app the link page signs the intern in with the email address on their record, so it needs one.
+  const signInEmail = inDesktopApp() ? linkEmail(record.profile.email) : null;
+  const needsEmail = inDesktopApp() && !signInEmail;
+  const emailNotice = needsEmail ? (
+    <div className="notice is-warning" style={{ marginBottom: 12 }}>
+      <TriangleAlert />
+      <span>
+        Add {record.profile.firstName}'s email address first, with Edit profile. The link page asks them to sign in with it, so
+        nobody else who gets the link can open their details.
+      </span>
+    </div>
+  ) : null;
   const url = link ? `${base}/submit/${link.token}` : '';
   const initialMessage = link
     ? reminderMessage({ profile: record.profile, requirements: record.requirements, url, linkExpiresOn: officeDay(link.expiresAt), reviewsToSend: reviewPlacesToSend(record.reviews) })
@@ -207,7 +220,7 @@ export function LinkDialog({
             <button type="button" className="btn btn-outline" onClick={onClose}>
               Cancel
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => void make()} disabled={busy || record.archived}>
+            <button type="button" className="btn btn-primary" onClick={() => void make()} disabled={busy || record.archived || needsEmail}>
               {busy ? 'Working…' : 'Make link'}
             </button>
           </>
@@ -221,6 +234,7 @@ export function LinkDialog({
         </div>
       ) : active && link ? (
         <>
+          {emailNotice}
           {record.submittedAt ? (
             <div className="notice is-success" style={{ marginBottom: 12 }}>
               <CircleCheck />
@@ -249,7 +263,9 @@ export function LinkDialog({
                   </button>
                 </div>
                 <span className="field-hint">
-                  Works until {formatDateLong(officeDay(link.expiresAt))} · {link.lastUsedAt ? `last opened ${formatTimestamp(link.lastUsedAt)}` : 'not opened yet'}
+                  {signInEmail
+                    ? `Works until ${formatDateLong(officeDay(link.expiresAt))} · ${record.profile.firstName} signs in on it with ${signInEmail}`
+                    : `Works until ${formatDateLong(officeDay(link.expiresAt))} · ${link.lastUsedAt ? `last opened ${formatTimestamp(link.lastUsedAt)}` : 'not opened yet'}`}
                 </span>
               </div>
             </div>
@@ -292,7 +308,7 @@ export function LinkDialog({
               <p className="field-hint">Make a new link if the old one was shared by mistake or is about to stop working. The current link stops working.</p>
               <div className="link-options-row">
                 {daysPicker}
-                <button type="button" className="btn btn-outline btn-small" onClick={() => void make()} disabled={busy}>
+                <button type="button" className="btn btn-outline btn-small" onClick={() => void make()} disabled={busy || needsEmail}>
                   {busy ? 'Working…' : 'Make a new link'}
                 </button>
                 <button type="button" className="btn btn-danger-text btn-small" onClick={() => setConfirmOff(true)} disabled={busy}>
@@ -304,6 +320,7 @@ export function LinkDialog({
         </>
       ) : (
         <>
+          {emailNotice}
           {link ? (
             <p style={{ marginBottom: 12, color: 'var(--muted)' }}>
               {link.revoked ? 'The last link was turned off.' : `The last link stopped working on ${formatDateLong(officeDay(link.expiresAt))}.`}

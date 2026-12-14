@@ -155,7 +155,8 @@ picture for the batch).
 - An intern's answer fills the record only where it is empty; where HR already set something else, it waits for HR.
 - What interns do through their links rings the **bell** at the top right of Onboard, per HR account.
 - In the desktop app, links open the intern link page on Keystone's Firebase Hosting, since no server there is on the
-  office network ([docs/DESKTOP.md › Intern links](docs/DESKTOP.md#intern-links)).
+  office network. There the intern signs in first, from a link emailed to the address on their record, so having the
+  link alone shows nothing ([docs/DESKTOP.md › Intern links](docs/DESKTOP.md#intern-links)).
 
 ### Google reviews before the certificate
 
