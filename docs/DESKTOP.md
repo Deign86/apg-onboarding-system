@@ -50,9 +50,9 @@ other APG apps.
 
 ## Releasing
 
-1. Once, in this repository's Settings › Secrets and variables › Actions › **Variables**, set `VITE_FIREBASE_API_KEY`,
-   `VITE_FIREBASE_PROJECT_ID` and `VITE_FIREBASE_APP_ID` to the same values as Keystone's (and
-   `VITE_FIREBASE_AUTH_DOMAIN` if Keystone sets it). They name the project and are not secrets.
+1. The release builds against Keystone's project, `apg-keystone`, with the web config of Keystone's web app written in
+   `.github/workflows/release.yml`. It names the project and is not a secret. To build against another project, set
+   repository variables of the same names (Settings › Secrets and variables › Actions › **Variables**).
 2. Keystone's `firestore.rules` with the `isys_progress` rules must be published to the project
    (`firebase deploy --only firestore:rules` from Keystone), or every save is refused.
 3. Push a tag: `git tag v0.1.0 && git push origin v0.1.0`. `.github/workflows/release.yml` builds Windows and both Macs

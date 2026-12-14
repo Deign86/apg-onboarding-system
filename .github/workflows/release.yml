@@ -4,9 +4,10 @@
 #
 # Release by pushing a tag: git tag v0.2.0 && git push origin v0.2.0. The tag names the version.
 #
-# The app opens Keystone's Firebase project, named by the repository variables VITE_FIREBASE_API_KEY,
-# VITE_FIREBASE_PROJECT_ID and VITE_FIREBASE_APP_ID (Settings › Secrets and variables › Actions › Variables), the same
-# values as Keystone's. They name the project and are not secrets.
+# The app opens Keystone's Firebase project, apg-keystone, through Keystone's web app. Its web config is written below:
+# it names the project, ships inside every Keystone build and is not a secret (Firebase security is firestore.rules and
+# the members list, not this key). A repository variable of the same name (Settings › Secrets and variables › Actions ›
+# Variables) takes its place, to point a build at another project.
 name: Release
 
 on:
@@ -22,10 +23,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
-  VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
-  VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
-  VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+  VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY || 'AIzaSyCZEfkAEwHei92MB5YcKlyzFrnUlgo_cgc' }}
+  VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || 'apg-keystone' }}
+  VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || '1:805218421384:web:662d1ddb7bfc8181592d3d' }}
+  VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN || 'apg-keystone.firebaseapp.com' }}
 
 jobs:
   # One draft release for the tag, so the three builds attach to the same one.
@@ -40,7 +41,7 @@ jobs:
         run: |
           for name in VITE_FIREBASE_API_KEY VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_APP_ID; do
             if [ -z "${!name}" ]; then
-              echo "::error::The repository variable $name is not set. The app could not open APG's records without it."
+              echo "::error::$name is empty. The app could not open APG's records without it."
               exit 1
             fi
           done
