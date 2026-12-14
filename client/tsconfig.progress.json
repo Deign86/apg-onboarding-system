@@ -1,10 +1,16 @@
 {
-  "//": "APG Daily Progress's screens (src/progress), checked with the settings they were written under in apg-daily-progress-report.",
+  "//": "APG Daily Progress's screens (src/progress) and the desktop app that opens them (src/desktop), checked with the settings they were written under in apg-daily-progress-report.",
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
-    "types": ["vite/client"],
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [
+      "vite/client"
+    ],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "skipLibCheck": true,
     "moduleResolution": "bundler",
     "strict": true,
@@ -14,5 +20,9 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src/progress", "src/vite-env.d.ts"]
+  "include": [
+    "src/progress",
+    "src/desktop",
+    "src/vite-env.d.ts"
+  ]
 }

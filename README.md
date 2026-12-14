@@ -262,6 +262,13 @@ What changed in bringing it in:
   the code. This is the `claude/drive-sync` branch's design, with this server in place of Google Drive.
 - **One sign-in.** The same HR accounts as Onboard and Certify, through Onboard, as Certify does.
 
+## APG Intern Systems, the desktop app
+
+The interns' systems as one program on each computer, like the other APG apps Keystone opens: installed from this
+repository's releases, signed in with a Keystone account, its records in Keystone's Firebase project, so every computer
+with it opens the same ones and no office computer has to be on. APG Daily Progress is in it now; Onboard and Certify
+move in next. Keystone's Intern Systems shortcut installs, opens and updates it. See [docs/DESKTOP.md](docs/DESKTOP.md).
+
 ## How the apps work together
 
 ```text

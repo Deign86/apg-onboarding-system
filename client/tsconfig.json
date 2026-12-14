@@ -23,6 +23,7 @@
     "src"
   ],
   "exclude": [
-    "src/progress"
+    "src/progress",
+    "src/desktop"
   ]
 }

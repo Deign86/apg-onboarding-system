@@ -148,6 +148,11 @@ Goal: two apps that run apart and talk only through a small API. HR sees two app
 
 ### Step 4 — Where the apps run (decide before real use)
 
+**Decided 2026-12-14:** neither below. The systems become one desktop app, APG Intern Systems, modelled on the other APG
+apps: installed on each computer from this repository's releases, signed in with a Keystone account, its records in
+Keystone's Firebase, opened and updated by Keystone's Intern Systems shortcut. APG Daily Progress is in it first;
+Onboard and Certify follow. See [DESKTOP.md](DESKTOP.md).
+
 - **Office PC (recommended first):** both apps on the office computer, reached on the office network; Keystone's
   shortcuts open their addresses. Intern links then work only on the office Wi-Fi.
 - **Interns opening links from home:** put the office PC behind HTTPS (for example a Cloudflare Tunnel) or move the two

@@ -1,0 +1,124 @@
+# Builds APG Intern Systems, the desktop app (src-tauri), and publishes its installers as a GitHub release: the Windows
+# setup program and a Mac disk image for each chip. Keystone's shortcut fetches the right one for the computer from the
+# latest release, and shows "Update to …" when the installed copy is older (Keystone docs/adr/0029, 0035, 0070).
+#
+# Release by pushing a tag: git tag v0.2.0 && git push origin v0.2.0. The tag names the version.
+#
+# The app opens Keystone's Firebase project, apg-keystone, through Keystone's web app. Its web config is written below:
+# it names the project, ships inside every Keystone build and is not a secret (Firebase security is firestore.rules and
+# the members list, not this key). A repository variable of the same name (Settings › Secrets and variables › Actions ›
+# Variables) takes its place, to point a build at another project.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY || 'AIzaSyCZEfkAEwHei92MB5YcKlyzFrnUlgo_cgc' }}
+  VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || 'apg-keystone' }}
+  VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || '1:805218421384:web:662d1ddb7bfc8181592d3d' }}
+  VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN || 'apg-keystone.firebaseapp.com' }}
+
+jobs:
+  # One draft release for the tag, so the three builds attach to the same one.
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      release_id: ${{ steps.draft.outputs.release_id }}
+      version: ${{ steps.draft.outputs.version }}
+    steps:
+      - name: Check the Firebase project is named
+        run: |
+          for name in VITE_FIREBASE_API_KEY VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_APP_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is empty. The app could not open APG's records without it."
+              exit 1
+            fi
+          done
+
+      - name: Make the draft release
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::A release tag is v and three numbers, such as v0.2.0, not $TAG."
+            exit 1
+          fi
+          id=$(gh api "repos/${{ github.repository }}/releases" -f tag_name="$TAG" -f name="APG Intern Systems $TAG" -F draft=true -q .id)
+          echo "release_id=$id" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: draft
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: ''
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.target || matrix.os }}
+
+      - name: Install
+        run: npm ci
+
+      # The app's version is the tag's (tauri.conf.json reads it from package.json).
+      - name: Stamp the version
+        shell: bash
+        env:
+          VERSION: ${{ needs.draft.outputs.version }}
+        run: npm pkg set version="$VERSION"
+
+      - name: Build and attach to the release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          releaseId: ${{ needs.draft.outputs.release_id }}
+          args: ${{ matrix.args }}
+
+  # Published only once every installer is attached, so Keystone never sees a release missing one.
+  publish:
+    needs: [draft, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PATCH "repos/${{ github.repository }}/releases/${{ needs.draft.outputs.release_id }}" -F draft=false -f make_latest=true

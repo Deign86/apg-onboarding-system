@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { type Plugin, defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -31,6 +32,9 @@ export default defineConfig({
   appType: 'mpa',
   // Its own pre-bundle folder, so the two dev servers never rebuild the same one at once.
   cacheDir: 'node_modules/.vite-progress',
+  // Daily Progress's files under their own settings (tsconfig.progress.json), not Onboard's verbatimModuleSyntax, which
+  // the dev server would otherwise read from tsconfig.json and refuse their type imports with.
+  esbuild: { tsconfigRaw: readFileSync(new URL('./tsconfig.progress.json', import.meta.url), 'utf8') },
   server: {
     port: 5182,
     strictPort: true,

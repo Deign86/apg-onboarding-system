@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "description": "APG Onboard (intern profiles, requirements, hours, ID cards, intern links, schools), APG Certify (certificates: Completion, awards, custom) and APG Daily Progress (the interns' daily work and its reports), three apps that talk through a small bridge.",
+  "description": "APG Onboard (intern profiles, requirements, hours, ID cards, intern links, schools), APG Certify (certificates: Completion, awards, custom) and APG Daily Progress (the interns' daily work and its reports), three apps that talk through a small bridge; and APG Intern Systems, the desktop app on Keystone's Firebase.",
   "workspaces": [
     "shared",
     "server",
@@ -21,9 +21,14 @@
     "move-certificates": "npm run move-from-onboard -w certify",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w certify && npm run typecheck -w progress && npm run typecheck -w client",
     "test": "npm run test -w shared && npm run test -w server && npm run test -w certify && npm run test -w progress",
-    "start:progress": "npm run start -w progress"
+    "start:progress": "npm run start -w progress",
+    "desktop": "tauri dev",
+    "build:desktop": "tauri build"
   },
   "engines": {
     "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
   }
 }
