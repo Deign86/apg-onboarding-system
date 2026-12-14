@@ -55,7 +55,7 @@ other APG apps.
    repository variables of the same names (Settings › Secrets and variables › Actions › **Variables**).
 2. Keystone's `firestore.rules` with the `isys_progress` rules must be published to the project
    (`firebase deploy --only firestore:rules` from Keystone), or every save is refused.
-3. Push a tag: `git tag v0.1.0 && git push origin v0.1.0`. `.github/workflows/release.yml` builds Windows and both Macs
+3. Push a tag: `git tag v0.1.1 && git push origin v0.1.1`. `.github/workflows/release.yml` builds Windows and both Macs
    and publishes the release once all three installers are attached.
 
 ## Developing
