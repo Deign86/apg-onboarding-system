@@ -27,6 +27,7 @@ env:
   VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || 'apg-keystone' }}
   VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || '1:805218421384:web:662d1ddb7bfc8181592d3d' }}
   VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN || 'apg-keystone.firebaseapp.com' }}
+  VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET || 'apg-keystone.firebasestorage.app' }}
 
 jobs:
   # One draft release for the tag, so the three builds attach to the same one.

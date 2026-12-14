@@ -4,6 +4,7 @@ import { type ActivityLogPage, type AppSettings, HR_ROLES, type HrRole, type HrU
 import { ApiError, api, errorMessage } from '../api.ts';
 import { appUrl } from '../apps.ts';
 import { ConfirmDialog, Dialog } from '../components/Dialog.tsx';
+import { inDesktopApp } from '../place.ts';
 import { HelpTip } from '../components/HelpTip.tsx';
 import { Pager, usePaging } from '../components/Pager.tsx';
 import { backFromSettings, formatTimestamp, LargerTextSetting, LoadFailed, Shell, useLoad } from '../components/ui.tsx';
@@ -300,88 +301,102 @@ export function SettingsPage() {
       <form id="settings-form" onSubmit={save} noValidate />
       <div className="settings-grid">
         <div>
-          <section className="panel paged-panel" aria-labelledby="accounts-heading" data-paged>
-            <div className="panel-head">
-              <div>
-                <h2 id="accounts-heading">
-                  HR accounts
-                  <HelpTip label="About admin and staff accounts">Admins can do everything. Staff do the daily work but cannot delete records or change Settings.</HelpTip>
-                </h2>
+          {inDesktopApp() ? (
+            <section className="panel" aria-labelledby="accounts-heading">
+              <div className="panel-head">
+                <div>
+                  <h2 id="accounts-heading">Accounts</h2>
+                </div>
               </div>
-              {isAdmin ? (
-                <button type="button" className="btn btn-outline btn-small" onClick={() => setDialog({ kind: 'add' })}>
-                  <UserPlus aria-hidden />
-                  Add account
-                </button>
-              ) : null}
-            </div>
-            {usersLoad.result.state === 'failed' ? <LoadFailed error={usersLoad.result.error} onRetry={usersLoad.reload} /> : null}
-            {usersLoad.result.state === 'ready' ? (
-              <ul className="activity-list">
-                {accounts.rows.map((user) => (
-                  <li key={user.id} className="account-row">
-                    <span>
-                      <span className="actor" style={{ color: 'var(--ink)' }}>
-                        {user.name}
-                        {user.id === me.id ? <span style={{ color: 'var(--quiet)', fontWeight: 500 }}> (you)</span> : null}
-                        <span className={`role-badge is-${user.role}`}>
-                          {user.role === 'admin' ? <ShieldCheck aria-hidden /> : null}
-                          {user.role === 'admin' ? 'Admin' : 'Staff'}
+              <p className="field-hint">
+                In the desktop app everyone signs in with their Keystone account, and every Keystone member can use
+                APG Onboard. The CEO adds and removes people in Keystone&apos;s User Accounts.
+              </p>
+            </section>
+          ) : (
+            <section className="panel paged-panel" aria-labelledby="accounts-heading" data-paged>
+              <div className="panel-head">
+                <div>
+                  <h2 id="accounts-heading">
+                    HR accounts
+                    <HelpTip label="About admin and staff accounts">Admins can do everything. Staff do the daily work but cannot delete records or change Settings.</HelpTip>
+                  </h2>
+                </div>
+                {isAdmin ? (
+                  <button type="button" className="btn btn-outline btn-small" onClick={() => setDialog({ kind: 'add' })}>
+                    <UserPlus aria-hidden />
+                    Add account
+                  </button>
+                ) : null}
+              </div>
+              {usersLoad.result.state === 'failed' ? <LoadFailed error={usersLoad.result.error} onRetry={usersLoad.reload} /> : null}
+              {usersLoad.result.state === 'ready' ? (
+                <ul className="activity-list">
+                  {accounts.rows.map((user) => (
+                    <li key={user.id} className="account-row">
+                      <span>
+                        <span className="actor" style={{ color: 'var(--ink)' }}>
+                          {user.name}
+                          {user.id === me.id ? <span style={{ color: 'var(--quiet)', fontWeight: 500 }}> (you)</span> : null}
+                          <span className={`role-badge is-${user.role}`}>
+                            {user.role === 'admin' ? <ShieldCheck aria-hidden /> : null}
+                            {user.role === 'admin' ? 'Admin' : 'Staff'}
+                          </span>
+                        </span>
+                        <span style={{ color: 'var(--muted)' }}>{user.email}</span>
+                        <span style={{ display: 'block', color: 'var(--quiet)' }}>
+                          {user.lastLoginAt ? `Last signed in ${formatTimestamp(user.lastLoginAt)}` : 'Never signed in'}
                         </span>
                       </span>
-                      <span style={{ color: 'var(--muted)' }}>{user.email}</span>
-                      <span style={{ display: 'block', color: 'var(--quiet)' }}>
-                        {user.lastLoginAt ? `Last signed in ${formatTimestamp(user.lastLoginAt)}` : 'Never signed in'}
+                      <span className="account-actions">
+                        <span className={`status ${user.active ? 'is-success' : ''}`}>{user.active ? 'Active' : 'Turned off'}</span>
+                        {user.id === me.id ? (
+                          <button type="button" className="btn btn-text btn-small" onClick={() => setDialog({ kind: 'password' })}>
+                            <KeyRound aria-hidden />
+                            Change password
+                          </button>
+                        ) : isAdmin ? (
+                          <>
+                            <label className="visually-hidden" htmlFor={`role-${user.id}`}>
+                              {user.name}'s role
+                            </label>
+                            <select
+                              id={`role-${user.id}`}
+                              className="select select-small"
+                              value={user.role}
+                              onChange={async (event) => {
+                                try {
+                                  await api(`/users/${user.id}`, { method: 'PATCH', body: { role: event.target.value } });
+                                  toast(`${user.name} is now ${event.target.value === 'admin' ? 'an Admin' : 'Staff'}.`);
+                                } catch (err) {
+                                  toast(errorMessage(err), 'error');
+                                }
+                                usersLoad.reload();
+                              }}
+                            >
+                              <option value="admin">Admin</option>
+                              <option value="staff">Staff</option>
+                            </select>
+                            <button type="button" className="btn btn-text btn-small" onClick={() => setDialog({ kind: 'reset', user })}>
+                              Reset password
+                            </button>
+                            <button
+                              type="button"
+                              className={`btn btn-small ${user.active ? 'btn-danger-text' : 'btn-text'}`}
+                              onClick={() => setDialog({ kind: 'toggle', user })}
+                            >
+                              {user.active ? 'Turn off' : 'Turn on'}
+                            </button>
+                          </>
+                        ) : null}
                       </span>
-                    </span>
-                    <span className="account-actions">
-                      <span className={`status ${user.active ? 'is-success' : ''}`}>{user.active ? 'Active' : 'Turned off'}</span>
-                      {user.id === me.id ? (
-                        <button type="button" className="btn btn-text btn-small" onClick={() => setDialog({ kind: 'password' })}>
-                          <KeyRound aria-hidden />
-                          Change password
-                        </button>
-                      ) : isAdmin ? (
-                        <>
-                          <label className="visually-hidden" htmlFor={`role-${user.id}`}>
-                            {user.name}'s role
-                          </label>
-                          <select
-                            id={`role-${user.id}`}
-                            className="select select-small"
-                            value={user.role}
-                            onChange={async (event) => {
-                              try {
-                                await api(`/users/${user.id}`, { method: 'PATCH', body: { role: event.target.value } });
-                                toast(`${user.name} is now ${event.target.value === 'admin' ? 'an Admin' : 'Staff'}.`);
-                              } catch (err) {
-                                toast(errorMessage(err), 'error');
-                              }
-                              usersLoad.reload();
-                            }}
-                          >
-                            <option value="admin">Admin</option>
-                            <option value="staff">Staff</option>
-                          </select>
-                          <button type="button" className="btn btn-text btn-small" onClick={() => setDialog({ kind: 'reset', user })}>
-                            Reset password
-                          </button>
-                          <button
-                            type="button"
-                            className={`btn btn-small ${user.active ? 'btn-danger-text' : 'btn-text'}`}
-                            onClick={() => setDialog({ kind: 'toggle', user })}
-                          >
-                            {user.active ? 'Turn off' : 'Turn on'}
-                          </button>
-                        </>
-                      ) : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <Pager paging={accounts} noun="accounts" />
-          </section>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <Pager paging={accounts} noun="accounts" />
+            </section>
+          )}
           <section className="panel" aria-labelledby="activity-heading">
             <div className="panel-head">
               <div>

@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import {
   type CertificateKind,
   type CertificateMember,
@@ -445,7 +444,7 @@ export function certificateSignatories(ctx: CertifyContext, row: CertificateRow,
 }
 
 /** Everything that prints: each field's final text and the signatories. */
-export function certificateFinalTexts(ctx: CertifyContext, row: CertificateRow, detail: CertifyInternDetail | null, members: string[] = []) {
+export async function certificateFinalTexts(ctx: CertifyContext, row: CertificateRow, detail: CertifyInternDetail | null, members: string[] = []) {
   const templateKey = ctx.templates.resolve(row.template_key, row.kind);
   const settings = getSettings(ctx.db);
   const values = certificateValues(detail?.profile ?? null, settings, {
@@ -464,7 +463,7 @@ export function certificateFinalTexts(ctx: CertifyContext, row: CertificateRow, 
       const file = item.signatureId ? ctx.files.get(ctx.db, item.signatureId) : undefined;
       if (!file) continue;
       try {
-        pictures.set(item.key, { bytes: fs.readFileSync(ctx.files.pathFor(file.storage_name)), type: file.mime_type === 'image/png' ? 'png' : 'jpg' });
+        pictures.set(item.key, { bytes: await ctx.files.read(file.storage_name), type: file.mime_type === 'image/png' ? 'png' : 'jpg' });
       } catch {
         // A missing picture file just prints without it.
       }
@@ -490,7 +489,7 @@ export function certificateFileName(row: CertificateRow, name: string, draft = f
 export async function renderCertificate(ctx: CertifyContext, row: CertificateRow, draft = false, detail?: CertifyInternDetail | null) {
   const intern = detail === undefined ? await internDetail(ctx, row.intern_id) : detail;
   const members = (await loadMembers(ctx, row.id)).map((member) => member.name);
-  const { templateKey, name, texts, signatories, pictures } = certificateFinalTexts(ctx, row, intern, members);
+  const { templateKey, name, texts, signatories, pictures } = await certificateFinalTexts(ctx, row, intern, members);
   const fileName = certificateFileName(row, name, draft);
   const pdf = await ctx.templates.renderPdf(templateKey, texts, signatories, fileName.replace(/\.pdf$/, ''), pictures);
   return { pdf, fileName, texts, signatories, templateKey, name };

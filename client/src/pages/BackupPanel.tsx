@@ -2,19 +2,41 @@ import { CircleCheck, Download, FolderSync, TriangleAlert } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { type BackupStatus, formatBytes } from '@apg/shared';
 import { ApiError, api, errorMessage } from '../api.ts';
+import { inDesktopApp } from '../place.ts';
 import { HelpTip } from '../components/HelpTip.tsx';
 import { LoadFailed, formatTimestamp, useLoad } from '../components/ui.tsx';
 import { useToast } from '../toasts.tsx';
 
 const KEEP_CHOICES = [7, 14, 30, 60];
 
-/** Admins only: download everything as one ZIP, and keep a daily copy in a folder (ideally a synced or shared drive). */
-export function BackupPanel({
-  holds = 'records, checklists, scanned copies and Certificates of Completion',
-}: {
+interface BackupPanelProps {
   /** What a backup of this app holds, for the help tip. */
   holds?: string;
-}) {
+}
+
+/** Admins only: download everything as one ZIP, and keep a daily copy in a folder (ideally a synced or shared drive). */
+export function BackupPanel(props: BackupPanelProps) {
+  return inDesktopApp() ? <KeptInKeystone /> : <FolderBackups {...props} />;
+}
+
+/** In the desktop app nothing is kept on the computer, so there is nothing to back up from it. */
+function KeptInKeystone() {
+  return (
+    <section className="panel" aria-labelledby="backup-heading">
+      <div className="panel-head">
+        <div>
+          <h2 id="backup-heading">Where the records are kept</h2>
+        </div>
+      </div>
+      <p className="field-hint">
+        In the desktop app the records and files are kept in Keystone&apos;s Firebase, not on this computer, so every computer
+        signed in with a Keystone account sees the same ones. Back them up from Firebase.
+      </p>
+    </section>
+  );
+}
+
+function FolderBackups({ holds = 'records, checklists, scanned copies and Certificates of Completion' }: BackupPanelProps) {
   const toast = useToast();
   const load = useLoad((signal) => api<BackupStatus>('/backup/status', { signal }), [], 'backup-status');
   const [status, setStatus] = useState<BackupStatus | null>(null);

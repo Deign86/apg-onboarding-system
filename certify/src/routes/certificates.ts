@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import { Router } from 'express';
 import { PDFDocument } from 'pdf-lib';
 import {
@@ -134,7 +133,7 @@ export function certificateRoutes(ctx: CertifyContext): Router {
           data = Buffer.from(await (await ctx.onboard.completionFile(row.intern_id)).arrayBuffer());
         } else {
           const stored = ctx.files.get(db, summary.file.id);
-          data = stored ? fs.readFileSync(ctx.files.pathFor(stored.storage_name)) : null;
+          data = stored ? await ctx.files.read(stored.storage_name) : null;
         }
         if (data) {
           const type = summary.file.mimeType || 'application/pdf';

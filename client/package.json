@@ -10,25 +10,32 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.progress.json --noEmit",
     "dev:progress": "vite --config vite.progress.config.ts",
     "dev:desktop": "vite --config vite.desktop.config.ts",
-    "build:desktop": "vite build --config vite.desktop.config.ts"
+    "build:desktop": "vite build --config vite.desktop.config.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@apg/shared": "*",
+    "@noble/hashes": "^2.5.0",
+    "buffer": "^6.0.3",
     "docx": "^9.16.0",
+    "fflate": "^0.8.4",
     "firebase": "^13.5.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.468.0",
+    "path-browserify": "^1.0.1",
     "pdfjs-dist": "4.10.38",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "sql.js": "^1.17.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
+    "@types/sql.js": "^1.16.1",
     "@vitejs/plugin-react": "^4.3.4",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.7.2",

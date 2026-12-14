@@ -1,3 +1,5 @@
+import { inDesktopApp } from './place.ts';
+
 export class ApiError extends Error {
   status: number;
   field?: string;
@@ -64,6 +66,14 @@ export function uploadWithProgress<T>(
   options: { method?: 'PUT' | 'POST'; onProgress?: (fraction: number) => void; signal?: AbortSignal; stallMs?: number } = {},
 ): Promise<T> {
   const stallMs = options.stallMs ?? 45_000;
+  // The desktop app answers requests in the page (src/desktop/server), which XMLHttpRequest cannot reach; the upload
+  // to Firebase happens there.
+  if (inDesktopApp()) {
+    return api<T>(path, { method: options.method ?? 'PUT', form, signal: options.signal }).then((answer) => {
+      options.onProgress?.(1);
+      return answer;
+    });
+  }
   return new Promise<T>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open(options.method ?? 'PUT', `/api${path}`);

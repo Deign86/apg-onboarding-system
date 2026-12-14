@@ -1,6 +1,4 @@
-import fs from 'node:fs';
 import path from 'node:path';
-import { finished } from 'node:stream/promises';
 import {
   DEFAULT_WORK_DAYS,
   EMPTY_PROFILE,
@@ -26,7 +24,6 @@ import {
   todayIso,
 } from '@apg/shared';
 import { readZip } from './attendanceImport.ts';
-import { backupFileName, backupStatus, runFolderBackup, writeBackup } from './backup.ts';
 import type { AppContext } from './context.ts';
 import { type Db, all, nowIso, run, transaction } from './db/index.ts';
 import { badRequest } from './http.ts';
@@ -660,36 +657,6 @@ export function applySheetImport(ctx: AppContext, plan: PlannedImport, actor: st
     const review = count((row) => row.status === 'review');
     logActivity(db, null, actor, `Imported the HR sheet: ${added} added (${archived} archived), ${filled} filled in, ${review} left for a look`);
   });
-}
-
-/** A copy of everything before importing: into the daily backup folder when one is set, otherwise into data/backups. */
-export async function backupBeforeImport(ctx: AppContext, actor: string): Promise<string> {
-  try {
-    const status = backupStatus(ctx.db);
-    if (status.folder) {
-      const saved = await runFolderBackup(ctx, actor);
-      return path.join(saved.folder, saved.lastFile ?? '');
-    }
-    const folder = path.join(ctx.config.dataDir, 'backups');
-    fs.mkdirSync(folder, { recursive: true });
-    const name = backupFileName();
-    const target = path.join(folder, name);
-    const partial = `${target}.part`;
-    try {
-      const out = fs.createWriteStream(partial);
-      await writeBackup(ctx, out, actor);
-      out.end();
-      await finished(out);
-      fs.renameSync(partial, target);
-    } finally {
-      fs.rmSync(partial, { force: true });
-    }
-    logActivity(ctx.db, null, actor, `Saved a backup copy before importing the HR sheet (${name})`);
-    return target;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw badRequest(`The backup before importing did not work, so nothing was imported. ${message}`);
-  }
 }
 
 /** Reads the workbook's batch tabs against the school names here. */

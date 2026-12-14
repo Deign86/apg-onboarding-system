@@ -59,9 +59,10 @@ import { appUrl } from '../apps.ts';
 import { Link, useRouter } from '../router.tsx';
 import { useSession } from '../session.tsx';
 import { useToast } from '../toasts.tsx';
+import { useLocalUrls } from '../localUrl.ts';
 import { CertificateArt } from './CertificateArt.tsx';
 import { MembersPicker, NewCertificateDialog, openCompletionCertificate } from './NewCertificateDialog.tsx';
-import { downloadEditorPicture } from './certificateDownloads.ts';
+import { downloadEditorPicture, downloadFromServer } from './certificateDownloads.ts';
 import { editorPath, readCertificateSet } from './certificateSet.ts';
 
 type SaveState = 'saved' | 'saving' | 'unsaved' | 'error';
@@ -364,6 +365,7 @@ function Editor({ initial }: { initial: CertificateEditorData }) {
   );
   const texts = useMemo(() => certificateTexts(template, values, overrides), [template, values, overrides]);
   const printed = useMemo(() => printedSignatories(signatoryPresets, signatories), [signatoryPresets, signatories]);
+  const signatureSrc = useLocalUrls(printed.flatMap((item) => (item.signatureId ? [signatureUrl(item.key, item.signatureId)] : [])));
   const missing = useMemo(() => unresolvedPlaceholders(texts), [texts]);
   const unnamed = printed.filter((item) => !item.name);
   const overflowing = useMemo(() => (layout?.fields ?? []).filter((field) => field.overflow).map((field) => field.key), [layout]);
@@ -618,7 +620,7 @@ function Editor({ initial }: { initial: CertificateEditorData }) {
 
   async function download() {
     if (!(await saveNow())) return;
-    window.location.href = `/api/certificates/${id}/pdf?download=1`;
+    await downloadFromServer(`/api/certificates/${id}/pdf?download=1`).catch((error) => toast(errorMessage(error), 'error'));
   }
 
   async function issue() {
@@ -868,7 +870,7 @@ function Editor({ initial }: { initial: CertificateEditorData }) {
               onSelectField={select}
               signatureUrl={(key) => {
                 const signatureId = printed.find((item) => item.key === key)?.signatureId;
-                return signatureId ? `/api/signatories/${key}/signature?v=${signatureId}` : null;
+                return signatureId ? (signatureSrc[signatureUrl(key, signatureId)] ?? null) : null;
               }}
             />
           </div>
@@ -1180,4 +1182,8 @@ export function CompletionRedirect({ internId }: { internId: number }) {
       {error ? <LoadFailed error={error} onRetry={() => window.location.reload()} /> : null}
     </Shell>
   );
+}
+
+function signatureUrl(key: string, signatureId: number): string {
+  return `/api/signatories/${key}/signature?v=${signatureId}`;
 }

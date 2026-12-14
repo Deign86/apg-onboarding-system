@@ -5,6 +5,7 @@ import { UNAUTHORIZED_EVENT, api, errorMessage } from '../api.ts';
 import { SignIn } from '../pages/SignIn.tsx';
 import { SystemsPage } from '../pages/Systems.tsx';
 import { useRouter } from '../router.tsx';
+import { inDesktopApp } from '../place.ts';
 import { SessionContext } from '../session.tsx';
 import { useToast } from '../toasts.tsx';
 import { type AppInfo, AppFrame, LoadFailed, SYSTEMS_PATH, clearLoadCache } from './ui.tsx';
@@ -53,6 +54,8 @@ export function SignedInApp({ app, route, loadSettings = false }: { app: AppInfo
   const signOut = useCallback(async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => {});
     clearLoadCache();
+    // The desktop app signs in on its own first page.
+    if (inDesktopApp()) return window.location.assign('/');
     navigate('/', { replace: true });
     loadAuth();
   }, [navigate, loadAuth]);
@@ -65,6 +68,7 @@ export function SignedInApp({ app, route, loadSettings = false }: { app: AppInfo
     );
   }
   if (!auth) return null;
+  if (!auth.user && inDesktopApp()) return <ToDesktopChooser />;
   if (!auth.user) {
     return (
       <SignIn
@@ -81,7 +85,9 @@ export function SignedInApp({ app, route, loadSettings = false }: { app: AppInfo
     );
   }
 
-  const { page, frameless } = path === SYSTEMS_PATH ? { page: <SystemsPage app={app.key} />, frameless: true } : route(path);
+  // The desktop app chooses between its systems on its own first page.
+  const { page, frameless } =
+    path === SYSTEMS_PATH ? { page: inDesktopApp() ? <ToDesktopChooser /> : <SystemsPage app={app.key} />, frameless: true } : route(path);
   return (
     <SessionContext.Provider value={{ user: auth.user, signOut, settings, setSettings }}>
       {frameless ? page : <AppFrame app={app}>{page}</AppFrame>}
@@ -163,4 +169,9 @@ export function NotFound({ home = 'Go to the start' }: { home?: string }) {
       </div>
     </div>
   );
+}
+
+function ToDesktopChooser() {
+  useEffect(() => window.location.assign('/'), []);
+  return null;
 }

@@ -53,7 +53,8 @@ import {
   todayIso,
 } from '@apg/shared';
 import logo from '../assets/logo-phoenix.png';
-import { api, errorMessage } from '../api.ts';
+import { api, errorMessage, fileUrl } from '../api.ts';
+import { useLocalUrl } from '../localUrl.ts';
 import { ApgIdCard } from '../components/ApgIdCard.tsx';
 import { ConfirmDialog, useConfirm } from '../components/Dialog.tsx';
 import { FileViewer } from '../components/FileViewer.tsx';
@@ -823,7 +824,7 @@ function IdFlip({ record }: { record: InternRecord }) {
         >
           {/* The picture of the printed ID; if it cannot be opened (its file is missing), the drawn ID instead. */}
           {record.idCard && !pictureFailed ? (
-            <img src={`/api/files/${record.idCard.id}`} alt="" draggable={false} onError={() => setPictureFailed(true)} />
+            <IdPicture id={record.idCard.id} onFailed={() => setPictureFailed(true)} />
           ) : (
             <ApgIdCard profile={p} />
           )}
@@ -1139,4 +1140,10 @@ export function InternRecordPage({ internId }: { internId: number }) {
       ) : null}
     </Shell>
   );
+}
+
+/** The picture of the printed ID (in the desktop app it is fetched in the page first). */
+function IdPicture({ id, onFailed }: { id: number; onFailed: () => void }) {
+  const src = useLocalUrl(fileUrl(id));
+  return src ? <img src={src} alt="" draggable={false} onError={onFailed} /> : null;
 }

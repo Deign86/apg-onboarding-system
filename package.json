@@ -20,7 +20,7 @@
     "seed": "npm run seed -w server",
     "move-certificates": "npm run move-from-onboard -w certify",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w certify && npm run typecheck -w progress && npm run typecheck -w client",
-    "test": "npm run test -w shared && npm run test -w server && npm run test -w certify && npm run test -w progress",
+    "test": "npm run test -w shared && npm run test -w server && npm run test -w certify && npm run test -w progress && npm run test -w client",
     "start:progress": "npm run start -w progress",
     "desktop": "tauri dev",
     "build:desktop": "tauri build",

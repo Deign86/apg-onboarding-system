@@ -19,6 +19,7 @@ import {
   signOut as firebaseSignOut,
 } from 'firebase/auth';
 import { connectFirestoreEmulator, doc, type DocumentReference, type Firestore, getDocFromServer, initializeFirestore } from 'firebase/firestore';
+import { connectStorageEmulator, type FirebaseStorage, getStorage } from 'firebase/storage';
 
 /** The company's document in Keystone's project (Keystone's platform/firestore.ts, COMPANY). */
 const COMPANY = 'apg';
@@ -32,6 +33,8 @@ interface Cloud {
   app: FirebaseApp;
   auth: Auth;
   db: Firestore;
+  /** Files kept beside the records, under `keystone/apg/files/<part>/…`, as Keystone keeps its own (storage.rules). */
+  storage: FirebaseStorage;
   company: DocumentReference;
 }
 
@@ -51,19 +54,26 @@ export function open(): Cloud {
     projectId,
     appId: text(env.VITE_FIREBASE_APP_ID) || undefined,
     authDomain: text(env.VITE_FIREBASE_AUTH_DOMAIN) || `${projectId}.firebaseapp.com`,
+    storageBucket: text(env.VITE_FIREBASE_STORAGE_BUCKET) || `${projectId}.firebasestorage.app`,
   });
   // Signed in until signing out, on this computer only. No popup or redirect sign-in, so no Google frames.
   const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
   const db = initializeFirestore(app, {});
+  const storage = getStorage(app);
   // The emulators stand in for Google's servers in tests, and only for a demo project, which exists nowhere else.
   const authEmulator = text(env.VITE_FIREBASE_AUTH_EMULATOR);
   const firestoreEmulator = text(env.VITE_FIREBASE_FIRESTORE_EMULATOR);
+  const storageEmulator = text(env.VITE_FIREBASE_STORAGE_EMULATOR);
   if (projectId.startsWith('demo-') && authEmulator && firestoreEmulator) {
     connectAuthEmulator(auth, `http://${authEmulator}`, { disableWarnings: true });
     const [host, port] = firestoreEmulator.split(':');
     connectFirestoreEmulator(db, host, Number(port));
+    if (storageEmulator) {
+      const [storageHost, storagePort] = storageEmulator.split(':');
+      connectStorageEmulator(storage, storageHost, Number(storagePort));
+    }
   }
-  cloud = { app, auth, db, company: doc(db, 'keystone', COMPANY) };
+  cloud = { app, auth, db, storage, company: doc(db, 'keystone', COMPANY) };
   return cloud;
 }
 
@@ -135,6 +145,13 @@ export function uid(): string {
   const user = open().auth.currentUser;
   if (!user) throw new Error('Not signed in.');
   return user.uid;
+}
+
+/** Who is signed in: their uid, email and the name their member document gives. Throws when nobody is. */
+export async function member(): Promise<{ uid: string; email: string; name: string }> {
+  const user = open().auth.currentUser;
+  if (!user) throw new Error('Not signed in.');
+  return { uid: user.uid, email: user.email ?? '', name: await memberName() };
 }
 
 async function memberName(): Promise<string> {
