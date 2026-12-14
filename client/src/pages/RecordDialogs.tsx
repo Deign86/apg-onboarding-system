@@ -7,6 +7,7 @@ import { Pager, usePaging } from '../components/Pager.tsx';
 import { QrCode, downloadQrPng } from '../components/QrCode.tsx';
 import { QrBigView } from '../components/QrBigView.tsx';
 import { LoadFailed, formatTimestamp, useLoad } from '../components/ui.tsx';
+import { inDesktopApp, internLinkPage } from '../place.ts';
 import { Link } from '../router.tsx';
 import { useSession } from '../session.tsx';
 import { useToast } from '../toasts.tsx';
@@ -14,6 +15,7 @@ import { useToast } from '../toasts.tsx';
 const DAY_CHOICES = [7, 14, 30, 60];
 
 export function linkBase(settingsBase: string | undefined): string {
+  if (inDesktopApp()) return internLinkPage();
   return (settingsBase || window.location.origin).replace(/\/+$/, '');
 }
 

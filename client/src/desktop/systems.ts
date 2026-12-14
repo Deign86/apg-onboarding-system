@@ -6,9 +6,9 @@
  * Certify for an intern's certificates; Certify asks Onboard for its interns), which starts that one in the page too.
  */
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
-import { member, signOut } from './cloud.ts';
+import { member, signOut, uid } from './cloud.ts';
 import { SavedDatabase } from './server/savedDatabase.ts';
-import { loadSqlite } from './server/sqlite.ts';
+import { type SqliteDb, loadSqlite } from './server/sqlite.ts';
 import { LocalSystem } from './server/system.ts';
 
 export type SystemKey = 'onboard' | 'certify';
@@ -23,32 +23,43 @@ async function signedInMember() {
 
 const starters: Record<SystemKey, () => Promise<LocalSystem>> = {
   onboard: async () => {
-    const [{ openDatabase }, { FileStore }, { onboardServer, DESKTOP_BRIDGE_KEY, CERTIFY_ORIGIN }] = await Promise.all([
+    const [{ openDatabase }, { FileStore }, { onboardServer, DESKTOP_BRIDGE_KEY, CERTIFY_ORIGIN }, { InternLinks }] = await Promise.all([
       import('./server/onboard-db.ts'),
       import('./onboard/storage.ts'),
       import('./onboard/server.ts'),
+      import('./onboard/links.ts'),
     ]);
     const files = new FileStore();
-    const system = new LocalSystem({
+    const routes = (db: SqliteDb) =>
+      onboardServer(
+        {
+          db,
+          files,
+          bridgeKey: DESKTOP_BRIDGE_KEY,
+          config: { port: 0, host: '', dataDir: '', clientDir: '', bridgeKey: DESKTOP_BRIDGE_KEY, certifyUrl: CERTIFY_ORIGIN, secureCookies: false },
+        },
+        () => who,
+        async () => {
+          await signOut();
+          who = null;
+        },
+      );
+    // Interns' links: published from each version, and what interns send there taken in through the routes above.
+    const links = new InternLinks({
+      openCopy: (bytes) => openDatabase(bytes),
+      routes,
+      readFile: (name) => files.cloud.read(name),
+      fetch: (request) => system.fetch(request),
+      uid,
+    });
+    const system: LocalSystem = new LocalSystem({
       mount: '',
       openDatabase: (bytes) => openDatabase(bytes),
-      routes: (db) =>
-        onboardServer(
-          {
-            db,
-            files,
-            bridgeKey: DESKTOP_BRIDGE_KEY,
-            config: { port: 0, host: '', dataDir: '', clientDir: '', bridgeKey: DESKTOP_BRIDGE_KEY, certifyUrl: CERTIFY_ORIGIN, secureCookies: false },
-          },
-          () => who,
-          async () => {
-            await signOut();
-            who = null;
-          },
-        ),
+      routes,
       files: files.cloud,
       saved: new SavedDatabase('isys_onboard'),
       member: signedInMember,
+      onVersion: (bytes) => links.version(bytes),
     });
     await system.start();
     return system;

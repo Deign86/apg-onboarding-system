@@ -24,6 +24,7 @@
     "start:progress": "npm run start -w progress",
     "desktop": "tauri dev",
     "build:desktop": "tauri build",
+    "deploy:link": "npm run build:link -w client && npx -y firebase-tools@15.35.0 deploy --only hosting --project apg-keystone",
     "tauri": "tauri"
   },
   "engines": {

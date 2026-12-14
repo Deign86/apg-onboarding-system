@@ -1,6 +1,6 @@
 // node:crypto as the servers use it, for the desktop app (vite.desktop.config.ts): random bytes and ids from the
 // browser's crypto, SHA hashes from @noble/hashes. Passwords are Keystone's here, so scrypt is never called.
-import { Buffer } from 'buffer';
+import { Buffer } from './buffer.ts';
 import { sha1 } from '@noble/hashes/legacy.js';
 import { sha256, sha512 } from '@noble/hashes/sha2.js';
 

@@ -20,3 +20,26 @@ export function routeBase(): string {
 export function inDesktopApp(): boolean {
   return desktop;
 }
+
+let inPage = false;
+
+/** The intern link page (src/link) answers its screens' requests in the page, as the desktop app does. */
+export function answerInThePage(): void {
+  inPage = true;
+}
+
+/** Whether `/api` requests are answered in the page (only fetch reaches them there, not XMLHttpRequest). */
+export function answeredInThePage(): boolean {
+  return desktop || inPage;
+}
+
+/**
+ * Where interns' links open when they are made in the desktop app: the intern link page on Keystone's Firebase Hosting
+ * (src/link), since no server of the desktop app is on the office network. VITE_INTERN_LINK_URL sets it; otherwise it
+ * is the project's own Hosting address.
+ */
+export function internLinkPage(): string {
+  const set = String(import.meta.env.VITE_INTERN_LINK_URL ?? '').trim();
+  const project = String(import.meta.env.VITE_FIREBASE_PROJECT_ID ?? '').trim();
+  return (set || (project ? `https://${project}.web.app` : '')).replace(/\/+$/, '');
+}

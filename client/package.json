@@ -6,12 +6,14 @@
   "scripts": {
     "dev": "vite",
     "dev:certify": "vite --config vite.certify.config.ts",
-    "build": "vite build && vite build --config vite.certify.config.ts && vite build --config vite.progress.config.ts && vite build --config vite.desktop.config.ts",
+    "build": "vite build && vite build --config vite.certify.config.ts && vite build --config vite.progress.config.ts && vite build --config vite.desktop.config.ts && vite build --config vite.link.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.progress.json --noEmit",
     "dev:progress": "vite --config vite.progress.config.ts",
     "dev:desktop": "vite --config vite.desktop.config.ts",
     "build:desktop": "vite build --config vite.desktop.config.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:link": "vite --config vite.link.config.ts",
+    "build:link": "vite build --config vite.link.config.ts"
   },
   "dependencies": {
     "@apg/shared": "*",

@@ -154,6 +154,8 @@ picture for the batch).
 - A link never shows any stored file, expires on a set date (14 days by default, at most 60) and can be turned off at any time.
 - An intern's answer fills the record only where it is empty; where HR already set something else, it waits for HR.
 - What interns do through their links rings the **bell** at the top right of Onboard, per HR account.
+- In the desktop app, links open the intern link page on Keystone's Firebase Hosting, since no server there is on the
+  office network ([docs/DESKTOP.md › Intern links](docs/DESKTOP.md#intern-links)).
 
 ### Google reviews before the certificate
 
@@ -266,8 +268,10 @@ What changed in bringing it in:
 
 The interns' systems as one program on each computer, like the other APG apps Keystone opens: installed from this
 repository's releases, signed in with a Keystone account, its records in Keystone's Firebase project, so every computer
-with it opens the same ones and no office computer has to be on. APG Daily Progress is in it now; Onboard and Certify
-move in next. Keystone's Intern Systems shortcut installs, opens and updates it. See [docs/DESKTOP.md](docs/DESKTOP.md).
+with it opens the same ones and no office computer has to be on. APG Daily Progress, APG Onboard and APG Certify are
+all in it; Onboard and Certify run their own server code inside the app. Interns' links made there open a page on
+Keystone's Firebase Hosting instead of the office computer. Keystone's Intern Systems shortcut installs, opens and
+updates it. See [docs/DESKTOP.md](docs/DESKTOP.md).
 
 ## How the apps work together
 
@@ -422,14 +426,13 @@ all under the SIL Open Font License. PDFs are drawn with pdf-lib from the same f
 
 ## Roadmap
 
-Planned in [docs/ONBOARD-CERTIFY-SPLIT.md](docs/ONBOARD-CERTIFY-SPLIT.md) and [docs/INTERN-BATCHES.md](docs/INTERN-BATCHES.md);
-none of this is built yet.
+Planned in [docs/ONBOARD-CERTIFY-SPLIT.md](docs/ONBOARD-CERTIFY-SPLIT.md) and [docs/INTERN-BATCHES.md](docs/INTERN-BATCHES.md).
 
 | Feature | Description |
 | --- | --- |
-| Company-wide accounts | Sign in to both apps with APG Keystone accounts instead of local HR accounts |
+| Company-wide accounts | Sign in to the web versions with APG Keystone accounts too (the desktop app already does) |
 | Live attendance data | Intern cards and hours read from Keystone instead of imported backups (read-only, never payroll) |
-| Hosting decision | Office PC on the office network first; HTTPS if intern links must work from home |
+| Hosting decision | Decided for the desktop app: records in Keystone's Firebase, intern links on its Firebase Hosting; the web version stays on the office PC |
 | Certificates by batch | Tick a whole batch for their Certificates of Completion in Certify |
 
 ## Development

@@ -4,7 +4,7 @@ import { type ActivityLogPage, type AppSettings, HR_ROLES, type HrRole, type HrU
 import { ApiError, api, errorMessage } from '../api.ts';
 import { appUrl } from '../apps.ts';
 import { ConfirmDialog, Dialog } from '../components/Dialog.tsx';
-import { inDesktopApp } from '../place.ts';
+import { inDesktopApp, internLinkPage } from '../place.ts';
 import { HelpTip } from '../components/HelpTip.tsx';
 import { Pager, usePaging } from '../components/Pager.tsx';
 import { backFromSettings, formatTimestamp, LargerTextSetting, LoadFailed, Shell, useLoad } from '../components/ui.tsx';
@@ -565,30 +565,42 @@ export function SettingsPage() {
                 {saveBar(reviewsChanged)}
               </section>
               <p className="settings-group-label">IT setup</p>
-            <section className="panel" aria-labelledby="link-settings">
-              <div className="panel-head">
-                <h2 id="link-settings">Intern link address</h2>
-              </div>
-              <SettingsInput
-                name="linkBaseUrl"
-                values={values}
-                error={error}
-                onChange={update}
-                placeholder={window.location.origin}
-                hint="The address interns' devices use to reach this system. Leave empty to use the address in your browser."
-              />
-              {lanAddresses.length ? (
-                <div className="suggestions">
-                  <span className="field-hint">This computer on the office network:</span>
-                  {lanAddresses.map((address) => (
-                    <button key={address} type="button" className="btn btn-text btn-small" onClick={() => update('linkBaseUrl', address)}>
-                      {address}
-                    </button>
-                  ))}
+            {inDesktopApp() ? (
+              <section className="panel" aria-labelledby="link-settings">
+                <div className="panel-head">
+                  <h2 id="link-settings">Intern link address</h2>
                 </div>
-              ) : null}
-              {saveBar(linkChanged)}
-            </section>
+                <p className="field-hint">
+                  Interns&apos; links open on {internLinkPage() || 'the intern link page'}, on Keystone&apos;s Firebase, from any phone.
+                  What they send there comes into these records while APG Onboard is open on any computer.
+                </p>
+              </section>
+            ) : (
+              <section className="panel" aria-labelledby="link-settings">
+                <div className="panel-head">
+                  <h2 id="link-settings">Intern link address</h2>
+                </div>
+                <SettingsInput
+                  name="linkBaseUrl"
+                  values={values}
+                  error={error}
+                  onChange={update}
+                  placeholder={window.location.origin}
+                  hint="The address interns' devices use to reach this system. Leave empty to use the address in your browser."
+                />
+                {lanAddresses.length ? (
+                  <div className="suggestions">
+                    <span className="field-hint">This computer on the office network:</span>
+                    {lanAddresses.map((address) => (
+                      <button key={address} type="button" className="btn btn-text btn-small" onClick={() => update('linkBaseUrl', address)}>
+                        {address}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {saveBar(linkChanged)}
+              </section>
+            )}
             </fieldset>
           ) : settingsLoad.result.state === 'loading' ? (
             <div className="panel" aria-busy="true" style={{ minHeight: 200 }} />

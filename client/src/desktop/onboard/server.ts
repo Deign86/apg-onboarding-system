@@ -13,6 +13,7 @@ import { internRoutes } from '../../../../server/src/routes/interns.ts';
 import { notificationRoutes } from '../../../../server/src/routes/notifications.ts';
 import { schoolRoutes } from '../../../../server/src/routes/schools.ts';
 import { sheetImportRoutes } from '../../../../server/src/routes/sheetImport.ts';
+import { submitRoutes } from '../../../../server/src/routes/submit.ts';
 import { suspensionRoutes } from '../../../../server/src/routes/suspensions.ts';
 import { systemRoutes } from '../../../../server/src/routes/system.ts';
 import type { Db } from '../server/database.ts';
@@ -31,6 +32,8 @@ import type { FileStore } from './storage.ts';
  * - **No HR accounts, passwords or sessions** here: those addresses answer that accounts are Keystone's.
  * - **No backups to a folder:** the records are in Keystone's Firebase, which keeps them.
  * - **APG Certify** answers at `http://certify.desktop` (desktop/systems.ts runs it in the same page).
+ * - **Interns' links** open the intern link page on Keystone's Firebase Hosting, not this computer; what interns send
+ *   there reaches these same submit routes through links.ts.
  */
 export interface Member {
   email: string;
@@ -83,6 +86,8 @@ export function onboardServer(desktop: DesktopContext, member: () => Member | nu
   api.get('/health', (_req, res) => {
     res.json({ ok: true });
   });
+  // An intern's link: what links.ts brings in from the intern link page, before anyone's sign-in, as on the office server.
+  api.use(submitRoutes(ctx));
   // APG Certify, in the same page, with the bridge's key.
   api.use(bridgeRoutes(ctx, ctx.bridgeKey));
 

@@ -24,6 +24,8 @@ export interface SystemParts {
   member: () => Promise<{ uid: string; name: string }>;
   /** Where the routes are mounted in the page's addresses, such as `/api`. */
   mount: string;
+  /** Told of each version this page opens or saves, with a copy of its file (Onboard publishes its interns' links). */
+  onVersion?: (bytes: Uint8Array) => void;
 }
 
 /** A newer version saved on another computer was opened. */
@@ -75,6 +77,7 @@ export class LocalSystem {
     this.app = this.parts.routes(this.db);
     this.version = saved.version;
     this.latest = Math.max(this.latest, saved.version);
+    this.parts.onVersion?.(this.db.export());
   }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
@@ -101,9 +104,11 @@ export class LocalSystem {
       try {
         await files.sendWaiting();
         const who = await this.parts.member();
-        this.version = await saved.write(db.export(), this.version, who.name, who.uid);
+        const bytes = db.export();
+        this.version = await saved.write(bytes, this.version, who.name, who.uid);
         this.latest = Math.max(this.latest, this.version);
         await files.saved();
+        this.parts.onVersion?.(bytes);
         return response;
       } catch (error) {
         await files.refused();
