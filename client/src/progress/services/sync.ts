@@ -1,16 +1,17 @@
 /**
- * Keeps the Daily Progress Report's records on this app's server (progress/), beside APG Onboard's records, and signs
- * in with the same HR account as Onboard and Certify.
+ * Keeps the Daily Progress Report's records where its backend keeps them (backend.ts): the office server for the web
+ * version, Keystone's Firebase for the desktop app.
  *
- * This is the drive-sync branch's design with the server in place of Google Drive: one records file with a version,
- * every change saved a few seconds later, and a save that never overwrites what another computer saved since (the
- * person chooses instead). Changes not yet saved survive a closed page: this browser keeps them and saves them the next
- * time, unless the server's records changed meanwhile, which again asks.
+ * This is the drive-sync branch's design: one records file with a version, every change saved a few seconds later, and
+ * a save that never overwrites what another computer saved since (the person chooses instead). Changes not yet saved
+ * survive a closed page: this browser keeps them and saves them the next time, unless the saved records changed
+ * meanwhile, which again asks.
  *
- * The interns come from APG Onboard: each time the records open, Onboard's interns are brought into the intern
- * directory by employee ID. Without Onboard's answer the page still opens, and names are typed as before.
+ * The interns come from the backend too: each time the records open, they are brought into the intern directory by
+ * employee ID. Without its answer the page still opens, and names are typed as before.
  */
-import { DprModuleBackup, exportModuleBackup, mergeOnboardInterns, OnboardIntern, onRecordsChanged, openRecords, parseModuleBackupJson } from './storage';
+import { type Backend, ConflictError, type SavedRecords, SignedOutError } from './backend';
+import { DprModuleBackup, exportModuleBackup, mergeOnboardInterns, onRecordsChanged, openRecords, parseModuleBackupJson } from './storage';
 
 export type Phase =
   | { kind: 'checking' }
@@ -32,22 +33,15 @@ export type SaveState =
 export interface SyncState {
   phase: Phase;
   save: SaveState;
-  /** The signed-in HR account's name. */
+  /** The signed-in person's name. */
   user: string;
-  /** What happened to APG Onboard's interns when the records opened. */
+  /** What happened to the backend's interns when the records opened. */
   interns: { kind: 'none' } | { kind: 'merged'; count: number; changed: number } | { kind: 'unavailable'; error: string };
 }
 
 interface Memo {
   version: number;
   unsaved: boolean;
-}
-
-interface ServerRecords {
-  version: number;
-  savedAt: string | null;
-  savedBy: string | null;
-  backup: unknown;
 }
 
 const MEMO_KEY = 'apg_progress_sync_v1';
@@ -57,11 +51,21 @@ let state: SyncState = { phase: { kind: 'checking' }, save: { kind: 'saved' }, u
 const listeners = new Set<() => void>();
 let memo: Memo | null = null;
 let lastSaved = '';
-let pending: ServerRecords | null = null;
+let pending: SavedRecords | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let saving: Promise<void> | null = null;
 let saveAgain = false;
 let unsubscribe: (() => void) | null = null;
+let backend: Backend;
+
+/** Names where the records are kept. Called once, before the page shows. */
+export function useBackend(chosen: Backend): void {
+  backend = chosen;
+}
+
+export function words(): Backend['words'] {
+  return backend.words;
+}
 
 function set(patch: Partial<SyncState>): void {
   state = { ...state, ...patch };
@@ -77,33 +81,6 @@ export function subscribe(listener: () => void): () => void {
 
 export function getState(): SyncState {
   return state;
-}
-
-/** A request the server answered with an error, with what it said. */
-export class ServerError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    readonly body: Record<string, unknown>,
-  ) {
-    super(message);
-  }
-}
-
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`/api${path}`, {
-      ...init,
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...(init.headers as Record<string, string> | undefined) },
-    });
-  } catch {
-    throw new ServerError(0, "Can't reach the Daily Progress server. Check that this computer is on the office network.", {});
-  }
-  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!response.ok) throw new ServerError(response.status, typeof body.error === 'string' ? body.error : `The server answered with an error (${response.status}).`, body);
-  return body as T;
 }
 
 function readMemo(): Memo | null {
@@ -123,37 +100,36 @@ function writeMemo(next: Memo): void {
   try {
     window.localStorage.setItem(MEMO_KEY, JSON.stringify(next));
   } catch {
-    // A full browser store only loses the memo; the server still has the records.
+    // A full browser store only loses the memo; the records are still saved.
   }
 }
 
 const recordsData = (): string => JSON.stringify(exportModuleBackup().data);
 const savedAtNow = (): string => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const message = (error: unknown): string => (error instanceof Error ? error.message : 'Something went wrong.');
-const signedOut = (error: unknown): boolean => error instanceof ServerError && error.status === 401;
+const signedOut = (error: unknown): boolean => error instanceof SignedOutError;
 
-/** On page load: if this browser is signed in (to Onboard, Certify or here), open the records. */
+/** On page load: if this computer is signed in already, open the records. */
 export async function start(): Promise<void> {
   try {
-    const auth = await api<{ setupRequired: boolean; user: { name: string } | null }>('/auth/state');
-    if (!auth.user) {
-      set({ phase: { kind: 'signed-out', setupRequired: auth.setupRequired } });
+    const auth = await backend.signedIn();
+    if (auth.user === null) {
+      set({ phase: { kind: 'signed-out', setupRequired: auth.setupRequired, error: auth.error } });
       return;
     }
-    set({ user: auth.user.name });
-    await openFromServer();
+    set({ user: auth.user });
+    await openSaved();
   } catch (error) {
     set({ phase: { kind: 'failed', error: message(error) } });
   }
 }
 
-/** Signs in with the HR account (the same as APG Onboard's) and opens the records. */
+/** Signs in and opens the records. */
 export async function signInAndOpen(email: string, password: string): Promise<void> {
   set({ phase: { kind: 'opening' } });
   try {
-    const result = await api<{ user: { name: string } }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
-    set({ user: result.user?.name ?? '' });
-    await openFromServer();
+    set({ user: await backend.signIn(email, password) });
+    await openSaved();
   } catch (error) {
     set({ phase: { kind: 'signed-out', error: message(error) } });
   }
@@ -161,14 +137,14 @@ export async function signInAndOpen(email: string, password: string): Promise<vo
 
 export async function signOut(): Promise<void> {
   if (hasUnsavedChanges()) await saveNow();
-  await api('/auth/logout', { method: 'POST', body: '{}' }).catch(() => undefined);
+  await backend.signOut();
   window.location.reload();
 }
 
-async function openFromServer(): Promise<void> {
+async function openSaved(): Promise<void> {
   set({ phase: { kind: 'opening' } });
   try {
-    const records = await api<ServerRecords>('/records');
+    const records = await backend.read();
     if (!records.backup) {
       set({ phase: { kind: 'first-run' } });
       return;
@@ -194,11 +170,11 @@ function readBackup(value: unknown): DprModuleBackup {
   try {
     return parseModuleBackupJson(JSON.stringify(value));
   } catch (error) {
-    throw new Error(`The records on the server could not be read: ${message(error)}`);
+    throw new Error(`The saved records could not be read: ${message(error)}`);
   }
 }
 
-async function load(records: ServerRecords, keepLocalChanges: boolean): Promise<void> {
+async function load(records: SavedRecords, keepLocalChanges: boolean): Promise<void> {
   const backup = readBackup(records.backup);
   openRecords(backup, keepLocalChanges);
   lastSaved = keepLocalChanges ? JSON.stringify(backup.data) : recordsData();
@@ -208,10 +184,10 @@ async function load(records: ServerRecords, keepLocalChanges: boolean): Promise<
   if (keepLocalChanges || recordsData() !== lastSaved) void saveNow();
 }
 
-/** APG Onboard's interns, into the intern directory. A failure only means names are typed. */
+/** The backend's interns, into the intern directory. A failure only means names are typed. */
 async function bringInInterns(): Promise<void> {
   try {
-    const roster = await api<OnboardIntern[]>('/interns');
+    const roster = await backend.interns();
     const changed = mergeOnboardInterns(roster);
     set({ interns: { kind: 'merged', count: roster.length, changed } });
   } catch (error) {
@@ -225,7 +201,7 @@ function ready(): void {
   set({ phase: { kind: 'ready' }, save: { kind: 'saved' } });
 }
 
-/** First run, when the server has no records: start from a backup file's text, or from nothing. */
+/** First run, when nothing was saved yet: start from a backup file's text, or from nothing. */
 export async function startRecords(backupText: string | null): Promise<void> {
   let backup: DprModuleBackup;
   try {
@@ -238,25 +214,25 @@ export async function startRecords(backupText: string | null): Promise<void> {
   }
   set({ phase: { kind: 'opening' } });
   try {
-    const saved = await api<{ version: number }>('/records', { method: 'PUT', body: JSON.stringify({ baseVersion: 0, backup }) });
+    const version = await backend.write(backup, 0, false);
     openRecords(backup, false);
     lastSaved = recordsData();
-    writeMemo({ version: saved.version, unsaved: false });
+    writeMemo({ version, unsaved: false });
     await bringInInterns();
     ready();
     if (recordsData() !== lastSaved) void saveNow();
   } catch (error) {
-    if (error instanceof ServerError && error.status === 409) {
+    if (error instanceof ConflictError) {
       // Someone else started the records meanwhile: open theirs.
-      await openFromServer();
+      await openSaved();
       return;
     }
     set({ phase: { kind: 'failed', error: message(error) } });
   }
 }
 
-/** When this browser has unsaved changes and the server's records changed too: keep the server's, or this browser's. */
-export async function choose(keep: 'server' | 'mine'): Promise<void> {
+/** When this browser has unsaved changes and the saved records changed too: keep the saved ones, or this browser's. */
+export async function choose(keep: 'saved' | 'mine'): Promise<void> {
   if (!pending) return;
   const records = pending;
   pending = null;
@@ -301,17 +277,13 @@ export async function saveNow(overwrite = false): Promise<void> {
     set({ save: { kind: 'saving' } });
     try {
       const backup = exportModuleBackup();
-      const saved = await api<{ version: number }>('/records', {
-        method: 'PUT',
-        body: JSON.stringify({ baseVersion: memo.version, backup, overwrite }),
-      });
+      const version = await backend.write(backup, memo.version, overwrite);
       lastSaved = JSON.stringify(backup.data);
-      writeMemo({ version: saved.version, unsaved: recordsData() !== lastSaved });
+      writeMemo({ version, unsaved: recordsData() !== lastSaved });
       set({ save: { kind: 'saved', at: savedAtNow() } });
     } catch (error) {
-      if (error instanceof ServerError && error.status === 409) {
-        const { savedBy, savedAt } = error.body as { savedBy?: string; savedAt?: string };
-        set({ save: { kind: 'conflict', savedBy, savedAt } });
+      if (error instanceof ConflictError) {
+        set({ save: { kind: 'conflict', savedBy: error.savedBy, savedAt: error.savedAt } });
       } else if (signedOut(error)) {
         set({ save: { kind: 'sign-in' } });
       } else {
@@ -333,7 +305,7 @@ export async function saveNow(overwrite = false): Promise<void> {
 /** After the sign-in ran out: sign in again and save what is waiting. */
 export async function signInAgain(email: string, password: string): Promise<void> {
   try {
-    await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    await backend.signIn(email, password);
     set({ save: { kind: 'waiting' } });
     await saveNow();
   } catch (error) {
@@ -341,13 +313,13 @@ export async function signInAgain(email: string, password: string): Promise<void
   }
 }
 
-/** After a conflict: drop this browser's unsaved changes and open what the server has. */
-export function reloadFromServer(): void {
+/** After a conflict: drop this browser's unsaved changes and open what was saved. */
+export function reloadSaved(): void {
   if (memo) writeMemo({ ...memo, unsaved: false });
   window.location.reload();
 }
 
-/** Whether the page holds changes the server does not have yet. */
+/** Whether the page holds changes not saved yet. */
 export function hasUnsavedChanges(): boolean {
   return Boolean(memo?.unsaved) && state.phase.kind === 'ready';
 }

@@ -1,0 +1,148 @@
+/**
+ * Keystone's Firebase project, as APG Intern Systems (the desktop app) asks it: signing in with a Keystone account, and
+ * the records under the company's document, `keystone/apg`, which Keystone's firestore.rules guard. The project comes
+ * from the build (VITE_FIREBASE_*), as Keystone's does; it names the project and is not a secret. Who may read and
+ * write is decided by the sign-in and the rules.
+ *
+ * A Keystone account opens the records when the CEO made it a member (`keystone/apg/members/{uid}`), as in Keystone
+ * and the attendance tracker. A sign-in that is not a member opens nothing.
+ */
+import { type FirebaseApp, FirebaseError, initializeApp } from 'firebase/app';
+import {
+  type Auth,
+  browserLocalPersistence,
+  connectAuthEmulator,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+} from 'firebase/auth';
+import { connectFirestoreEmulator, doc, type DocumentReference, type Firestore, getDocFromServer, initializeFirestore } from 'firebase/firestore';
+
+/** The company's document in Keystone's project (Keystone's platform/firestore.ts, COMPANY). */
+const COMPANY = 'apg';
+
+const env = import.meta.env;
+const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+export const NOT_A_MEMBER = "This account may not open APG's records. Ask the CEO to add it in Keystone, under User Accounts.";
+
+interface Cloud {
+  app: FirebaseApp;
+  auth: Auth;
+  db: Firestore;
+  company: DocumentReference;
+}
+
+let cloud: Cloud | null = null;
+
+/** Whether this build names a Firebase project. Without one the app says so and opens nothing. */
+export function configured(): boolean {
+  return Boolean(text(env.VITE_FIREBASE_API_KEY) && text(env.VITE_FIREBASE_PROJECT_ID));
+}
+
+/** The project, opened once. */
+export function open(): Cloud {
+  if (cloud) return cloud;
+  const projectId = text(env.VITE_FIREBASE_PROJECT_ID);
+  const app = initializeApp({
+    apiKey: text(env.VITE_FIREBASE_API_KEY),
+    projectId,
+    appId: text(env.VITE_FIREBASE_APP_ID) || undefined,
+    authDomain: text(env.VITE_FIREBASE_AUTH_DOMAIN) || `${projectId}.firebaseapp.com`,
+  });
+  // Signed in until signing out, on this computer only. No popup or redirect sign-in, so no Google frames.
+  const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+  const db = initializeFirestore(app, {});
+  // The emulators stand in for Google's servers in tests, and only for a demo project, which exists nowhere else.
+  const authEmulator = text(env.VITE_FIREBASE_AUTH_EMULATOR);
+  const firestoreEmulator = text(env.VITE_FIREBASE_FIRESTORE_EMULATOR);
+  if (projectId.startsWith('demo-') && authEmulator && firestoreEmulator) {
+    connectAuthEmulator(auth, `http://${authEmulator}`, { disableWarnings: true });
+    const [host, port] = firestoreEmulator.split(':');
+    connectFirestoreEmulator(db, host, Number(port));
+  }
+  cloud = { app, auth, db, company: doc(db, 'keystone', COMPANY) };
+  return cloud;
+}
+
+/** The sentence to show for something Firebase refused or could not do. */
+export function sentence(error: unknown): string {
+  if (error instanceof FirebaseError) {
+    switch (error.code) {
+      case 'auth/invalid-credential':
+      case 'auth/invalid-email':
+      case 'auth/user-not-found':
+      case 'auth/wrong-password':
+        return "That email and password don't match a Keystone account.";
+      case 'auth/user-disabled':
+        return 'This account was switched off. Ask the CEO.';
+      case 'auth/too-many-requests':
+        return 'Too many tries. Wait a few minutes, or reset the password.';
+      case 'auth/network-request-failed':
+      case 'unavailable':
+        return "Can't reach APG's records. Check this computer's internet connection.";
+      case 'permission-denied':
+        return NOT_A_MEMBER;
+      default:
+        return error.message;
+    }
+  }
+  return error instanceof Error ? error.message : 'Something went wrong.';
+}
+
+/** The member signed in on this computer, or null. A sign-in that is not a member is signed out, with why. */
+export async function signedIn(): Promise<{ user: string | null; error?: string }> {
+  const { auth } = open();
+  await auth.authStateReady();
+  if (!auth.currentUser) return { user: null };
+  try {
+    return { user: await memberName() };
+  } catch (error) {
+    await firebaseSignOut(auth);
+    return { user: null, error: sentence(error) };
+  }
+}
+
+/** Signs in with a Keystone account and answers the member's name. */
+export async function signIn(email: string, password: string): Promise<string> {
+  const { auth } = open();
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    return await memberName();
+  } catch (error) {
+    await firebaseSignOut(auth).catch(() => undefined);
+    throw new Error(sentence(error));
+  }
+}
+
+export async function signOut(): Promise<void> {
+  await firebaseSignOut(open().auth);
+}
+
+/** Asks Firebase to email a link to set a new password, the same email Keystone's sign-in sends. */
+export async function resetPassword(email: string): Promise<void> {
+  try {
+    await sendPasswordResetEmail(open().auth, email);
+  } catch (error) {
+    throw new Error(sentence(error));
+  }
+}
+
+/** The signed-in account's uid. Throws when nobody is signed in. */
+export function uid(): string {
+  const user = open().auth.currentUser;
+  if (!user) throw new Error('Not signed in.');
+  return user.uid;
+}
+
+async function memberName(): Promise<string> {
+  const { auth, company } = open();
+  const user = auth.currentUser;
+  if (!user) throw new Error('Not signed in.');
+  const member = await getDocFromServer(doc(company, 'members', user.uid));
+  if (!member.exists()) throw new Error(NOT_A_MEMBER);
+  const name = member.get('name');
+  return typeof name === 'string' && name.trim() ? name.trim() : (user.email ?? 'A member');
+}

@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-certify/
 dist-progress/
+dist-desktop/
 *.tsbuildinfo
 
 # Runtime data: the database and every uploaded scan. Never commit it (it holds interns' personal information).

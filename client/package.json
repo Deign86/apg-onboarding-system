@@ -6,29 +6,32 @@
   "scripts": {
     "dev": "vite",
     "dev:certify": "vite --config vite.certify.config.ts",
-    "build": "vite build && vite build --config vite.certify.config.ts && vite build --config vite.progress.config.ts",
+    "build": "vite build && vite build --config vite.certify.config.ts && vite build --config vite.progress.config.ts && vite build --config vite.desktop.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.progress.json --noEmit",
-    "dev:progress": "vite --config vite.progress.config.ts"
+    "dev:progress": "vite --config vite.progress.config.ts",
+    "dev:desktop": "vite --config vite.desktop.config.ts",
+    "build:desktop": "vite build --config vite.desktop.config.ts"
   },
   "dependencies": {
     "@apg/shared": "*",
+    "docx": "^9.16.0",
+    "firebase": "^13.5.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.468.0",
     "pdfjs-dist": "4.10.38",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "docx": "^9.16.0",
-    "jspdf": "^4.2.1",
-    "jspdf-autotable": "^5.0.9"
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.3.3",
     "typescript": "^5.7.2",
-    "vite": "^6.0.5",
-    "@tailwindcss/vite": "^4.3.3",
-    "tailwindcss": "^4.3.3"
+    "vite": "^6.0.5"
   }
 }

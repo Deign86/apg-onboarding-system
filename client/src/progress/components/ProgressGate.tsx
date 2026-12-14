@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Cloud, CloudUpload, LayoutGrid, LogIn, LogOut, TriangleAlert, Users } from 'lucide-react';
-import { appUrl } from '../../apps.ts';
 import alphaLogo from '../alpha-logo.png';
 import {
   choose,
   getState,
   hasUnsavedChanges,
-  reloadFromServer,
+  reloadSaved,
   retryOpen,
   saveNow,
   signInAgain,
@@ -15,7 +14,8 @@ import {
   start,
   startRecords,
   subscribe,
-} from '../services/serverSync';
+  words,
+} from '../services/sync';
 
 const savedWhen = (iso?: string): string =>
   iso
@@ -126,7 +126,7 @@ function SyncBar() {
             <TriangleAlert className="h-4 w-4 text-[#E5B85C]" aria-hidden />
             Not saved: the records were changed {byWhom(save.savedBy, save.savedAt) || 'elsewhere'} since this page opened them.
           </span>
-          <button type="button" className={goldButton} onClick={reloadFromServer}>
+          <button type="button" className={goldButton} onClick={reloadSaved}>
             Open the saved records
           </button>
           <button type="button" className={plainButton} onClick={() => void saveNow(true)}>
@@ -137,16 +137,16 @@ function SyncBar() {
       {s.interns.kind === 'merged' && (
         <span className="inline-flex items-center gap-1.5 text-zinc-400">
           <Users className="h-4 w-4" aria-hidden />
-          {s.interns.count} interns from APG Onboard
+          {s.interns.count} interns from {words().internsFrom}
         </span>
       )}
       {s.interns.kind === 'unavailable' && (
         <span className="inline-flex items-center gap-1.5 text-zinc-400" title={s.interns.error}>
           <Users className="h-4 w-4" aria-hidden />
-          APG Onboard's interns did not load; type names for now.
+          The interns from {words().internsFrom} did not load; type names for now.
         </span>
       )}
-      <a href={appUrl('onboard', '/systems')} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-[#E5B85C] underline">
+      <a href={words().systems} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-[#E5B85C] underline">
         <LayoutGrid className="h-4 w-4" aria-hidden /> Systems
       </a>
       <button type="button" className="inline-flex min-h-11 items-center gap-1.5 px-1 text-zinc-300 hover:text-white cursor-pointer" onClick={() => void signOut()}>
@@ -157,8 +157,8 @@ function SyncBar() {
 }
 
 /**
- * Shows the app only once its records are open from this app's server, and keeps them saved there. Sign-in is the HR
- * account of APG Onboard and APG Certify.
+ * Shows the app only once its records are open from where its backend keeps them, and keeps them saved there: the
+ * office server behind Onboard's HR sign-in, or Keystone's Firebase behind a Keystone account (services/backend.ts).
  */
 export function ProgressGate({ children }: { children: React.ReactNode }) {
   const s = useSyncExternalStore(subscribe, getState);
@@ -211,7 +211,7 @@ export function ProgressGate({ children }: { children: React.ReactNode }) {
       <Panel title="No records yet">
         <p className="text-sm text-zinc-300">
           Start from a backup file of the Daily Progress Report (a .json file), or start with no records. The interns come
-          from APG Onboard either way.
+          from {words().internsFrom} either way.
         </p>
         {phase.error && <Problem>{phase.error}</Problem>}
         <input
@@ -246,7 +246,7 @@ export function ProgressGate({ children }: { children: React.ReactNode }) {
           since. Keep one of them.
         </p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={goldButton} onClick={() => void choose('server')}>
+          <button type="button" className={goldButton} onClick={() => void choose('saved')}>
             Keep the saved records
           </button>
           <button type="button" className={plainButton} onClick={() => void choose('mine')}>
@@ -259,16 +259,16 @@ export function ProgressGate({ children }: { children: React.ReactNode }) {
 
   return (
     <Panel title="APG Daily Progress">
-      {phase.setupRequired ? (
+      {phase.setupRequired && words().setup ? (
         <p className="text-sm text-zinc-300">
-          There is no HR account yet. Set up the first one in{' '}
-          <a className="text-[#E5B85C] underline" href={appUrl('onboard', '/')}>
-            APG Onboard
+          {words().setup?.before}
+          <a className="text-[#E5B85C] underline" href={words().setup?.link}>
+            {words().setup?.linkText}
           </a>
-          , then sign in here with it.
+          {words().setup?.after}
         </p>
       ) : (
-        <p className="text-sm text-zinc-300">Sign in with your HR account, the same one as APG Onboard and APG Certify.</p>
+        <p className="text-sm text-zinc-300">{words().signIn}</p>
       )}
       {phase.error && <Problem>{phase.error}</Problem>}
       <SignInForm label="Sign in" onSubmit={(email, password) => void signInAndOpen(email, password)} />

@@ -1,0 +1,16 @@
+[package]
+name = "apg-intern-systems"
+version = "0.1.0"
+description = "APG Intern Systems: the interns' systems (APG Daily Progress, and next APG Onboard and APG Certify) as one desktop app on Keystone's Firebase."
+authors = ["Alpha Premier Group"]
+edition = "2021"
+
+[lib]
+name = "apg_intern_systems_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
