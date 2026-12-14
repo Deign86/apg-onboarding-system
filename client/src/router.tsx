@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { routeBase } from './place.ts';
 
 interface RouterValue {
   path: string;
@@ -16,6 +17,14 @@ interface RouterValue {
   attempt: (leave: () => void) => void;
   /** A page with unsaved changes registers what to do when someone tries to leave; returns the way to remove it. */
   guard: (onLeave: (proceed: () => void) => void) => () => void;
+}
+
+/** The address's path within this system (without the desktop app's prefix). */
+export function currentPath(): string {
+  const base = routeBase();
+  const path = window.location.pathname;
+  if (!base) return path;
+  return path === base ? '/' : path.startsWith(`${base}/`) ? path.slice(base.length) : path;
 }
 
 const RouterContext = createContext<RouterValue>({ path: '/', navigate: () => {}, attempt: (leave) => leave(), guard: () => () => {} });
@@ -27,10 +36,10 @@ export function historyDepth(): number {
 }
 
 export function RouterProvider({ children }: { children: ReactNode }) {
-  const [path, setPath] = useState(() => window.location.pathname);
+  const [path, setPath] = useState(currentPath);
 
   useEffect(() => {
-    const onPop = () => setPath(window.location.pathname);
+    const onPop = () => setPath(currentPath());
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -59,10 +68,11 @@ export function RouterProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const go = useCallback((to: string, options?: { replace?: boolean }) => {
-    if (to === window.location.pathname + window.location.search) return;
-    const before = window.location.pathname;
-    if (options?.replace) window.history.replaceState({ depth: historyDepth() }, '', to);
-    else window.history.pushState({ depth: historyDepth() + 1 }, '', to);
+    if (to === currentPath() + window.location.search) return;
+    const before = currentPath();
+    const address = to.startsWith('/') ? routeBase() + to : to;
+    if (options?.replace) window.history.replaceState({ depth: historyDepth() }, '', address);
+    else window.history.pushState({ depth: historyDepth() + 1 }, '', address);
     const next = new URL(to, window.location.origin).pathname;
     setPath(next);
     // Same page with other filters (e.g. a search result for the page that is open): let its filters re-read the address.
@@ -158,7 +168,7 @@ export function Link({ to, children, onClick, ...rest }: AnchorHTMLAttributes<HT
   const { navigate } = useRouter();
   return (
     <a
-      href={to}
+      href={to.startsWith('/') ? routeBase() + to : to}
       onClick={(event) => {
         onClick?.(event);
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {

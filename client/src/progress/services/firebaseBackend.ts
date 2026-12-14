@@ -147,6 +147,6 @@ export const firebaseBackend: Backend = {
   words: {
     signIn: 'Sign in with your Keystone account.',
     internsFrom: 'the ID register',
-    systems: '#/',
+    systems: '/',
   },
 };

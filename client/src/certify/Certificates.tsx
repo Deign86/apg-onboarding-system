@@ -490,7 +490,7 @@ export function CertificatesPage() {
                     label: ticked.length > 1 ? 'One PDF for printing' : 'PDF',
                     icon: <Printer aria-hidden />,
                     hint: ticked.length > 1 ? `All ${ticked.length} in one file, one certificate per page` : 'The certificate as a PDF',
-                    onSelect: () => downloadFromServer(`/api/certificates/print?ids=${ticked.map((item) => item.id).join(',')}`),
+                    onSelect: () => void downloadFromServer(`/api/certificates/print?ids=${ticked.map((item) => item.id).join(',')}`).catch((error) => toast(errorMessage(error), 'error')),
                   },
                   ...(ticked.length > 1
                     ? [
@@ -498,7 +498,7 @@ export function CertificatesPage() {
                           label: 'Separate PDFs (ZIP)',
                           icon: <FileArchive aria-hidden />,
                           hint: 'One PDF each, named by certificate and name',
-                          onSelect: () => downloadFromServer(`/api/certificates/zip?ids=${ticked.map((item) => item.id).join(',')}`),
+                          onSelect: () => void downloadFromServer(`/api/certificates/zip?ids=${ticked.map((item) => item.id).join(',')}`).catch((error) => toast(errorMessage(error), 'error')),
                         },
                       ]
                     : []),

@@ -1,7 +1,3 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { randomUUID } from 'node:crypto';
 import zlib from 'node:zlib';
 import {
   type AttendanceImportReport,
@@ -14,7 +10,7 @@ import {
   todayIso,
 } from '@apg/shared';
 import type { AppContext } from './context.ts';
-import { type Db, loadSqlite, one, run, transaction } from './db/index.ts';
+import { type Db, one, readCopy, run, transaction } from './db/index.ts';
 import { badRequest } from './http.ts';
 import { insertIntern, logActivity, updateIntern } from './records.ts';
 
@@ -130,56 +126,46 @@ export function readAttendanceBackup(buffer: Buffer): { people: AttendancePerson
   const zip = readZip(buffer);
   const database = zip.get('database/attendance.db');
   if (!database) throw badRequest('That backup has no attendance database in it.');
-  const temp = path.join(os.tmpdir(), `apg-attendance-${randomUUID()}.db`);
-  fs.writeFileSync(temp, database(), { mode: 0o600 });
-  try {
-    const { DatabaseSync } = loadSqlite();
-    const source = new DatabaseSync(temp, { readOnly: true });
-    try {
-      const users = source.prepare('SELECT user_id, full_name, department, gender FROM users').all() as {
-        user_id: string;
-        full_name: string | null;
-        department: string | null;
-        gender: string | null;
-      }[];
-      const days = source
-        .prepare("SELECT user_id, attendance_date, time_in, time_out, wfh_hours FROM attendance WHERE time_in IS NOT NULL AND status != 'WORKING'")
-        .all() as { user_id: string; attendance_date: string; time_in: string; time_out: string | null; wfh_hours: number | null }[];
-      const people: AttendancePerson[] = [];
-      let skipped = 0;
-      for (const user of users) {
-        const employeeId = normalizeEmployeeId(user.user_id ?? '');
-        if (!EMPLOYEE_ID_PATTERN.test(employeeId) || !user.full_name?.trim()) {
-          skipped += 1;
-          continue;
-        }
-        const own = days.filter((day) => normalizeEmployeeId(day.user_id) === employeeId);
-        let minutes = 0;
-        for (const day of own) {
-          if (day.time_out) minutes += minutesForDay(day.time_in, day.time_out);
-          minutes += Math.max(0, Number(day.wfh_hours) || 0) * 60;
-        }
-        const firstDay = own.map((day) => day.attendance_date).sort()[0] ?? null;
-        const picture = zip.get(`data/photos/${employeeId}.webp`) ?? zip.get(`data/photos/${employeeId}.png`) ?? zip.get(`data/photos/${employeeId}.jpg`) ?? null;
-        people.push({
-          employeeId,
-          fullName: user.full_name.trim().replace(/\s+/g, ' '),
-          name: splitFullName(user.full_name),
-          role: tidyRole(user.department ?? ''),
-          gender: user.gender === 'MALE' ? 'male' : user.gender === 'FEMALE' ? 'female' : '',
-          hours: Math.round((minutes / 60) * 100) / 100,
-          days: new Set(own.filter((day) => day.time_out).map((day) => day.attendance_date)).size,
-          firstDay,
-          idCard: picture,
-        });
+  return readCopy(database(), (source) => {
+    const users = source.prepare('SELECT user_id, full_name, department, gender FROM users').all() as {
+      user_id: string;
+      full_name: string | null;
+      department: string | null;
+      gender: string | null;
+    }[];
+    const days = source
+      .prepare("SELECT user_id, attendance_date, time_in, time_out, wfh_hours FROM attendance WHERE time_in IS NOT NULL AND status != 'WORKING'")
+      .all() as { user_id: string; attendance_date: string; time_in: string; time_out: string | null; wfh_hours: number | null }[];
+    const people: AttendancePerson[] = [];
+    let skipped = 0;
+    for (const user of users) {
+      const employeeId = normalizeEmployeeId(user.user_id ?? '');
+      if (!EMPLOYEE_ID_PATTERN.test(employeeId) || !user.full_name?.trim()) {
+        skipped += 1;
+        continue;
       }
-      return { people: people.sort((a, b) => a.employeeId.localeCompare(b.employeeId)), skipped };
-    } finally {
-      source.close();
+      const own = days.filter((day) => normalizeEmployeeId(day.user_id) === employeeId);
+      let minutes = 0;
+      for (const day of own) {
+        if (day.time_out) minutes += minutesForDay(day.time_in, day.time_out);
+        minutes += Math.max(0, Number(day.wfh_hours) || 0) * 60;
+      }
+      const firstDay = own.map((day) => day.attendance_date).sort()[0] ?? null;
+      const picture = zip.get(`data/photos/${employeeId}.webp`) ?? zip.get(`data/photos/${employeeId}.png`) ?? zip.get(`data/photos/${employeeId}.jpg`) ?? null;
+      people.push({
+        employeeId,
+        fullName: user.full_name.trim().replace(/\s+/g, ' '),
+        name: splitFullName(user.full_name),
+        role: tidyRole(user.department ?? ''),
+        gender: user.gender === 'MALE' ? 'male' : user.gender === 'FEMALE' ? 'female' : '',
+        hours: Math.round((minutes / 60) * 100) / 100,
+        days: new Set(own.filter((day) => day.time_out).map((day) => day.attendance_date)).size,
+        firstDay,
+        idCard: picture,
+      });
     }
-  } finally {
-    fs.rmSync(temp, { force: true });
-  }
+    return { people: people.sort((a, b) => a.employeeId.localeCompare(b.employeeId)), skipped };
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------------------

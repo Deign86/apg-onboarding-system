@@ -2,6 +2,7 @@ import { ChevronRight, CircleCheck, Upload } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { type SchoolMatchHow, type SheetImportReport, type SheetImportRow, OUTCOME_OPTIONS } from '@apg/shared';
 import { api, errorMessage } from '../api.ts';
+import { inDesktopApp } from '../place.ts';
 import { HelpTip } from '../components/HelpTip.tsx';
 import { clearLoadCache } from '../components/ui.tsx';
 import { Link } from '../router.tsx';
@@ -116,7 +117,7 @@ export function SheetImportPanel() {
             remarks. A date under Endorsement letter, Med Cert, Police Clearance or MOA means the physical copy came in
             that day, and N/A means it is not needed. Where Notes/Remarks is empty, the row&apos;s colour gives the
             outcome (the legend under the tab). Interns marked Completed, Incomplete or Terminated go to the archive,
-            where search still finds them. A backup is saved before importing.
+            where search still finds them.{inDesktopApp() ? null : ' A backup is saved before importing.'}
           </HelpTip>
         </h2>
         <button type="button" className="btn btn-outline btn-small" onClick={() => inputRef.current?.click()} disabled={busy !== null}>
@@ -329,7 +330,7 @@ export function SheetImportPanel() {
           {applied ? null : (
             <div className="panel-save sheet-save">
               <span className="sheet-save-note">
-                A backup is saved first.
+                {inDesktopApp() ? null : 'A backup is saved first.'}
                 {report.totals.archive ? ` ${plural(report.totals.archive, 'finished intern')} ${report.totals.archive === 1 ? 'goes' : 'go'} to the archive.` : ''}
               </span>
               <button type="button" className="btn btn-text" onClick={() => setReport(null)} disabled={busy !== null}>

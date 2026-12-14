@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { CertificateLayout, CertificateTemplateInfo } from '@apg/shared';
+import { useLocalUrl } from '../localUrl.ts';
+import { inDesktopApp } from '../place.ts';
 
 export const fontFamily = (templateKey: string, fontKey: string) => `cert-${templateKey}-${fontKey}`;
 
@@ -15,9 +17,11 @@ export function useTemplateFonts(template: CertificateTemplateInfo): boolean {
       const family = fontFamily(template.key, font.key);
       let load = loadedFamilies.get(family);
       if (!load) {
-        load = new FontFace(family, `url(${template.fontUrls[font.key]})`).load().then((face) => {
-          document.fonts.add(face);
-        });
+        load = fontSource(template.fontUrls[font.key])
+          .then((source) => new FontFace(family, source).load())
+          .then((face) => {
+            document.fonts.add(face);
+          });
         loadedFamilies.set(family, load);
       }
       return load;
@@ -30,6 +34,14 @@ export function useTemplateFonts(template: CertificateTemplateInfo): boolean {
     };
   }, [template]);
   return ready;
+}
+
+/** A font file for FontFace: its address, or in the desktop app its bytes, fetched in the page (localUrl.ts). */
+async function fontSource(url: string): Promise<string | ArrayBuffer> {
+  if (!inDesktopApp()) return `url(${url})`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Couldn't load the font ${url}`);
+  return response.arrayBuffer();
 }
 
 interface Props {
@@ -47,11 +59,12 @@ interface Props {
 /** A certificate drawn as it prints: the artwork, then each laid-out line of text, rules and signature pictures. */
 export function CertificateArt({ template, layout, label, selected = null, onSelectField, signatureUrl }: Props) {
   const fontsReady = useTemplateFonts(template);
+  const background = useLocalUrl(template.backgroundUrl);
   if (!fontsReady || !layout) return <div className="cert-loading">Preparing the certificate…</div>;
   const interactive = Boolean(onSelectField);
   return (
     <svg viewBox={`0 0 ${template.width} ${template.height}`} role="img" aria-label={label} className={interactive ? undefined : 'cert-static'}>
-      <image href={template.backgroundUrl} x={0} y={0} width={template.width} height={template.height} preserveAspectRatio="none" />
+      {background ? <image href={background} x={0} y={0} width={template.width} height={template.height} preserveAspectRatio="none" /> : null}
       {signatureUrl
         ? layout.images.map((box) => {
             const url = signatureUrl(box.key);

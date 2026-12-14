@@ -8,6 +8,7 @@ import { BackupPanel } from '../pages/BackupPanel.tsx';
 import { backFromSettings, LargerTextSetting, LoadFailed, Shell, useLoad } from '../components/ui.tsx';
 import { useSession } from '../session.tsx';
 import { useToast } from '../toasts.tsx';
+import { useLocalUrl } from '../localUrl.ts';
 import { useConfirm } from '../components/Dialog.tsx';
 import { useLeaveGuard } from '../components/LeaveGuard.tsx';
 
@@ -70,7 +71,7 @@ function SignaturePicture({
       {confirmElement}
       {signatory.signatureId ? (
         <>
-          <img src={`/api/signatories/${signatory.key}/signature?v=${signatory.signatureId}`} alt={`Signature of ${label}`} />
+          <SignatureImage url={`/api/signatories/${signatory.key}/signature?v=${signatory.signatureId}`} alt={`Signature of ${label}`} />
           {canEdit ? (
             <button type="button" className="icon-btn" title="Remove the signature" aria-label={`Remove the signature of ${label}`} onClick={() => void remove()} disabled={busy}>
               <X />
@@ -363,4 +364,10 @@ export function CertifySettingsPage() {
       ) : null}
     </Shell>
   );
+}
+
+/** A signature picture (in the desktop app it is fetched in the page first). */
+function SignatureImage({ url, alt }: { url: string; alt: string }) {
+  const src = useLocalUrl(url);
+  return src ? <img src={src} alt={alt} /> : null;
 }

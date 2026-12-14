@@ -22,7 +22,7 @@ import { api, errorMessage } from '../api.ts';
 import type { AppKey } from '../apps.ts';
 import { BackLink } from './BackLink.tsx';
 import { MoreMenu } from './MoreMenu.tsx';
-import { Link, useRouter } from '../router.tsx';
+import { Link, currentPath, useRouter } from '../router.tsx';
 import { useSession } from '../session.tsx';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -259,7 +259,7 @@ export function AppFrame({ app, children }: { app: AppInfo; children: ReactNode 
     seenRef.current = { path, settings: onSettings };
   }
   useEffect(() => {
-    hereRef.current = window.location.pathname + window.location.search;
+    hereRef.current = currentPath() + window.location.search;
   });
   const frame = useMemo(() => ({ title: titleSlot }), [titleSlot]);
   return (

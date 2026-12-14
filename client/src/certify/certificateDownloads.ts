@@ -4,6 +4,8 @@
  * quality (300 dpi), and named like the PDFs: "Certificate of Completion - Juan S. Dela Cruz.jpg".
  */
 import { type CertificateSummary, certificateBundleName, todayIso } from '@apg/shared';
+import { downloadLocal } from '../localUrl.ts';
+import { inDesktopApp } from '../place.ts';
 import { zipFiles } from './zipFiles.ts';
 
 /** Print quality: 300 dots per inch (a PDF page is measured in points, 72 to an inch). */
@@ -11,7 +13,9 @@ const PICTURE_SCALE = 300 / 72;
 const JPEG_QUALITY = 0.92;
 
 /** Starts a download of a file the server makes (its name comes from the server). */
-export function downloadFromServer(url: string): void {
+export async function downloadFromServer(url: string): Promise<void> {
+  // The desktop app's server answers only fetch (localUrl.ts).
+  if (inDesktopApp()) return downloadLocal(url);
   const link = document.createElement('a');
   link.href = url;
   link.download = '';

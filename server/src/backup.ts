@@ -177,3 +177,33 @@ export function backupDue(db: Db, now = Date.now()): boolean {
   if (!status.folder) return false;
   return !status.lastAt || now - Date.parse(status.lastAt) >= DAILY_MS;
 }
+
+/** A copy of everything before importing: into the daily backup folder when one is set, otherwise into data/backups. */
+export async function backupBeforeImport(ctx: AppContext, actor: string): Promise<string> {
+  try {
+    const status = backupStatus(ctx.db);
+    if (status.folder) {
+      const saved = await runFolderBackup(ctx, actor);
+      return path.join(saved.folder, saved.lastFile ?? '');
+    }
+    const folder = path.join(ctx.config.dataDir, 'backups');
+    fs.mkdirSync(folder, { recursive: true });
+    const name = backupFileName();
+    const target = path.join(folder, name);
+    const partial = `${target}.part`;
+    try {
+      const out = fs.createWriteStream(partial);
+      await writeBackup(ctx, out, actor);
+      out.end();
+      await finished(out);
+      fs.renameSync(partial, target);
+    } finally {
+      fs.rmSync(partial, { force: true });
+    }
+    logActivity(ctx.db, null, actor, `Saved a backup copy before importing the HR sheet (${name})`);
+    return target;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw badRequest(`The backup before importing did not work, so nothing was imported. ${message}`);
+  }
+}

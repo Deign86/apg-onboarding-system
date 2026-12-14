@@ -11,34 +11,85 @@ project**. So it works the same on every computer that has it, and no office com
 
 ## What is in it
 
-| System | In the desktop app | Records |
+| System | Records in Keystone's Firebase | Its files (Firebase Storage) |
 | --- | --- | --- |
-| APG Daily Progress | Yes | Keystone's Firebase, `keystone/apg/isys_progress` |
-| APG Onboard | Next | Still on the office computer (`npm start`) |
-| APG Certify | After Onboard | Still on the office computer |
+| APG Daily Progress | `keystone/apg/isys_progress` | none |
+| APG Onboard | `keystone/apg/isys_onboard` | `keystone/apg/files/isys-onboard/` |
+| APG Certify | `keystone/apg/isys_certify` | `keystone/apg/files/isys-certify/` |
 
-Onboard and Certify keep their records in SQLite files on the office computer, behind about 9,000 lines of server code,
-so each moves over in a change of its own. Until then their cards say so, and the web version keeps running as before.
+The desktop app started empty: nothing is copied in from the office computer's SQLite files. The web version
+(`npm start`) keeps running as before for whoever still uses it, with its own records.
 
 ## How it works
 
-- **The app** (`src-tauri/`) is one window showing the pages in `client/dist-desktop` (`client/desktop.html`,
-  `client/src/desktop/`). The pages talk to Firebase themselves with the Firebase SDK. The native side keeps no records,
-  keys or server, and gives the pages nothing of the computer beyond what a browser tab has.
+- **The app** (`src-tauri/`) is one window showing the pages in `client/dist-desktop` (`client/desktop.html`, built as `index.html`;
+  `client/src/desktop/`): the chooser at `/`, then `/progress`, `/onboard/…` and `/certify/…`. The pages talk to
+  Firebase themselves with the Firebase SDK. The native side keeps no records, keys or server, and gives the pages
+  nothing of the computer beyond what a browser tab has.
 - **Signing in** (`client/src/desktop/cloud.ts`) is a Keystone account: an email and password the CEO made in Keystone's
   User Accounts. A sign-in opens the records only when it is a member of APG's records (`keystone/apg/members/{uid}`),
   as in Keystone and the attendance tracker. "Forgot your password" sends Firebase's reset email, the same one Keystone
-  sends. The sign-in stays on the computer until Sign out.
+  sends. The sign-in stays on the computer until Sign out. Onboard's and Certify's own accounts, passwords and backups
+  are Keystone's here: their screens say so instead.
 - **APG Daily Progress** (`client/src/progress/`) is the same screens as the web version, with the same saving
   (`services/sync.ts`): one records file with a version, saved a few seconds after each change, and a save that never
   overwrites what another computer saved since (the person chooses). On the desktop the file is kept in Firestore
   (`services/firebaseBackend.ts`): a `head` document naming the version, who saved it and when, and the version's
   text in parts of at most 300,000 characters (`v{n}p{i}`), since a document holds at most 1 MiB. A save writes the
   new parts and moves the head in one transaction, refused when the head moved since the page opened the records.
-- **The interns** come from the ID register Keystone and the ID Maker keep (`keystone/apg/idreg`), as the attendance
-  tracker takes them: each intern card issued in the last six months, by employee ID, name and first role.
-- **Who may read and write** is decided by Keystone's `firestore.rules` (Keystone docs/adr/0070): any member reads and
-  saves these records; a save names its own member; nobody removes the head; someone who is not a member sees nothing.
+- **APG Onboard and APG Certify run their own server code in the page** (`client/src/desktop/server/`,
+  `vite.desktop.config.ts`). The same routes, rules and SQL as `npm start`, unchanged, on stand-ins: SQLite is sql.js
+  (WebAssembly) shaped like `node:sqlite`, Express and multer are small stand-ins, and `fetch('/api/…')` is answered in
+  the page instead of going out. Certify asks Onboard for interns over the same bridge as on the office computer,
+  answered in the page too.
+- **Their records** are each system's SQLite file, gzipped, kept like Daily Progress's: a `head` and the version's parts
+  as bytes (`desktop/server/system.ts`). A request that changes something saves a new version before it answers; when
+  another computer saved since, the page opens that version and runs the request again on it, so both changes are kept.
+  When the save is refused, the request is not done and the screen says why. Each page follows the head, so another
+  computer's changes appear without a reload.
+- **Their files** (scanned papers, ID pictures, certificates, signatures) go to Firebase Storage before the version that
+  names them is saved, and are removed after the version that dropped them is. Only members read them.
+- **The interns** for Daily Progress come from the ID register Keystone and the ID Maker keep (`keystone/apg/idreg`), as
+  the attendance tracker takes them: each intern card issued in the last six months, by employee ID, name and first
+  role. Onboard's and Certify's are their own, as on the office computer.
+- **Who may read and write** is decided by Keystone's `firestore.rules` and `storage.rules` (Keystone docs/adr/0070 and
+  0071): any member reads and saves these records; a save names its own member; nobody removes a head; someone who is
+  not a member sees nothing.
+
+## Intern links
+
+On the office computer an intern's link opens Onboard's own server. The desktop app has no server on the office network
+for a phone to reach, so its links open **the intern link page** instead: the same submit screens
+(`client/src/link/`, `client/link.html`), on Keystone's Firebase Hosting (`https://apg-keystone.web.app/submit/<token>`,
+`firebase.json`). The two meet in Keystone's Firebase (`client/src/internLink.ts`):
+
+- **What the link shows.** After each saved version, any computer with Onboard open publishes each open link's view
+  (what Onboard's own `GET /api/submit/<token>` answers) to `keystone/apg/isys_links/<token>`, with the intern's email
+  address and the link's expiry. It removes the documents of links that were turned off, expired or archived
+  (`desktop/onboard/links.ts`). A link is made only once the intern's record has an email address.
+- **Signing in.** Having the link opens nothing. The page asks for the intern's email address and Firebase emails a
+  sign-in link to it (`client/src/link/SignIn.tsx`). Signed in with the address on the record, the intern reads that
+  one document until the link expires; any other address, or none, is refused by Keystone's rules. The page never says
+  whether an address is the one HR has. The intern stays signed in on that phone until **Sign out**, and the email field
+  shows the address they signed in with, read-only.
+- **A password made beforehand is no use.** Anyone can make a Firebase account with a password for someone else's
+  address, and once its owner verifies it with a sign-in link, that password would sign in as them. So each time an
+  intern signs in from an emailed link, the page gives the account a random password nobody knows, which also ends the
+  account's other sessions. Keystone's rules never open a link to a Keystone member, so this never touches a member's
+  account.
+- **What the intern sends** goes to that link's inbox, `isys_links/<token>/inbox/<id>`, with its files in Storage under
+  `keystone/apg/intake/<token>/`. The signed-in intern can add requests while the link is open; they can never read them
+  back.
+  The page shows the change as Onboard would make it straight away, kept on the phone until it is in.
+- **Taking it in.** Any computer with Onboard open claims each request (one computer at a time), runs it through
+  Onboard's own submit routes, exactly as the office server would take it from the phone, then records it as received,
+  or refused with Onboard's sentence (which the intern's page then shows), and removes it and its files. With no
+  computer open, requests wait in the inbox.
+
+The link page is a separate build (`npm run build:link -w client`, into `client/dist-link`), deployed with
+`npm run deploy:link` (Firebase Hosting on `apg-keystone`, needs a Firebase sign-in that may deploy). Its headers
+(`firebase.json`) keep the address out of other sites' logs (`Referrer-Policy: no-referrer`), out of search engines,
+and out of frames.
 
 ## Getting it
 
@@ -51,11 +102,17 @@ other APG apps.
 ## Releasing
 
 1. The release builds against Keystone's project, `apg-keystone`, with the web config of Keystone's web app written in
-   `.github/workflows/release.yml`. It names the project and is not a secret. To build against another project, set
-   repository variables of the same names (Settings › Secrets and variables › Actions › **Variables**).
-2. Keystone's `firestore.rules` with the `isys_progress` rules must be published to the project
-   (`firebase deploy --only firestore:rules` from Keystone), or every save is refused.
-3. Push a tag: `git tag v0.1.1 && git push origin v0.1.1`. `.github/workflows/release.yml` builds Windows and both Macs
+   `.github/workflows/release.yml`, and opens interns' links at `https://apg-keystone.web.app`. They name the project
+   and are not secrets. To build against another project, set repository variables of the same names (Settings ›
+   Secrets and variables › Actions › **Variables**).
+2. Keystone's `firestore.rules` and `storage.rules` with the `isys_…` and `intake` rules must be published to the
+   project (`firebase deploy --only firestore:rules,storage` from Keystone), or every save is refused.
+3. The intern link page must be on the project's Hosting (`npm run deploy:link`, with the same `VITE_FIREBASE_*`
+   variables as the release), or links made in the app open nothing. Its sign-in needs **Email link (passwordless
+   sign-in)** switched on under Authentication › Sign-in method › Email/Password, and the Hosting address
+   (`apg-keystone.web.app`) among Authentication's authorized domains (a project's own Hosting addresses are by
+   default).
+4. Push a tag: `git tag v0.2.0 && git push origin v0.2.0`. `.github/workflows/release.yml` builds Windows and both Macs
    and publishes the release once all three installers are attached.
 
 ## Developing
@@ -67,7 +124,15 @@ VITE_FIREBASE_API_KEY=… VITE_FIREBASE_PROJECT_ID=… VITE_FIREBASE_APP_ID=… 
 ```
 
 `npm run desktop` opens the app with the pages served on port 5183 (`npm run dev:desktop -w client` serves them alone,
-in a browser at http://localhost:5183/desktop.html). With `VITE_FIREBASE_PROJECT_ID=demo-…`,
+in a browser at http://localhost:5183/). With `VITE_FIREBASE_PROJECT_ID=demo-…`,
 `VITE_FIREBASE_AUTH_EMULATOR=127.0.0.1:9099` and `VITE_FIREBASE_FIRESTORE_EMULATOR=127.0.0.1:8085` the pages use the
 Firebase emulators instead (Keystone's `e2e.firebase.json` starts them with Keystone's rules). `npm run build:desktop`
 builds the installer for this computer. Linux needs WebKitGTK (`libwebkit2gtk-4.1-dev`) to build.
+
+Onboard and Certify also need `VITE_FIREBASE_STORAGE_EMULATOR=127.0.0.1:9199` with the emulators. For interns' links,
+serve the link page with `npm run dev:link -w client` (port 5184, the same variables) and start the desktop pages with
+`VITE_INTERN_LINK_URL=http://localhost:5184`. The Auth emulator sends no email: the sign-in links it would have sent
+are listed at `http://127.0.0.1:9099/emulator/v1/projects/<project>/oobCodes`.
+
+`npm test` runs the in-page servers' tests (`client/src/desktop/test/`): the Express stand-in, saving to Firebase and
+replaying on a newer version, the link requests, and Onboard's server tests again on sql.js.

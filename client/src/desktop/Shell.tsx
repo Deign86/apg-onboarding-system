@@ -1,9 +1,10 @@
 /**
- * APG Intern Systems, the desktop app: a Keystone account signs in once, then picks a system. APG Daily Progress opens
- * here, its records in Keystone's Firebase. APG Onboard and APG Certify still keep their records on the office
- * computer; they move into this app next (docs/DESKTOP.md).
+ * APG Intern Systems, the desktop app: a Keystone account signs in once, then picks a system, each with its records in
+ * Keystone's Firebase (docs/DESKTOP.md). Each system opens at its own address in the one page (main.tsx): APG Daily
+ * Progress here at /progress, APG Onboard at /onboard and APG Certify at /certify.
  */
-import React, { useEffect, useState } from 'react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, LogIn, LogOut, Mail } from 'lucide-react';
 import App from '../progress/App.tsx';
 import { ProgressGate } from '../progress/components/ProgressGate';
@@ -21,7 +22,7 @@ const field =
   'w-full min-h-11 rounded-lg border border-[#2A2B30] bg-[#0F1013] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-hidden focus:border-[#E5B85C]';
 
 /** The page the address names: the chooser, or Daily Progress. */
-const route = (): 'systems' | 'progress' => (window.location.hash.startsWith('#/progress') ? 'progress' : 'systems');
+const route = (): 'systems' | 'progress' => (window.location.pathname.replace(/\/+$/, '') === '/progress' ? 'progress' : 'systems');
 
 function Panel({ title, children, wide = false }: { title: string; children: React.ReactNode; wide?: boolean }) {
   return (
@@ -124,8 +125,8 @@ interface System {
   name: string;
   icon: string;
   text: string;
-  /** Where it opens in this app, or why it does not yet. */
-  open: string | null;
+  /** Where it opens in this app. */
+  open: string;
 }
 
 const SYSTEMS: System[] = [
@@ -133,19 +134,19 @@ const SYSTEMS: System[] = [
     name: 'APG Daily Progress',
     icon: progressIcon,
     text: "Each day's tasks, listings and inquiries per intern, and the progress, school and turnover reports.",
-    open: '#/progress',
+    open: '/progress',
   },
   {
     name: 'APG Onboard',
     icon: onboardIcon,
     text: "Each intern's requirements, hours and Google reviews.",
-    open: null,
+    open: '/onboard',
   },
   {
     name: 'APG Certify',
     icon: certifyIcon,
     text: 'Certificates of Completion, from templates.',
-    open: null,
+    open: '/certify',
   },
 ];
 
@@ -163,13 +164,9 @@ function Systems({ name }: { name: string }) {
               <span className="font-display font-semibold text-zinc-100">{system.name}</span>
             </span>
             <span className="text-sm text-zinc-400">{system.text}</span>
-            {system.open ? (
-              <a href={system.open} className={`${goldButton} mt-auto`}>
-                Open {system.name.replace('APG ', '')} <ArrowRight className="h-4 w-4" aria-hidden />
-              </a>
-            ) : (
-              <span className="mt-auto text-sm text-zinc-400">Coming to this app next. Until then it opens on the office computer.</span>
-            )}
+            <a href={system.open} className={`${goldButton} mt-auto`}>
+              Open {system.name.replace('APG ', '')} <ArrowRight className="h-4 w-4" aria-hidden />
+            </a>
           </li>
         ))}
       </ul>
@@ -181,21 +178,12 @@ function Systems({ name }: { name: string }) {
 }
 
 export function Shell() {
-  const [page, setPage] = useState(route);
+  // Moving between the chooser and a system opens the page afresh (links, not in-page moves), so a system's records
+  // are opened and saved by that system alone. Leaving Daily Progress with changes not saved yet asks first.
+  const [page] = useState(route);
   const [who, setWho] = useState<{ kind: 'checking' } | { kind: 'out'; error?: string } | { kind: 'in'; name: string }>({ kind: 'checking' });
 
   useEffect(() => {
-    // Moving between the chooser and a system opens the page afresh, so a system's records are opened and saved by
-    // that system alone. Leaving with changes not saved yet asks first (ProgressGate).
-    const moved = () => {
-      if (route() !== page) window.location.reload();
-    };
-    window.addEventListener('hashchange', moved);
-    return () => window.removeEventListener('hashchange', moved);
-  }, [page]);
-
-  useEffect(() => {
-    setPage(route());
     if (!configured() || route() === 'progress') return;
     signedIn().then(
       (answer) => setWho(answer.user === null ? { kind: 'out', error: answer.error } : { kind: 'in', name: answer.user }),

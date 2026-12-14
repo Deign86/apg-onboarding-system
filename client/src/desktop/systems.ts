@@ -1,0 +1,158 @@
+/**
+ * The office servers, run in the desktop app's page (server/system.ts), and the page's requests sent to them.
+ *
+ * The screens ask `/api/…` as they ask their own server on the office computer; here those requests are answered by
+ * the system whose screens are open. A system's server asks another at `http://<system>.desktop` (Onboard asks
+ * Certify for an intern's certificates; Certify asks Onboard for its interns), which starts that one in the page too.
+ */
+import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
+import { member, signOut, uid } from './cloud.ts';
+import { SavedDatabase } from './server/savedDatabase.ts';
+import { type SqliteDb, loadSqlite } from './server/sqlite.ts';
+import { LocalSystem } from './server/system.ts';
+
+export type SystemKey = 'onboard' | 'certify';
+
+let who: { uid: string; email: string; name: string } | null = null;
+
+/** Who is signed in, once (the member's name and email name them in the systems' records). */
+async function signedInMember() {
+  who ??= await member();
+  return who;
+}
+
+const starters: Record<SystemKey, () => Promise<LocalSystem>> = {
+  onboard: async () => {
+    const [{ openDatabase }, { FileStore }, { onboardServer, DESKTOP_BRIDGE_KEY, CERTIFY_ORIGIN }, { InternLinks }] = await Promise.all([
+      import('./server/onboard-db.ts'),
+      import('./onboard/storage.ts'),
+      import('./onboard/server.ts'),
+      import('./onboard/links.ts'),
+    ]);
+    const files = new FileStore();
+    const routes = (db: SqliteDb) =>
+      onboardServer(
+        {
+          db,
+          files,
+          bridgeKey: DESKTOP_BRIDGE_KEY,
+          config: { port: 0, host: '', dataDir: '', clientDir: '', bridgeKey: DESKTOP_BRIDGE_KEY, certifyUrl: CERTIFY_ORIGIN, secureCookies: false },
+        },
+        () => who,
+        async () => {
+          await signOut();
+          who = null;
+        },
+      );
+    // Interns' links: published from each version, and what interns send there taken in through the routes above.
+    const links = new InternLinks({
+      openCopy: (bytes) => openDatabase(bytes),
+      routes,
+      readFile: (name) => files.cloud.read(name),
+      fetch: (request) => system.fetch(request),
+      uid,
+    });
+    const system: LocalSystem = new LocalSystem({
+      mount: '',
+      openDatabase: (bytes) => openDatabase(bytes),
+      routes,
+      files: files.cloud,
+      saved: new SavedDatabase('isys_onboard'),
+      member: signedInMember,
+      onVersion: (bytes) => links.version(bytes),
+    });
+    await system.start();
+    return system;
+  },
+  certify: async () => {
+    const [{ openDatabase }, { FileStore }, { certifyServer, ONBOARD_ORIGIN }, { bundledTemplates, TEMPLATES_ROOT }, { OnboardClient }, { DESKTOP_BRIDGE_KEY }] =
+      await Promise.all([
+        import('./server/certify-db.ts'),
+        import('./certify/storage.ts'),
+        import('./certify/server.ts'),
+        import('./certify/templates.ts'),
+        import('../../../certify/src/onboard.ts'),
+        import('./onboard/server.ts'),
+      ]);
+    const files = new FileStore();
+    const templates = await bundledTemplates();
+    const onboard = new OnboardClient(ONBOARD_ORIGIN, () => DESKTOP_BRIDGE_KEY);
+    const system = new LocalSystem({
+      mount: '',
+      openDatabase: (bytes) => openDatabase(bytes),
+      routes: (db) =>
+        certifyServer(
+          {
+            db,
+            files,
+            templates,
+            onboard,
+            config: {
+              port: 0,
+              host: '',
+              dataDir: '',
+              clientDir: '',
+              templatesDir: TEMPLATES_ROOT,
+              onboardUrl: ONBOARD_ORIGIN,
+              bridgeKey: () => DESKTOP_BRIDGE_KEY,
+              secureCookies: false,
+            },
+          },
+          () => who,
+          async () => {
+            await signOut();
+            who = null;
+          },
+        ),
+      files: files.cloud,
+      saved: new SavedDatabase('isys_certify'),
+      member: signedInMember,
+    });
+    await system.start();
+    return system;
+  },
+};
+
+const started = new Map<SystemKey, Promise<LocalSystem>>();
+
+/** The system, started once in this page. */
+export function system(key: SystemKey): Promise<LocalSystem> {
+  let running = started.get(key);
+  if (!running) {
+    running = (async () => {
+      await loadSqlite(wasmUrl);
+      await signedInMember();
+      return starters[key]();
+    })();
+    running.catch(() => started.delete(key));
+    started.set(key, running);
+  }
+  return running;
+}
+
+/**
+ * Sends the page's `/api/…` requests to `current`, and `http://<system>.desktop/api/…` to that system. Everything else
+ * goes out as before (Firebase, fonts).
+ */
+const IN_THE_PAGE = 'http://page.desktop';
+
+export function answerRequestsInThePage(current: SystemKey): void {
+  const outside = window.fetch.bind(window);
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : null;
+    const url = new URL(request ? request.url : String(input), window.location.href);
+    const local = url.origin === window.location.origin && url.pathname.startsWith('/api/');
+    const other = /^http:\/\/(onboard|certify)\.desktop$/.exec(url.origin);
+    if (!local && !other) return outside(input, init);
+    const key = (other ? other[1] : current) as SystemKey;
+    // Answered here and never sent, so it gets a plain http address: the installed app's own origin is tauri://localhost
+    // on macOS, which a Request may not take.
+    const target = new Request(new URL(url.pathname + url.search, IN_THE_PAGE), request ? request : init);
+    if (request && init) Object.assign(target, init);
+    try {
+      return await (await system(key)).fetch(target);
+    } catch (error) {
+      return Response.json({ error: error instanceof Error ? error.message : "Couldn't open the records." }, { status: 503 });
+    }
+  };
+}

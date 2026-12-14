@@ -1,5 +1,7 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import type { DatabaseSync as DatabaseSyncType, SQLInputValue } from 'node:sqlite';
@@ -34,6 +36,26 @@ export function openDatabase(file: string): Db {
   db.exec('PRAGMA busy_timeout = 5000;');
   migrate(db);
   return db;
+}
+
+/**
+ * Opens a copy of another SQLite file's bytes to read (an attendance backup's database), for `read`. The copy is
+ * removed afterwards. (The desktop app opens the bytes in memory: client/src/desktop/server/database.ts.)
+ */
+export function readCopy<T>(bytes: Uint8Array, read: (db: Db) => T): T {
+  const temp = path.join(os.tmpdir(), `apg-copy-${randomUUID()}.db`);
+  fs.writeFileSync(temp, bytes, { mode: 0o600 });
+  try {
+    const { DatabaseSync } = loadSqlite();
+    const source = new DatabaseSync(temp, { readOnly: true });
+    try {
+      return read(source);
+    } finally {
+      source.close();
+    }
+  } finally {
+    fs.rmSync(temp, { force: true });
+  }
 }
 
 /** Numbered migrations (001_init.sql, 002_….sql) run once each, in order; PRAGMA user_version tracks the last one. */

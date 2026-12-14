@@ -47,6 +47,23 @@ function hexToRgb(hex: string) {
 export type PrintedSignatory = { key: string; name: string; role: string; image?: boolean };
 export type SignaturePictures = Map<string, { bytes: Buffer; type: 'png' | 'jpg' }>;
 
+/** Where the template files are read from: the folder on the office computer, or the files the desktop app carries. */
+export interface TemplateSource {
+  /** The names of the folders directly in `root`. */
+  folders(root: string): string[];
+  /** A file's bytes, or null when there is no such file. */
+  read(file: string): Buffer | null;
+}
+
+export const diskTemplates: TemplateSource = {
+  folders: (root) =>
+    fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name),
+  read: (file) => (fs.existsSync(file) ? fs.readFileSync(file) : null),
+};
+
 /**
  * Loads every template folder under certificate-templates/ (each has template.json and its background image, and
  * uses fonts from certificate-templates/fonts/). Text is measured with the same font files that go into the PDF.
@@ -56,18 +73,21 @@ export class CertificateTemplates {
   readonly fontsDir: string;
   private readonly fontFiles = new Map<string, Buffer>();
 
-  private constructor(readonly root: string) {
+  private constructor(
+    readonly root: string,
+    private readonly source: TemplateSource,
+  ) {
     this.fontsDir = path.join(root, 'fonts');
   }
 
-  static async load(root: string): Promise<CertificateTemplates> {
-    const registry = new CertificateTemplates(root);
-    for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
-      if (!entry.isDirectory() || entry.name === 'fonts') continue;
-      const file = path.join(root, entry.name, 'template.json');
-      if (!fs.existsSync(file)) continue;
-      const template = JSON.parse(fs.readFileSync(file, 'utf8')) as CertificateTemplate;
-      await registry.add(template, path.join(root, entry.name));
+  static async load(root: string, source: TemplateSource = diskTemplates): Promise<CertificateTemplates> {
+    const registry = new CertificateTemplates(root, source);
+    for (const name of source.folders(root)) {
+      if (name === 'fonts') continue;
+      const file = source.read(path.join(root, name, 'template.json'));
+      if (!file) continue;
+      const template = JSON.parse(file.toString('utf8')) as CertificateTemplate;
+      await registry.add(template, path.join(root, name));
     }
     for (const kind of CERTIFICATE_KINDS) {
       if (!registry.keyFor(kind.key)) throw new Error(`No certificate template for "${kind.label}" in ${root}`);
@@ -82,16 +102,18 @@ export class CertificateTemplates {
     if (!backgroundPath.startsWith(path.resolve(this.root) + path.sep)) {
       throw new Error(`Template "${template.key}" points its background outside the templates folder`);
     }
-    const background = fs.readFileSync(backgroundPath);
+    const background = this.source.read(backgroundPath);
+    if (!background) throw new Error(`Template "${template.key}" has no background at ${template.background}`);
     const backgroundType = /\.jpe?g$/i.test(template.background) ? 'jpg' : 'png';
     const smallPath = backgroundPath.replace(/(\.[a-z]+)$/i, '-small$1');
-    const backgroundSmall = fs.existsSync(smallPath) ? fs.readFileSync(smallPath) : null;
+    const backgroundSmall = this.source.read(smallPath);
     const fontBytes = new Map<string, Buffer>();
     const measureDoc = await PDFDocument.create();
     measureDoc.registerFontkit(fontkit);
     const measureFonts = new Map<string, PDFFont>();
     for (const font of template.fonts) {
-      const bytes = fs.readFileSync(path.join(this.fontsDir, path.basename(font.file)));
+      const bytes = this.source.read(path.join(this.fontsDir, path.basename(font.file)));
+      if (!bytes) throw new Error(`Template "${template.key}" uses a font file that is missing: ${font.file}`);
       fontBytes.set(font.key, bytes);
       this.fontFiles.set(path.basename(font.file), bytes);
       measureFonts.set(font.key, await measureDoc.embedFont(bytes, FONT_OPTIONS));

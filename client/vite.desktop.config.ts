@@ -1,27 +1,102 @@
 import { readFileSync } from 'node:fs';
-import { defineConfig } from 'vite';
+import path from 'node:path';
+import { type Plugin, defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-// APG Intern Systems, the desktop app (src-tauri): the chooser and APG Daily Progress, with their records in Keystone's
-// Firebase (src/desktop/cloud.ts). Served on 5183 while developing (`npm run desktop`), built into dist-desktop, which
-// the app bundles. It talks to no server of this repository.
+// APG Intern Systems, the desktop app (src-tauri): the chooser, APG Daily Progress, APG Onboard and APG Certify, with
+// their records in Keystone's Firebase (src/desktop/cloud.ts). Served on 5183 while developing (`npm run desktop`),
+// built into dist-desktop, which the app bundles. It talks to no server of this repository: Onboard's and Certify's
+// servers run in the page (src/desktop/server), so their code is built in here with these modules in place of the
+// ones that need a computer's disk, network or Node itself.
+
+const here = path.dirname(new URL(import.meta.url).pathname);
+const desktop = (file: string) => path.join(here, 'src/desktop', file);
+const repo = (file: string) => path.join(here, '..', file);
+
+/** A server module (by its path in the repository) and what the desktop app uses instead. */
+const REPLACED: Record<string, string> = {
+  [repo('server/src/db/index.ts')]: desktop('server/onboard-db.ts'),
+  [repo('server/src/storage.ts')]: desktop('onboard/storage.ts'),
+  [repo('server/src/backup.ts')]: desktop('onboard/backup.ts'),
+  [repo('certify/src/db/index.ts')]: desktop('server/certify-db.ts'),
+  [repo('certify/src/storage.ts')]: desktop('certify/storage.ts'),
+  [repo('certify/src/backup.ts')]: desktop('certify/backup.ts'),
+};
+
+const NODE: Record<string, string> = {
+  crypto: desktop('node/crypto.ts'),
+  zlib: desktop('node/zlib.ts'),
+  os: desktop('node/os.ts'),
+  fs: desktop('node/fs.ts'),
+  url: desktop('node/url.ts'),
+  util: desktop('node/util.ts'),
+  stream: desktop('node/stream.ts'),
+  'stream/promises': desktop('node/stream.ts'),
+  'stream/web': desktop('node/stream.ts'),
+  path: 'path-browserify',
+  buffer: 'buffer/',
+};
+
+function serversInThePage(): Plugin {
+  return {
+    name: 'servers-in-the-page',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      const bare = source.startsWith('node:') ? source.slice(5) : source;
+      if (NODE[bare]) return this.resolve(NODE[bare], importer, { ...options, skipSelf: true });
+      if (source === 'express') return desktop('server/express.ts');
+      if (source === 'multer') return desktop('server/multer.ts');
+      if (source === 'express-rate-limit' || source === 'helmet') return desktop('node/passthrough.ts');
+      if (!importer || !source.startsWith('.')) return null;
+      const resolved = path.resolve(path.dirname(importer), source);
+      return REPLACED[resolved] ?? REPLACED[`${resolved}.ts`] ?? null;
+    },
+  };
+}
+
+/** Every page address opens the desktop page, as Tauri does: it answers index.html for any address it does not have. */
+function onePage(): Plugin {
+  return {
+    name: 'one-page',
+    // After Vite has written the page into the bundle.
+    enforce: 'post',
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        const accept = req.headers.accept ?? '';
+        if (req.method === 'GET' && accept.includes('text/html') && !req.url?.startsWith('/@')) req.url = '/desktop.html';
+        next();
+      });
+    },
+    generateBundle(_options, bundle) {
+      const page = bundle['desktop.html'];
+      if (page) {
+        page.fileName = 'index.html';
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [serversInThePage(), onePage(), react(), tailwindcss()],
   appType: 'mpa',
   cacheDir: 'node_modules/.vite-desktop',
   // Daily Progress's files under their own settings (tsconfig.progress.json), not Onboard's verbatimModuleSyntax, which
   // the dev server would otherwise read from tsconfig.json and refuse their type imports with.
   esbuild: { tsconfigRaw: readFileSync(new URL('./tsconfig.progress.json', import.meta.url), 'utf8') },
-  // The app loads its files from itself, so every address is relative.
-  base: './',
+  // Pages open at deep addresses (/onboard/interns/3), so the app's own files are addressed from the root.
+  base: '/',
+  define: { 'process.env': '{}' },
   server: {
     port: 5183,
     strictPort: true,
+    fs: { allow: [repo('')] },
   },
   build: {
     outDir: 'dist-desktop',
     emptyOutDir: true,
+    target: 'es2022',
+    chunkSizeWarningLimit: 4000,
     rollupOptions: { input: 'desktop.html' },
   },
 });
