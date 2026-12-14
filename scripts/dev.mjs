@@ -1,14 +1,17 @@
-// Starts both apps for development:
+// Starts the three apps for development:
 //   APG Onboard: API on 4310, screens on http://localhost:5180
 //   APG Certify: API on 4320, screens on http://localhost:5181
+//   APG Daily Progress: API on 4330, screens on http://localhost:5182
 import { spawn } from 'node:child_process';
 
 // Fixed command strings (no user input), run through the shell so npm resolves on Windows too.
 const PARTS = [
   { label: 'onboard', command: 'npm run dev -w server' },
   { label: 'certify', command: 'npm run dev -w certify' },
+  { label: 'progress', command: 'npm run dev -w progress' },
   { label: 'onboard-ui', command: 'npm run dev -w client' },
   { label: 'certify-ui', command: 'npm run dev:certify -w client' },
+  { label: 'progress-ui', command: 'npm run dev:progress -w client' },
 ];
 
 const children = PARTS.map(({ label, command }) => {
@@ -27,7 +30,7 @@ const children = PARTS.map(({ label, command }) => {
   return child;
 });
 
-console.log('APG Onboard: http://localhost:5180   APG Certify: http://localhost:5181');
+console.log('APG Onboard: http://localhost:5180   APG Certify: http://localhost:5181   APG Daily Progress: http://localhost:5182');
 
 let stopping = false;
 function shutdown(code) {

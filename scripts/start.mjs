@@ -1,10 +1,12 @@
-// Runs both installed apps (after "npm run build"): APG Onboard on port 4310 and APG Certify on port 4320.
+// Runs the three installed apps (after "npm run build"): APG Onboard on port 4310, APG Certify on 4320 and APG Daily
+// Progress on 4330.
 import { spawn } from 'node:child_process';
 
 // Fixed command strings (no user input), run through the shell so npm resolves on Windows too.
 const PARTS = [
   { label: 'onboard', command: 'npm run start -w server' },
   { label: 'certify', command: 'npm run start -w certify' },
+  { label: 'progress', command: 'npm run start -w progress' },
 ];
 
 const children = PARTS.map(({ label, command }) => {

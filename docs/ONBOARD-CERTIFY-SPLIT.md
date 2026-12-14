@@ -157,7 +157,7 @@ Goal: two apps that run apart and talk only through a small API. HR sees two app
 
 - ID Maker (`Deign86/apg-id-creator`) also uploads each card's picture to Firebase Storage, so Onboard shows it
   without backups. Firebase Storage may need the paid Blaze plan.
-- The intern turnover system as a third app on the same pattern.
+- The intern turnover system as a third app on the same pattern. **Done 2026-12-14:** APG Daily Progress (`progress/`, `client/src/progress/`), the interns' Daily Progress Report with the weekly school report and the turnover, on port 4330; its interns come from Onboard over `GET /api/bridge/roster`. Keystone opens all three from one shortcut on Home, to `/systems` (its `intern-systems` connector).
 
 ## 5. Is it sound and doable?
 

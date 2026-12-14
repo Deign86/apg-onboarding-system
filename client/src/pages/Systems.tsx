@@ -1,4 +1,4 @@
-import { ArrowRight, Award, ClipboardCheck, IdCard, Layers, Link2, LogOut, type LucideIcon, Trophy } from 'lucide-react';
+import { ArrowRight, Award, CalendarCheck, ClipboardCheck, FileText, IdCard, Layers, Link2, ListChecks, LogOut, type LucideIcon, Trophy } from 'lucide-react';
 import { useEffect } from 'react';
 import { type AppKey, appUrl } from '../apps.ts';
 import { APP_ICONS, Brand } from '../components/ui.tsx';
@@ -26,6 +26,16 @@ const SYSTEMS: { key: AppKey; name: string; text: string; points: [LucideIcon, s
       [Layers, 'Group recognition and saved templates'],
     ],
   },
+  {
+    key: 'progress',
+    name: 'APG Daily Progress',
+    text: "The interns' daily work, from Onboard's interns.",
+    points: [
+      [ListChecks, 'Tasks, listings and inquiries each day'],
+      [CalendarCheck, 'Progress report for a day, week or month'],
+      [FileText, 'Weekly school report and turnover'],
+    ],
+  },
 ];
 
 function greeting(): string {
@@ -34,8 +44,8 @@ function greeting(): string {
 }
 
 /**
- * After signing in once, HR picks a system here. The two are separate systems at their own addresses that share the
- * HR accounts, so the one that is not open here is a link to its address; the sign-in carries over.
+ * After signing in once, HR picks a system here. They are separate systems at their own addresses that share the
+ * HR accounts, so the ones not open here are links to their addresses; the sign-in carries over.
  */
 export function SystemsPage({ app }: { app: AppKey }) {
   const { user, signOut } = useSession();
@@ -50,7 +60,7 @@ export function SystemsPage({ app }: { app: AppKey }) {
         <span className="systems-kicker">{greeting()}</span>
         <h1>Choose a system</h1>
         <p className="systems-sub">
-          Signed in as <strong>{user.name}</strong>. One sign-in opens both.
+          Signed in as <strong>{user.name}</strong>. One sign-in opens all three.
         </p>
         <div className="systems-grid">
           {SYSTEMS.map((system) => {

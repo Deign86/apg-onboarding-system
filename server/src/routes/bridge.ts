@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Router } from 'express';
-import { type CertifyIntern, type CertifyInternDetail, type CompletionSlot, type InternSummary, reviewsHoldMessage } from '@apg/shared';
+import { type CertifyIntern, type CertifyInternDetail, type CompletionSlot, type InternSummary, type ProgressIntern, reviewsHoldMessage } from '@apg/shared';
 import { storeIssuedDocument } from '../actions.ts';
 import { type AppContext, upload } from '../context.ts';
 import { all } from '../db/index.ts';
@@ -11,8 +11,8 @@ import { getInternRow, listSummaries, reviewsHold, rowToProfile } from '../recor
 import { type FileRow, toFileInfo } from '../storage.ts';
 
 /**
- * The bridge: the few addresses APG Certify uses to read interns and to file the Certificate of Completion it issues.
- * Certify's server sends the app key in a header; browsers never see it and HR sign-ins do not open these addresses.
+ * The bridge: the few addresses APG Certify uses to read interns and to file the Certificate of Completion it issues,
+ * and the roster APG Daily Progress logs the interns' daily work against. Their servers send the app key in a header; browsers never see it and HR sign-ins do not open these addresses.
  */
 
 export const BRIDGE_HEADER = 'x-apg-bridge-key';
@@ -58,6 +58,9 @@ function completionSlots(ctx: AppContext, internId?: number): Map<number, Comple
   return new Map(rows.map((row) => [row.coc_intern, { source: row.source, file: toFileInfo(row), issuedAt: row.issued_at }]));
 }
 
+/** Internship statuses that still log daily work: not started yet, or running. */
+const ONGOING: ReadonlySet<InternSummary['internshipStatus']> = new Set(['not_scheduled', 'upcoming', 'ongoing']);
+
 function toCertifyIntern(summary: InternSummary, coc: CompletionSlot | undefined): CertifyIntern {
   return {
     id: summary.id,
@@ -81,7 +84,7 @@ export function bridgeRoutes(ctx: AppContext, bridgeKey: string): Router {
   const router = Router();
 
   router.use('/bridge', (req, _res, next) => {
-    next(bridgeKeyMatches(req.headers[BRIDGE_HEADER], bridgeKey) ? undefined : new HttpError(401, 'This address is for APG Certify only.'));
+    next(bridgeKeyMatches(req.headers[BRIDGE_HEADER], bridgeKey) ? undefined : new HttpError(401, 'This address is for APG Certify and APG Daily Progress only.'));
   });
 
   const internOr404 = (id: number) => {
@@ -96,6 +99,25 @@ export function bridgeRoutes(ctx: AppContext, bridgeKey: string): Router {
     handle((_req, res) => {
       const slots = completionSlots(ctx);
       res.json(listSummaries(ctx.db).map((summary) => toCertifyIntern(summary, slots.get(summary.id))));
+    }),
+  );
+
+  /**
+   * For APG Daily Progress: every intern with an APG employee ID who is not archived, with their name, role and whether
+   * they are still on OJT. The daily report logs work under the employee ID, so an intern without one is left out.
+   */
+  router.get(
+    '/bridge/roster',
+    handle((_req, res) => {
+      const roster: ProgressIntern[] = listSummaries(ctx.db)
+        .filter((summary) => !summary.archived && summary.employeeId)
+        .map((summary) => ({
+          employeeId: summary.employeeId,
+          fullName: summary.fullName,
+          department: summary.department,
+          status: ONGOING.has(summary.internshipStatus) ? 'Active' : 'Completed',
+        }));
+      res.json(roster);
     }),
   );
 

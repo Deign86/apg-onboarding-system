@@ -669,6 +669,18 @@ export interface CertifyIntern extends Pick<InternSummary, 'id' | 'fullName' | '
   reviewsHold: { done: number; total: number } | null;
 }
 
+/**
+ * An intern as APG Daily Progress lists them (GET /api/bridge/roster): who they are, their APG employee ID, their role
+ * and whether they are still on OJT. Nothing else of their record (no papers, hours, school or contact details).
+ */
+export interface ProgressIntern {
+  employeeId: string;
+  fullName: string;
+  department: string;
+  /** Active while the internship is to come or running; Completed once it ended, however it ended. */
+  status: 'Active' | 'Completed';
+}
+
 /** A certificate an intern received, as Onboard lists it on their Documents tab (from Certify). */
 export interface InternCertificate {
   id: number;
