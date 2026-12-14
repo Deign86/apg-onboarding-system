@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  .apg-dpr-root {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #0B0B0C;
+    color: #F4F4F6;
+    color-scheme: dark;
+  }
+
+  .apg-dpr-root h1,
+  .apg-dpr-root h2,
+  .apg-dpr-root h3,
+  .apg-dpr-root .font-tech {
+    font-family: 'Orbitron', 'Outfit', 'Plus Jakarta Sans', sans-serif;
+    letter-spacing: 0.06em;
+  }
+
+  .apg-dpr-root .font-display {
+    font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+  }
+
+  .apg-dpr-root ::selection {
+    background-color: rgba(229, 184, 92, 0.32);
+    color: #FFFFFF;
+  }
+
+  .apg-dpr-root input[type="number"]::-webkit-outer-spin-button,
+  .apg-dpr-root input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .apg-dpr-root input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .apg-dpr-root *,
+    .apg-dpr-root *::before,
+    .apg-dpr-root *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+
+  .apg-dpr-root .bg-obsidian-luxury {
+    background-color: #101115;
+    background-image:
+      radial-gradient(ellipse 60% 120% at 15% 0%, rgba(212, 175, 55, 0.14), transparent 65%),
+      radial-gradient(ellipse 45% 110% at 92% 100%, rgba(243, 215, 122, 0.09), transparent 60%);
+  }
+}

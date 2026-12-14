@@ -1,0 +1,18 @@
+{
+  "//": "APG Daily Progress's screens (src/progress), checked with the settings they were written under in apg-daily-progress-report.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "types": ["vite/client"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "strict": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
+  "include": ["src/progress", "src/vite-env.d.ts"]
+}

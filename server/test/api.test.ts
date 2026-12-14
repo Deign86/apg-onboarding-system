@@ -829,6 +829,16 @@ describe('intern records and the checklist', () => {
       expect((await request(app).get('/api/bridge/interns/99999').set('X-APG-Bridge-Key', key())).status).toBe(404);
     });
 
+    it('gives APG Daily Progress the roster: employee ID, name, role and whether still on OJT, nothing more', async () => {
+      expect((await agent.get('/api/bridge/roster')).status).toBe(401);
+      await agent.patch(`/api/interns/${intern.id}`).send({ employeeId: 'APG-2026-140', email: 'ana@example.test' });
+      const roster = (await request(app).get('/api/bridge/roster').set('X-APG-Bridge-Key', key())).body as Record<string, unknown>[];
+      const mine = roster.find((item) => item.employeeId === 'APG-2026-140')!;
+      expect(mine).toEqual({ employeeId: 'APG-2026-140', fullName: 'Ana L. Reyes', department: expect.any(String), status: expect.stringMatching(/^(Active|Completed)$/) });
+      // An intern with no employee ID cannot be logged under one, so they are left out.
+      expect(roster.every((item) => typeof item.employeeId === 'string' && item.employeeId.length > 0)).toBe(true);
+    });
+
     it('files the Certificate of Completion Certify issues on the Documents tab', async () => {
       const missingActor = await request(app).put(`/api/bridge/interns/${intern.id}/coc`).set('X-APG-Bridge-Key', key()).attach('file', PDF, 'coc.pdf');
       expect(missingActor.status).toBe(400);

@@ -4,11 +4,11 @@
   <img src="client/src/assets/certify-icon.png" width="96" alt="APG Certify icon" />
 </p>
 
-<h1 align="center">APG Onboard and APG Certify</h1>
+<h1 align="center">APG Onboard, APG Certify and APG Daily Progress</h1>
 
 <p align="center">
   <strong>Intern onboarding records and certificates for Alpha Premier Group HR.</strong><br />
-  Two web apps, one HR sign-in, connected by a private bridge.
+  Three web apps, one HR sign-in, connected by a private bridge.
 </p>
 
 <p align="center">
@@ -42,15 +42,17 @@
 ## What is it?
 
 APG HR used to keep intern records in a Google Sheet (one tab per batch) with the scanned papers in Drive folders.
-This repository replaces that with two small web apps that run side by side on an office PC:
+This repository replaces that with small web apps that run side by side on an office PC. The third, APG Daily
+Progress, is the interns' Daily Progress Report (Ishi's app, `apg-daily-progress-report`), brought in on the same pattern
+as Certify: its interns come from Onboard. See [APG Daily Progress](#apg-daily-progress).
 
-| | APG Onboard | APG Certify |
-| --- | --- | --- |
-| **Job** | Each intern's onboarding record | Certificates for interns and anyone else |
-| **Holds** | Profile, five requirements, OJT hours, APG ID card, intern links, history | Certificates, templates, signatories, signature pictures |
-| **Home page** | The Interns list | The certificate maker |
-| **Port** | `4310` (`5180` while developing) | `4320` (`5181` while developing) |
-| **Database** | `data/app.db` | `data/certify/certify.db` |
+| | APG Onboard | APG Certify | APG Daily Progress |
+| --- | --- | --- | --- |
+| **Job** | Each intern's onboarding record | Certificates for interns and anyone else | The interns' daily work and its reports |
+| **Holds** | Profile, five requirements, OJT hours, APG ID card, intern links, history | Certificates, templates, signatories, signature pictures | Each day's tasks, listings and inquiries, school report edits, turnover documents |
+| **Home page** | The Interns list | The certificate maker | Today's log |
+| **Port** | `4310` (`5180` while developing) | `4320` (`5181` while developing) | `4330` (`5182` while developing) |
+| **Records** | `data/app.db` | `data/certify/certify.db` | `data/progress/records.json` |
 
 - **One record per intern** — profile, requirements, hours, documents and a full history, grouped by batch.
 - **Scanned and physical copies** — each of the five requirements tracks the scan and the signed paper separately.
@@ -236,7 +238,31 @@ a type filter and All / Drafts / Issued.
 Certify shows no internship details, hours or checklists: those stay in Onboard. It also has its own Settings
 (company details, signatories, signature pictures) and its own backups.
 
-## How the two apps work together
+## APG Daily Progress
+
+<p align="center">
+  <img src="docs/screenshots/progress-home.png" width="800" alt="APG Daily Progress: today's log, with the interns from APG Onboard" />
+</p>
+
+The interns' Daily Progress Report, as Ishi built it (`apg-daily-progress-report`), now a third app here. Its screens
+are the original app's (`client/src/progress/`): the day's log with each intern's tasks, listings, inquiries, time,
+status and checklist; the progress report for a day, a Monday-to-Friday week or a month; the weekly school report; and
+the intern turnover document, as PDF or Word.
+
+What changed in bringing it in:
+
+- **Interns come from Onboard.** Each time the records open, the interns Onboard has with an APG employee ID are brought
+  into the report's intern list by that ID (`GET /api/bridge/roster`): new ones are added, names and roles follow
+  Onboard, and an intern whose internship ended is archived. Without Onboard's answer the page still opens and names
+  are typed, as before.
+- **The records are on this PC, not in the browser.** They were kept in each browser's storage, with about 8,000 old
+  logs built into the code. They are now one file, `data/progress/records.json`, saved a few seconds after each change.
+  Every save names the version it started from, so two people never save over each other: the later one is asked which
+  to keep. The first sign-in starts from a backup file (the app's own `.json` backup) or from nothing; no records are in
+  the code. This is the `claude/drive-sync` branch's design, with this server in place of Google Drive.
+- **One sign-in.** The same HR accounts as Onboard and Certify, through Onboard, as Certify does.
+
+## How the apps work together
 
 ```text
    Browser (HR)                         Browser (HR)
@@ -254,7 +280,8 @@ Certify shows no internship details, hours or checklists: those stay in Onboard.
 - **Interns live in Onboard.** Certify keeps no copy: it asks Onboard for the list of names and employee IDs to pick from, and for one intern's details only when a certificate is drawn. Contact details, papers and links never leave Onboard.
 - **The bridge** is a few addresses that only the other app's server can use. Each request carries an app key in the `X-APG-Bridge-Key` header, compared in constant time; browsers never see it. Onboard makes the key on first start (`data/bridge.key`) and Certify reads the same file; on separate computers, give both the same `APG_BRIDGE_KEY`.
 - **One sign-in.** HR accounts are kept in Onboard. Certify passes sign-in, sign-out and "Stay signed in" through to Onboard and asks it who each request's sign-in cookie belongs to (cached for 15 seconds), so one sign-in opens both.
-- **Links between them** use the same computer name with the other app's port. A build can point elsewhere with `VITE_ONBOARD_URL` / `VITE_CERTIFY_URL`.
+- **Links between them** use the same computer name with the other app's port. A build can point elsewhere with `VITE_ONBOARD_URL` / `VITE_CERTIFY_URL` / `VITE_PROGRESS_URL`.
+- **APG Daily Progress** talks to Onboard the same way: sign-in passed through, and the roster over the bridge with the same app key.
 
 | Route | On | Purpose |
 | --- | --- | --- |
@@ -263,7 +290,8 @@ Certify shows no internship details, hours or checklists: those stay in Onboard.
 | `GET` / `PUT /api/bridge/interns/:id/coc` | Onboard | Read or file the Certificate of Completion PDF on the intern's record (`PUT` answers 409 while Google reviews are unchecked) |
 | `GET /api/bridge/interns/:id/certificates` | Certify | The certificates an intern received, for their Documents tab |
 | `GET /api/bridge/highest-intern-id` | Certify | Keeps Onboard from ever reusing an intern number Certify knows |
-| `/api/auth/state` · `login` · `logout` · `extend` | Certify | Passed through to Onboard's HR sign-in |
+| `GET /api/bridge/roster` | Onboard | For Daily Progress: employee ID, name, role and whether still on OJT, for every intern with an employee ID |
+| `/api/auth/state` · `login` · `logout` · `extend` | Certify, Daily Progress | Passed through to Onboard's HR sign-in |
 
 The plan for moving both apps onto company-wide accounts and live attendance data is in
 [docs/ONBOARD-CERTIFY-SPLIT.md](docs/ONBOARD-CERTIFY-SPLIT.md).
@@ -275,7 +303,7 @@ Needs **Node.js 22.13 or newer** (for the built-in `node:sqlite`).
 ```powershell
 npm install
 npm run seed      # optional: a demo HR account and six made-up interns
-npm run dev       # Onboard on http://localhost:5180, Certify on http://localhost:5181 (APIs on :4310 and :4320)
+npm run dev       # Onboard on http://localhost:5180, Certify on :5181, Daily Progress on :5182 (APIs on :4310, :4320, :4330)
 ```
 
 On a fresh install with no seed, the first visit asks you to create the first HR account (in Onboard; Certify uses the
@@ -287,11 +315,12 @@ disappears once the demo account's password is changed or the account is turned 
 ```powershell
 npm install
 npm run build
-npm start         # Onboard on http://<this-PC>:4310, Certify on http://<this-PC>:4320
+npm start         # Onboard on http://<this-PC>:4310, Certify on :4320, Daily Progress on :4330
 ```
 
 1. In **Settings → IT setup → Intern link address**, set the link address to this PC's network address (the page lists the ones it can see). Without it, links start with `localhost` and only open on that PC.
-2. Allow ports 4310 and 4320 through Windows Firewall for the private network.
+2. Allow ports 4310, 4320 and 4330 through Windows Firewall for the private network.
+   Keystone's Home has a shortcut to these systems (its `intern-systems` connector): it opens `http://<this-PC>:4310/systems`.
 3. To keep it running after sign-out or a restart, start `npm start` from Task Scheduler at startup, or install it as a service (for example with NSSM).
 4. If interns must reach their links from outside the office, put the apps behind HTTPS on a public address (reverse proxy or hosting) and set `APG_SECURE_COOKIES=1`.
 
@@ -302,8 +331,11 @@ npm start         # Onboard on http://<this-PC>:4310, Certify on http://<this-PC
 | `APG_DATA_DIR` | `./data` | Onboard's database, uploaded files and the bridge key |
 | `APG_CERTIFY_PORT` | `4320` | Port Certify listens on |
 | `APG_CERTIFY_HOST` | `APG_HOST` | Network interface for Certify |
+| `APG_PROGRESS_PORT` | `4330` | Port Daily Progress listens on |
+| `APG_PROGRESS_HOST` | `APG_HOST` | Network interface for Daily Progress |
+| `APG_PROGRESS_DATA_DIR` | `data/progress` | Where Daily Progress keeps `records.json` |
 | `APG_CERTIFY_DATA_DIR` | `./data/certify` | Certify's database and files |
-| `APG_ONBOARD_URL` | `http://127.0.0.1:4310` | Where Certify's server reaches Onboard |
+| `APG_ONBOARD_URL` | `http://127.0.0.1:4310` | Where Certify's and Daily Progress's servers reach Onboard |
 | `APG_CERTIFY_URL` | `http://127.0.0.1:4320` | Where Onboard's server reaches Certify |
 | `APG_BRIDGE_KEY` | from `data/bridge.key` | The shared app key for the bridge (at least 16 characters) |
 | `APG_BRIDGE_KEY_FILE` | `./data/bridge.key` | Where Certify reads the key when `APG_BRIDGE_KEY` is not set |

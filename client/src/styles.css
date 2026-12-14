@@ -347,13 +347,13 @@ input[type="date"].input::-webkit-calendar-picker-indicator { filter: invert(.75
 .auth-card .brand.is-company img, .systems .brand.is-company img { width: 72px; height: 72px; margin: -12px -8px -12px -14px; }
 
 /* "Choose a system": after one sign-in, HR picks APG Onboard or APG Certify. */
-.systems { display: grid; justify-items: center; width: min(800px, 100%); animation: fade-up 420ms var(--ease-soft) backwards; }
+.systems { display: grid; justify-items: center; width: min(1140px, 100%); animation: fade-up 420ms var(--ease-soft) backwards; }
 .systems .brand { margin-bottom: 26px; }
 .systems-kicker { color: var(--gold); font-size: var(--fs-12); font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
 .systems h1 { margin-top: 4px; font-family: 'Orbitron', sans-serif; font-size: var(--fs-28); font-weight: 600; text-align: center; }
 .systems-sub { margin: 8px 0 30px; color: var(--muted); text-align: center; }
 .systems-sub strong { color: var(--ink); font-weight: 600; }
-.systems-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; width: 100%; }
+.systems-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; width: 100%; }
 .system-card { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 26px 26px 20px; overflow: hidden; color: inherit; text-decoration: none; background: radial-gradient(130% 120% at 0% 0%, rgba(198, 162, 84, .13), transparent 58%), var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-edge); border-radius: var(--radius-lg); box-shadow: var(--glass-shadow); transition: transform 200ms var(--ease-soft), border-color 200ms ease-out, box-shadow 200ms ease-out; }
 /* A gold hairline along the top edge, brighter on hover. */
 .system-card::before { content: ''; position: absolute; inset: 0 18% auto; height: 1px; background: linear-gradient(90deg, transparent, rgba(225, 196, 119, .55), transparent); opacity: .6; transition: opacity 200ms ease-out, inset 260ms var(--ease-soft); }

@@ -15,6 +15,7 @@ import {
 // icon, and Onboard's is drawn to match it (a person with a check). The company phoenix stays where the company is
 // meant: the ID card, its back and the print sheet.
 import certifyIcon from '../assets/certify-icon.png';
+import progressIcon from '../assets/progress-icon.png';
 import companyLogo from '../assets/logo-phoenix.png';
 import onboardIcon from '../assets/onboard-icon.png';
 import { api, errorMessage } from '../api.ts';
@@ -53,10 +54,10 @@ export interface AppInfo {
 
 const AppInfoContext = createContext<AppInfo | null>(null);
 
-/** Each app's icon. The two are separate systems, opened at their own addresses, so the header shows only its own. */
-export const APP_ICONS: Record<AppKey, string> = { onboard: onboardIcon, certify: certifyIcon };
+/** Each app's icon. They are separate systems, opened at their own addresses, so the header shows only its own. */
+export const APP_ICONS: Record<AppKey, string> = { onboard: onboardIcon, certify: certifyIcon, progress: progressIcon };
 
-/** The page, in either app, where HR picks APG Onboard or APG Certify after signing in once. */
+/** The page, in Onboard and Certify, where HR picks a system after signing in once. */
 export const SYSTEMS_PATH = '/systems';
 
 /** Counts next to the section names, refreshed on every page change. */
@@ -289,7 +290,7 @@ export function AppFrame({ app, children }: { app: AppInfo; children: ReactNode 
             </Link>
           ) : null}
           {/* Back to the choice between the two systems, still signed in. */}
-          <Link to={SYSTEMS_PATH} className="header-icon" aria-label="Systems: choose APG Onboard or APG Certify" title="Systems: APG Onboard or APG Certify">
+          <Link to={SYSTEMS_PATH} className="header-icon" aria-label="Systems: choose APG Onboard, APG Certify or APG Daily Progress" title="Systems: APG Onboard, APG Certify or APG Daily Progress">
             <LayoutGrid aria-hidden />
           </Link>
           <span className="account-menu">
