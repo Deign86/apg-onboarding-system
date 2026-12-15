@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { type Plugin, defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -10,7 +11,8 @@ import tailwindcss from '@tailwindcss/vite';
 // servers run in the page (src/desktop/server), so their code is built in here with these modules in place of the
 // ones that need a computer's disk, network or Node itself.
 
-const here = path.dirname(new URL(import.meta.url).pathname);
+// fileURLToPath, not URL.pathname: on Windows the pathname is /D:/..., and every path made from it is wrong there.
+const here = path.dirname(fileURLToPath(import.meta.url));
 const desktop = (file: string) => path.join(here, 'src/desktop', file);
 const repo = (file: string) => path.join(here, '..', file);
 

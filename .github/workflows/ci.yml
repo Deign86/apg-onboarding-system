@@ -29,3 +29,19 @@ jobs:
       - run: npm run build
       # tauri-action builds the release with `npm run tauri build`, so the script must exist.
       - run: npm run tauri -- --version
+
+  # The installers are built on Windows and macOS, so the desktop page is built on Windows here too: a path that only
+  # works on Linux fails a pull request, not a release.
+  desktop-on-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build:desktop -w client
