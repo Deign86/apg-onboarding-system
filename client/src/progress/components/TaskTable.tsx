@@ -40,6 +40,8 @@ interface TaskTableProps {
   handleSetCount: (taskId: string, field: 'listingsCount' | 'inquiriesCount', val: number) => void;
   handleUpdateStatus: (taskId: string, status: TaskStatus) => void;
   handleRemovePersonFromDay: (personName: string, year: number, month: number, day: number) => void;
+  /** Deletes one task row from the day's list. */
+  handleRemoveTask: (taskId: string) => void;
   hasPersonLoggedWork: (personName: string, year: number, month: number, day: number) => boolean;
   handleUpdatePersonName: (oldName: string, newName: string, day: number) => void;
   handleAddTaskForPerson: (personName: string, day: number, rawText: string) => void;
@@ -67,6 +69,7 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
   handleSetCount,
   handleUpdateStatus,
   handleRemovePersonFromDay,
+  handleRemoveTask,
   handleUpdatePersonName,
   handleAddTaskForPerson,
   newTaskInputs,
@@ -81,9 +84,11 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
     month: number;
     day: number;
   } | null>(null);
+  const [pendingRemoveTask, setPendingRemoveTask] = useState<{ id: string; task: string; person: string } | null>(null);
   const cancelRemoveBtnRef = useRef<HTMLButtonElement | null>(null);
   const itemInputRef = useRef<HTMLInputElement | null>(null);
   const addTextareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+  const confirmOpen = Boolean(pendingRemoveGroup || pendingRemoveTask);
 
   useEffect(() => {
     if (editingItemKey && itemInputRef.current) {
@@ -92,7 +97,7 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
   }, [editingItemKey]);
 
   useEffect(() => {
-    if (!pendingRemoveGroup) return;
+    if (!confirmOpen) return;
     const prevBodyOverflow = document.body.style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -104,6 +109,7 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
       if (e.key === 'Escape') {
         e.preventDefault();
         setPendingRemoveGroup(null);
+        setPendingRemoveTask(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -113,7 +119,22 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
       document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [pendingRemoveGroup]);
+  }, [confirmOpen]);
+
+  /**
+   * Removes one task row. A row with work logged on it (listings, inquiries, a time, checklist items or a status other
+   * than In progress) asks first; an empty one goes at once.
+   */
+  const requestRemoveTask = (t: TaskRecord, group: PersonTaskGroup) => {
+    const hasWork =
+      (t.listingsCount || 0) > 0 ||
+      (t.inquiriesCount || 0) > 0 ||
+      Boolean(t.time?.trim()) ||
+      Boolean(t.details?.some((d) => d.replace(/^\[[xX]\]\s*/, '').trim())) ||
+      Boolean(t.status && t.status !== 'In progress');
+    if (hasWork) setPendingRemoveTask({ id: t.id, task: t.task, person: group.person });
+    else handleRemoveTask(t.id);
+  };
 
   const autoResize = (el: HTMLTextAreaElement | null) => {
     if (!el) return;
@@ -352,6 +373,17 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
                                     title="Add checklist item"
                                   >
                                     + ☐
+                                  </button>
+                                )}
+                                {group.tasks.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => requestRemoveTask(t, group)}
+                                    className="p-1 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-950/50 transition-colors cursor-pointer shrink-0"
+                                    title="Remove this task"
+                                    aria-label={`Remove the task "${t.task}"`}
+                                  >
+                                    <X className="w-3.5 h-3.5" />
                                   </button>
                                 )}
                               </div>
@@ -713,7 +745,7 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
                       return (
                         <tr
                           key={t.id}
-                          className="bg-[#141416] transition-colors align-top border-b border-[#343640]"
+                          className="group/row bg-[#141416] transition-colors align-top border-b border-[#343640]"
                         >
                           {taskIdx === 0 && (
                             <td
@@ -808,6 +840,17 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
                                       title="Add checklist item"
                                     >
                                       + ☐
+                                    </button>
+                                  )}
+                                  {group.tasks.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => requestRemoveTask(t, group)}
+                                      className="opacity-0 group-hover/row:opacity-100 focus:opacity-100 p-0.5 rounded-md text-zinc-500 hover:text-rose-400 hover:bg-rose-950/50 transition-all cursor-pointer shrink-0"
+                                      title="Remove this task"
+                                      aria-label={`Remove the task "${t.task}"`}
+                                    >
+                                      <X className="w-3.5 h-3.5" />
                                     </button>
                                   )}
                                 </div>
@@ -1162,6 +1205,55 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
                         pendingRemoveGroup.day
                       );
                       setPendingRemoveGroup(null);
+                    }}
+                    className="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer transition-colors shadow-xs"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingRemoveTask && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm overscroll-contain flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPendingRemoveTask(null);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="remove-task-modal-title"
+        >
+          <div className="rounded-[18px] border border-[#E5B85C]/55 bg-[#1B1C20] p-[3px] shadow-[0_24px_64px_rgba(0,0,0,0.75)] max-w-md w-full text-zinc-100">
+            <div className="bg-[#141416] rounded-[14px] border border-[#32343E] overflow-hidden">
+              <div className="h-[3px] w-full bg-gradient-to-r from-[#8A640D] via-[#E5B85C] to-[#8A640D]" />
+              <div className="p-4 sm:p-5 space-y-3 text-xs">
+                <div id="remove-task-modal-title" className="font-display font-bold text-sm sm:text-base text-white">
+                  Remove Task?
+                </div>
+                <p className="text-zinc-300 leading-relaxed">
+                  Remove <strong className="text-[#E5B85C] whitespace-pre-line">{pendingRemoveTask.task}</strong> from{' '}
+                  <strong className="text-[#E5B85C]">{pendingRemoveTask.person}</strong>'s list? What was logged on it
+                  (listings, inquiries, time, checklist and status) is deleted with it.
+                </p>
+                <div className="pt-2 flex items-center justify-end gap-2">
+                  <button
+                    ref={cancelRemoveBtnRef}
+                    type="button"
+                    autoFocus
+                    onClick={() => setPendingRemoveTask(null)}
+                    className="px-4 py-1.5 rounded-lg bg-[#1B1C20] hover:bg-[#25262C] text-zinc-200 border border-[#383A44] focus:outline-hidden focus:ring-2 focus:ring-[#E5B85C]/50 font-semibold cursor-pointer transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleRemoveTask(pendingRemoveTask.id);
+                      setPendingRemoveTask(null);
                     }}
                     className="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer transition-colors shadow-xs"
                   >
