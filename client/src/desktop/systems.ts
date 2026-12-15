@@ -4,6 +4,7 @@
  * The screens ask `/api/…` as they ask their own server on the office computer; here those requests are answered by
  * the system whose screens are open. A system's server asks another at `http://<system>.desktop` (Onboard asks
  * Certify for an intern's certificates; Certify asks Onboard for its interns), which starts that one in the page too.
+ * APG Daily Progress, which has no server here, asks Onboard for its roster with `askOnboard`.
  */
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 import { member, signOut, uid } from './cloud.ts';
@@ -155,4 +156,16 @@ export function answerRequestsInThePage(current: SystemKey): void {
       return Response.json({ error: error instanceof Error ? error.message : "Couldn't open the records." }, { status: 503 });
     }
   };
+}
+
+/**
+ * Asks APG Onboard's bridge (`/api/bridge/…`) from a page whose own screens are not Onboard's, with the bridge's key, as
+ * APG Certify asks it: APG Daily Progress asks it for the roster. Starts Onboard in this page.
+ */
+export async function askOnboard(bridgePath: string): Promise<Response> {
+  const [{ DESKTOP_BRIDGE_KEY }, onboard] = await Promise.all([import('./onboard/server.ts'), system('onboard')]);
+  const request = new Request(new URL(`/api/bridge${bridgePath}`, IN_THE_PAGE), {
+    headers: { Accept: 'application/json', 'X-APG-Bridge-Key': DESKTOP_BRIDGE_KEY },
+  });
+  return onboard.fetch(request);
 }
