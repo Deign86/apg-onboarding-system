@@ -5,6 +5,7 @@ import { requireAdmin } from '../auth.ts';
 import type { AppContext } from '../context.ts';
 import { HttpError, badRequest, currentUser, handle } from '../http.ts';
 import { backupBeforeImport } from '../backup.ts';
+import { applyDtrImport, dtrReport, planDtrImport, readDtrSheet } from '../dtrImport.ts';
 import { applySheetImport, planSheetImport, readInternSheet, sheetReport } from '../sheetImport.ts';
 
 const MAX_SHEET_BYTES = 10 * 1024 * 1024;
@@ -20,14 +21,15 @@ function receiveSheet(req: Request, res: Response, next: NextFunction): void {
   });
 }
 
-function sheetFile(req: Request): Buffer {
-  if (!req.file) throw badRequest('Choose the intern sheet (.xlsx). In Google Sheets: File → Download → Microsoft Excel.');
+function sheetFile(req: Request, which = 'the intern sheet'): Buffer {
+  if (!req.file) throw badRequest(`Choose ${which} (.xlsx). In Google Sheets: File → Download → Microsoft Excel.`);
   return req.file.buffer;
 }
 
 /**
- * Importing HR's intern spreadsheet (the Google Sheet downloaded as .xlsx), admins only: `preview` reads it and says
- * what would happen without saving anything; the import itself makes a backup first, then saves in one transaction.
+ * Importing HR's intern spreadsheet and the INTERN DTR sheet (Google Sheets downloaded as .xlsx), admins only:
+ * `preview` reads the file and says what would happen without saving anything; the import itself makes a backup
+ * first, then saves in one transaction.
  */
 export function sheetImportRoutes(ctx: AppContext): Router {
   const router = Router();
@@ -55,6 +57,32 @@ export function sheetImportRoutes(ctx: AppContext): Router {
       const plan = planSheetImport(ctx.db, sheet);
       applySheetImport(ctx, plan, actor);
       res.json(sheetReport(sheet, plan, true, backup));
+    }),
+  );
+
+  router.post(
+    '/import/dtr/preview',
+    requireAdmin,
+    receiveSheet,
+    handle((req, res) => {
+      const sheet = readDtrSheet(sheetFile(req, 'the INTERN DTR sheet'));
+      res.json(dtrReport(planDtrImport(ctx.db, sheet), sheet, false, null));
+    }),
+  );
+
+  router.post(
+    '/import/dtr',
+    requireAdmin,
+    receiveSheet,
+    handle(async (req, res) => {
+      const actor = currentUser(req).name;
+      const buffer = sheetFile(req, 'the INTERN DTR sheet');
+      readDtrSheet(buffer); // a file that cannot be read stops here, before the backup
+      const backup = await backupBeforeImport(ctx, actor);
+      const sheet = readDtrSheet(buffer);
+      const plan = planDtrImport(ctx.db, sheet);
+      applyDtrImport(ctx, plan, actor);
+      res.json(dtrReport(plan, sheet, true, backup));
     }),
   );
 

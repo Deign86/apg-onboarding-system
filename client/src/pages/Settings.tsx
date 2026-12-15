@@ -12,6 +12,7 @@ import { Link } from '../router.tsx';
 import { useLeaveGuard } from '../components/LeaveGuard.tsx';
 import { useSession } from '../session.tsx';
 import { AttendanceImportPanel } from './AttendanceImportPanel.tsx';
+import { DtrImportPanel } from './DtrImportPanel.tsx';
 import { SheetImportPanel } from './SheetImportPanel.tsx';
 import { BackupPanel } from './BackupPanel.tsx';
 import { useToast } from '../toasts.tsx';
@@ -619,6 +620,7 @@ export function SettingsPage() {
           <BackupPanel />
           <AttendanceImportPanel />
           <SheetImportPanel />
+          <DtrImportPanel />
         </section>
       ) : null}
 
