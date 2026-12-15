@@ -12,18 +12,17 @@
  * the records (another computer saved), unless the person chose to replace them. The old version's parts are removed
  * after. Keystone's firestore.rules let any member read and write these, and nobody else.
  *
- * The interns come from the ID register Keystone and the ID Maker keep (`keystone/apg/idreg`), as the attendance
- * tracker takes them: each intern card issued in the last six months, by its employee ID, name and first role.
+ * The interns come from APG Onboard, as on the office computer: its roster (`GET /api/bridge/roster`), asked of
+ * Onboard in this page as APG Certify asks it (desktop/systems.ts).
  */
-import { collection, doc, getDocFromServer, getDocsFromServer, query, runTransaction, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, runTransaction, writeBatch } from 'firebase/firestore';
 import { open, sentence, signedIn, signIn, signOut, uid } from '../../desktop/cloud';
 import { type Backend, ConflictError, type SavedRecords } from './backend';
+import { rosterFrom } from './roster';
 import type { OnboardIntern } from './storage';
 
 /** Characters in one part: at most 3 bytes each in UTF-8, so a part stays under Firestore's 1 MiB. */
 const PART = 300_000;
-/** How far back an intern card brings its intern in. An OJT is shorter. */
-const RECENT_DAYS = 183;
 
 const records = () => collection(open().company, 'isys_progress');
 const head = () => doc(records(), 'head');
@@ -115,19 +114,16 @@ async function write(backup: unknown, baseVersion: number, overwrite: boolean): 
   return version;
 }
 
-/** The intern cards issued in the last six months, newest last. */
+/** APG Onboard's interns with an APG employee ID who are not archived. Onboard starts in this page to answer. */
 async function interns(): Promise<OnboardIntern[]> {
-  const since = Date.now() - RECENT_DAYS * 24 * 60 * 60 * 1000;
+  let answer: Response;
   try {
-    const cards = await getDocsFromServer(query(collection(open().company, 'idreg'), where('kind', '==', 'intern')));
-    return cards.docs
-      .map((card) => ({ id: card.id, name: card.get('name'), role: card.get('role1'), at: Date.parse(String(card.get('issuedAt') ?? '')) }))
-      .filter((c) => typeof c.name === 'string' && c.name.trim() && Number.isFinite(c.at) && c.at >= since)
-      .sort((a, b) => a.at - b.at)
-      .map((c) => ({ employeeId: c.id, fullName: c.name as string, department: typeof c.role === 'string' ? c.role : '', status: 'Active' as const }));
+    const { askOnboard } = await import('../../desktop/systems');
+    answer = await askOnboard('/roster');
   } catch (error) {
     throw new Error(sentence(error));
   }
+  return rosterFrom(answer);
 }
 
 export const firebaseBackend: Backend = {
@@ -146,7 +142,7 @@ export const firebaseBackend: Backend = {
   interns,
   words: {
     signIn: 'Sign in with your Keystone account.',
-    internsFrom: 'the ID register',
+    internsFrom: 'APG Onboard',
     systems: '/',
   },
 };
