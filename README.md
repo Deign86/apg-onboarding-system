@@ -61,7 +61,7 @@ as Certify: its interns come from Onboard. See [APG Daily Progress](#apg-daily-p
 - **Needs attention** — one strip lists who owes papers, who is behind, whose link is about to stop and who needs a certificate.
 - **Certificates from APG's own designs** — five designs rebuilt from the company's Canva artwork, filled in from the record, issued one at a time or in batches.
 - **Admin tools** — admin and staff roles, an activity log, Undo, daily backups and a printable record sheet.
-- **Imports** — the HR intern sheet (`.xlsx`) and the attendance system's backup (`.apbackup`), matched by APG employee ID; payroll and bank details are never read.
+- **Imports** — the HR intern sheet (`.xlsx`) and the attendance system's backup (`.apbackup`), matched by APG employee ID, and the hours from the INTERN DTR sheet (`.xlsx`), matched by name; payroll and bank details are never read.
 
 It uses the same tools as the Alpha Premier Attendance system (React, TypeScript, Vite, Node.js, SQLite), minus the
 desktop shell. The attendance system is a Tauri app tied to one front-desk PC; this one runs as a small web server
@@ -178,12 +178,13 @@ message and on the print sheet, and stay on the record after archiving.
 
 ### Imports
 
-Both are in **Settings → Backups and data** (admins only) and show what will change before anything is saved.
+All three are in **Settings → Backups and data** (admins only) and show what will change before anything is saved.
 
 | Import | From | What it does |
 | --- | --- | --- |
 | **HR intern sheet** | HR's Google Sheet, downloaded as `.xlsx` | Reads every batch tab and the row colours of the sheet's legend (Completed, Incomplete, Terminated). Makes a backup first, fills only what is empty, never duplicates, and keeps any value it cannot read word for word in the intern's remarks. |
 | **Attendance system** | An attendance backup (`.apbackup`) | Matches interns by **APG employee ID**: adds new ones with name, role, He/She, hours and ID picture; updates role, He/She, first day and ID picture for ones already here. Hours count 8:00–17:00 less the 12:00–13:00 lunch, at most 8 a day. Payroll and bank details are never read or kept. |
+| **INTERN DTR sheet: hours** | HR's INTERN DTR Google Sheet (one tab per intern), downloaded as `.xlsx` | Matches each tab to an intern **by name** (the tabs have no APG ID; close spellings are shown for HR to check). Hours rendered are the tab's day rows added up, without days after today, at most the required hours; TOTAL HOURS fills the required hours when there are none. An intern at 0 hours gets the sheet's hours; one with hours gets them only when the sheet is newer and has more. The hours are dated the last day with hours in the sheet. Where a tab's COMPLETED HOURS is not its day rows added up, the preview says so. Makes a backup first. |
 
 ### Everywhere in Onboard
 

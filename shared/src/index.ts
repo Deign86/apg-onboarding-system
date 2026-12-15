@@ -7,5 +7,6 @@ export * from './reminder.ts';
 export * from './validation.ts';
 export * from './workdays.ts';
 export * from './sheetImport.ts';
+export * from './dtrImport.ts';
 export * from './suspensions.ts';
 export * from './reviews.ts';

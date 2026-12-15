@@ -145,6 +145,9 @@ Goal: two apps that run apart and talk only through a small API. HR sees two app
    role and He/She from `att_users`; hours from `att_attendance`, **reading only rows changed since the last sync**
    (Firestore's free plan allows 50,000 reads a day; re-reading every row every few minutes would pass that).
 3. The `.apbackup` import stays for **ID pictures** until they are in Firebase too (Step 5).
+4. Until then, **hours rendered** come from HR's INTERN DTR sheet (Settings → Backups and data → INTERN DTR sheet:
+   hours, built 2026-12-15): each tab's day rows added up, matched to interns by name. Once the sync reads
+   `att_attendance`, that import is no longer needed.
 
 ### Step 4 — Where the apps run (decide before real use)
 
