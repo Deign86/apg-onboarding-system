@@ -9,6 +9,7 @@ import {
   parseInternApgId,
   setHistoricalAliases,
 } from '../data/internDirectory';
+import { mergeRoster } from './roster';
 
 export const STORAGE_KEYS = {
   TASKS: 'apg_dpr_tasks_v1',
@@ -1413,45 +1414,12 @@ export interface OnboardIntern {
 }
 
 /**
- * Brings APG Onboard's interns into the intern directory, matched by APG employee ID: one Onboard has that the
- * directory lacks is added, and one already here takes Onboard's full name and role. An intern Onboard says has finished
- * is archived here too; one archived here is never made Active again (the directory's own rule). Names logged on past
+ * Brings APG Onboard's interns into the intern directory (roster.ts › mergeRoster): new interns on OJT are added, names
+ * and roles follow Onboard, and an intern who finished or was archived in Onboard is archived here. Names logged on past
  * days stay as they were. Returns how many interns were added or changed.
  */
 export function mergeOnboardInterns(roster: OnboardIntern[]): number {
-  const directory = loadInternDirectory().map((p) => ({ ...p }));
-  let changed = 0;
-  for (const intern of roster) {
-    const match = intern.employeeId.trim().match(/^APG-(\d{4})-(\S+)$/i);
-    if (!match || !intern.fullName.trim()) continue;
-    const [, year, empNo] = match;
-    const userId = formatInternApgId(year, empNo);
-    const fullName = formatTitleCaseName(intern.fullName);
-    const role = intern.department.trim() || 'Intern';
-    const index = directory.findIndex((p) => p.employee_no.trim().toUpperCase() === empNo.toUpperCase());
-    if (index < 0) {
-      const first = getFirstName(fullName);
-      const lastInitial = fullName.split(/\s+/).slice(-1)[0]?.charAt(0).toUpperCase() ?? '';
-      const taken = directory.some((p) => p.display_name === first);
-      directory.push({
-        employee_no: empNo,
-        user_id: userId,
-        full_name: fullName,
-        display_name: taken && lastInitial ? `${first} ${lastInitial}.` : first,
-        role,
-        status: intern.status,
-        source: 'custom',
-      });
-      changed++;
-      continue;
-    }
-    const current = directory[index];
-    const status: InternStatus = current.status === 'Completed' ? 'Completed' : intern.status;
-    if (current.full_name !== fullName || current.role !== role || current.status !== status || current.user_id !== userId) {
-      directory[index] = { ...current, full_name: fullName, role, status, user_id: userId };
-      changed++;
-    }
-  }
+  const { directory, changed } = mergeRoster(loadInternDirectory(), roster);
   if (changed) saveInternDirectory(directory);
   return changed;
 }

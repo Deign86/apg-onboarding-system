@@ -839,6 +839,15 @@ describe('intern records and the checklist', () => {
       expect(roster.every((item) => typeof item.employeeId === 'string' && item.employeeId.length > 0)).toBe(true);
     });
 
+    it('lists an archived intern as finished on the roster, whatever their dates say, so Daily Progress archives them too', async () => {
+      const made = await agent.post('/api/interns').send({ firstName: 'Paz', lastName: 'Archivo', employeeId: 'APG-2026-141' });
+      expect(made.status).toBe(201);
+      const roster = async () => (await request(app).get('/api/bridge/roster').set('X-APG-Bridge-Key', key())).body as Record<string, unknown>[];
+      expect((await roster()).find((item) => item.employeeId === 'APG-2026-141')).toMatchObject({ fullName: 'Paz Archivo', status: 'Active' });
+      expect((await agent.patch(`/api/interns/${(made.body as InternRecord).id}`).send({ archived: true })).status).toBe(200);
+      expect((await roster()).find((item) => item.employeeId === 'APG-2026-141')).toMatchObject({ fullName: 'Paz Archivo', status: 'Completed' });
+    });
+
     it('files the Certificate of Completion Certify issues on the Documents tab', async () => {
       const missingActor = await request(app).put(`/api/bridge/interns/${intern.id}/coc`).set('X-APG-Bridge-Key', key()).attach('file', PDF, 'coc.pdf');
       expect(missingActor.status).toBe(400);
