@@ -50,10 +50,11 @@ The desktop app started empty: nothing is copied in from the office computer's S
 - **Their files** (scanned papers, ID pictures, certificates, signatures) go to Firebase Storage before the version that
   names them is saved, and are removed after the version that dropped them is. Only members read them.
 - **The interns** for Daily Progress come from APG Onboard, as on the office computer: each time the records open,
-  Onboard's roster (`GET /api/bridge/roster`, every intern with an APG employee ID who is not archived) is brought into
-  the intern list by employee ID. Daily Progress has no server here, so it starts Onboard in its page and asks it with
-  the bridge's key, as Certify does (`askOnboard`, `desktop/systems.ts`). An intern whose internship ended in Onboard
-  (hours done, or an outcome HR set) is archived in Daily Progress, which never makes them Active again.
+  Onboard's roster (`GET /api/bridge/roster`, every intern with an APG employee ID) is brought into the intern list by
+  employee ID (`progress/services/roster.ts`). Daily Progress has no server here, so it starts Onboard in its page and
+  asks it with the bridge's key, as Certify does (`askOnboard`, `desktop/systems.ts`). An intern whose internship ended
+  in Onboard (hours done, or an outcome HR set) or who was archived there is archived in Daily Progress, which never
+  makes them Active again and never adds a finished intern it did not have.
 - **Who may read and write** is decided by Keystone's `firestore.rules` and `storage.rules` (Keystone docs/adr/0070 and
   0071): any member reads and saves these records; a save names its own member; nobody removes a head; someone who is
   not a member sees nothing.

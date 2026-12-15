@@ -256,8 +256,8 @@ What changed in bringing it in:
 
 - **Interns come from Onboard.** Each time the records open, the interns Onboard has with an APG employee ID are brought
   into the report's intern list by that ID (`GET /api/bridge/roster`): new ones are added, names and roles follow
-  Onboard, and an intern whose internship ended is archived. Without Onboard's answer the page still opens and names
-  are typed, as before.
+  Onboard, and an intern whose internship ended, or whom Onboard archived, is archived. Without Onboard's answer the
+  page still opens and names are typed, as before.
 - **The records are on this PC, not in the browser.** They were kept in each browser's storage, with about 8,000 old
   logs built into the code. They are now one file, `data/progress/records.json`, saved a few seconds after each change.
   Every save names the version it started from, so two people never save over each other: the later one is asked which
@@ -302,7 +302,7 @@ updates it. See [docs/DESKTOP.md](docs/DESKTOP.md).
 | `GET` / `PUT /api/bridge/interns/:id/coc` | Onboard | Read or file the Certificate of Completion PDF on the intern's record (`PUT` answers 409 while Google reviews are unchecked) |
 | `GET /api/bridge/interns/:id/certificates` | Certify | The certificates an intern received, for their Documents tab |
 | `GET /api/bridge/highest-intern-id` | Certify | Keeps Onboard from ever reusing an intern number Certify knows |
-| `GET /api/bridge/roster` | Onboard | For Daily Progress: employee ID, name, role and whether still on OJT, for every intern with an employee ID |
+| `GET /api/bridge/roster` | Onboard | For Daily Progress: employee ID, name, role and whether still on OJT (archived interns are not), for every intern with an employee ID |
 | `/api/auth/state` · `login` · `logout` · `extend` | Certify, Daily Progress | Passed through to Onboard's HR sign-in |
 
 The plan for moving both apps onto company-wide accounts and live attendance data is in

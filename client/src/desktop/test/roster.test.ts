@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { rosterFrom } from '../../progress/services/roster.ts';
+import { mergeRoster, rosterFrom } from '../../progress/services/roster.ts';
+import type { InternProfile } from '../../progress/types/index.ts';
 
 // APG Daily Progress in the desktop app reads its interns from APG Onboard's roster (GET /api/bridge/roster), answered
 // in the page (desktop/systems.ts › askOnboard). These are what it makes of Onboard's answer.
@@ -34,5 +35,62 @@ describe("Daily Progress's interns from APG Onboard's roster", () => {
   it('says what went wrong when the answer is not a roster', async () => {
     await expect(rosterFrom(new Response('Not found', { status: 404 }))).rejects.toThrow('APG Onboard answered with an error (404).');
     await expect(rosterFrom(Response.json({ interns: [] }))).rejects.toThrow("APG Onboard's list of interns could not be read.");
+  });
+});
+
+describe("Onboard's roster brought into Daily Progress's intern directory", () => {
+  const here = (empNo: string, display: string, status: InternProfile['status'] = 'Active', year = '2026'): InternProfile => ({
+    employee_no: empNo,
+    user_id: `APG-${year}-${empNo}`,
+    full_name: display,
+    display_name: display.split(' ')[0].toUpperCase(),
+    role: 'Intern',
+    status,
+    source: 'custom',
+  });
+  const onboard = (employeeId: string, fullName: string, status: 'Active' | 'Completed' = 'Active') => ({ employeeId, fullName, department: '', status });
+
+  it('adds a new intern on OJT and has names follow Onboard', () => {
+    const { directory, changed } = mergeRoster(
+      [here('123', 'Lord Bartolome')],
+      [onboard('APG-2026-123', 'Lord L. Bartolome'), onboard('APG-2026-126', 'Rocel Ann Ramos')],
+    );
+    expect(changed).toBe(2);
+    expect(directory).toEqual([
+      { ...here('123', 'Lord Bartolome'), full_name: 'Lord L. Bartolome' },
+      { employee_no: '126', user_id: 'APG-2026-126', full_name: 'Rocel Ann Ramos', display_name: 'ROCEL', role: 'Intern', status: 'Active', source: 'custom' },
+    ]);
+  });
+
+  it('archives an intern Onboard has archived, and does not add a finished intern it never had', () => {
+    const { directory, changed } = mergeRoster(
+      [here('102', 'Deign Grey O. Lozaro'), here('123', 'Lord L. Bartolome')],
+      [onboard('APG-2026-102', 'Deign Grey O. Lozaro', 'Completed'), onboard('APG-2026-123', 'Lord L. Bartolome'), onboard('APG-2026-109', 'Elaizah Jane Altiche', 'Completed')],
+    );
+    expect(changed).toBe(1);
+    expect(directory.map((p) => [p.user_id, p.status])).toEqual([
+      ['APG-2026-102', 'Completed'],
+      ['APG-2026-123', 'Active'],
+    ]);
+  });
+
+  it('never archives someone else: an older year with the same number, or an ID an intern on OJT still has', () => {
+    const { directory, changed } = mergeRoster(
+      [here('105', 'Narciso Lantoc'), here('124', 'Prince Lorenz Luang')],
+      [
+        onboard('APG-2025-105', 'Someone Earlier', 'Completed'),
+        onboard('APG-2026-105', 'Narciso Lantoc'),
+        onboard('APG-2026-124', 'Prince Lorenz Luang', 'Completed'),
+        onboard('APG-2026-124', 'Prince Lorenz Luang'),
+      ],
+    );
+    expect(changed).toBe(0);
+    expect(directory.map((p) => p.status)).toEqual(['Active', 'Active']);
+  });
+
+  it('never makes an archived intern Active again', () => {
+    const { directory, changed } = mergeRoster([here('113', 'Arjee Felizarte', 'Completed')], [onboard('APG-2026-113', 'Arjee Felizarte')]);
+    expect(changed).toBe(0);
+    expect(directory[0].status).toBe('Completed');
   });
 });

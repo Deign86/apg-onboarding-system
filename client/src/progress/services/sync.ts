@@ -189,7 +189,8 @@ async function bringInInterns(): Promise<void> {
   try {
     const roster = await backend.interns();
     const changed = mergeOnboardInterns(roster);
-    set({ interns: { kind: 'merged', count: roster.length, changed } });
+    // The roster also lists past interns, so they are archived here too; the count is the ones still on OJT.
+    set({ interns: { kind: 'merged', count: roster.filter((intern) => intern.status === 'Active').length, changed } });
   } catch (error) {
     set({ interns: { kind: 'unavailable', error: message(error) } });
   }

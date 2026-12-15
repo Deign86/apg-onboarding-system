@@ -103,19 +103,21 @@ export function bridgeRoutes(ctx: AppContext, bridgeKey: string): Router {
   );
 
   /**
-   * For APG Daily Progress: every intern with an APG employee ID who is not archived, with their name, role and whether
-   * they are still on OJT. The daily report logs work under the employee ID, so an intern without one is left out.
+   * For APG Daily Progress: every intern with an APG employee ID, with their name, role and whether they are still on
+   * OJT. An archived intern is not, whatever their dates say, so Daily Progress archives them too (it never adds a
+   * finished intern it does not have). The daily report logs work under the employee ID, so an intern without one is
+   * left out.
    */
   router.get(
     '/bridge/roster',
     handle((_req, res) => {
       const roster: ProgressIntern[] = listSummaries(ctx.db)
-        .filter((summary) => !summary.archived && summary.employeeId)
+        .filter((summary) => summary.employeeId)
         .map((summary) => ({
           employeeId: summary.employeeId,
           fullName: summary.fullName,
           department: summary.department,
-          status: ONGOING.has(summary.internshipStatus) ? 'Active' : 'Completed',
+          status: !summary.archived && ONGOING.has(summary.internshipStatus) ? 'Active' : 'Completed',
         }));
       res.json(roster);
     }),
