@@ -264,6 +264,10 @@ What changed in bringing it in:
   Every save names the version it started from, so two people never save over each other: the later one is asked which
   to keep. The first sign-in starts from a backup file (the app's own `.json` backup) or from nothing; no records are in
   the code. This is the `claude/drive-sync` branch's design, with this server in place of Google Drive.
+- **Live in the desktop app.** In APG Intern Systems each task is also saved on its own in Keystone's Firebase as it
+  changes, and every open computer shows the others' changes in about a second. Two people editing at once keep both
+  changes (the later one where both changed the same field), so nobody is asked which to keep
+  ([docs/DESKTOP.md › How it works](docs/DESKTOP.md#how-it-works)).
 - **One sign-in.** The same HR accounts as Onboard and Certify, through Onboard, as Certify does.
 - **Import from Google Doc.** The office's Daily Progress Report Google Doc (one tab per day) comes in from its Word
   download with **Import Google Doc** in the header: File → Download → Microsoft Word (.docx), with Tab set to **All

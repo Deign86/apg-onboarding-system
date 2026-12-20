@@ -11,7 +11,7 @@ export function HeaderLinks() {
   const s = useSyncExternalStore(subscribe, getState);
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1">
-      <SaveStatus save={s.save} interns={s.interns} />
+      <SaveStatus save={s.save} interns={s.interns} live={s.live} />
       <a
         href={words().systems}
         className="inline-grid h-8 w-8 place-items-center rounded-full text-[#aaa79e] transition-colors hover:bg-[#c6a254]/10 hover:text-[#e1c477] focus-visible:bg-[#c6a254]/10 focus-visible:text-[#e1c477] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#e1c477]"
@@ -27,8 +27,13 @@ export function HeaderLinks() {
   );
 }
 
-function SaveStatus({ save, interns }: Pick<SyncState, 'save' | 'interns'>) {
-  const from = interns.kind === 'merged' ? `${interns.count} interns from ${words().internsFrom}` : undefined;
+function SaveStatus({ save, interns, live }: Pick<SyncState, 'save' | 'interns' | 'live'>) {
+  const from = [
+    live ? "Live: other computers' changes show here as they are made." : '',
+    interns.kind === 'merged' ? `${interns.count} interns from ${words().internsFrom}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ') || undefined;
   const label = (text: string) => <span className="sr-only sm:not-sr-only">{text}</span>;
   return (
     <span
@@ -40,7 +45,7 @@ function SaveStatus({ save, interns }: Pick<SyncState, 'save' | 'interns'>) {
       {save.kind === 'saved' && (
         <>
           <Cloud className="h-4 w-4 shrink-0 text-[#c6a254]" aria-hidden />
-          {label(save.at ? `Saved at ${save.at}` : 'Up to date')}
+          {label(`${live ? 'Live · ' : ''}${save.at ? `Saved at ${save.at}` : 'Up to date'}`)}
         </>
       )}
       {(save.kind === 'waiting' || save.kind === 'saving') && (

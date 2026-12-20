@@ -7,10 +7,15 @@
  * survive a closed page: this browser keeps them and saves them the next time, unless the saved records changed
  * meanwhile, which again asks.
  *
+ * In the desktop app the records are kept live instead (liveSync.ts): each task is saved on its own as it changes, every
+ * other computer's changes come in as they are made, and nobody is asked whose to keep. Until Keystone allows the tasks
+ * saved one by one, the records are saved whole there too.
+ *
  * The interns come from the backend too: each time the records open, they are brought into the intern directory by
  * employee ID. Without its answer the page still opens, and names are typed as before.
  */
 import { type Backend, ConflictError, type SavedRecords, SignedOutError } from './backend';
+import { type LiveSession, openLive } from './liveSync';
 import { DprModuleBackup, exportModuleBackup, mergeOnboardInterns, onRecordsChanged, openRecords, parseModuleBackupJson } from './storage';
 
 export type Phase =
@@ -37,6 +42,8 @@ export interface SyncState {
   user: string;
   /** What happened to the backend's interns when the records opened. */
   interns: { kind: 'none' } | { kind: 'merged'; count: number; changed: number } | { kind: 'unavailable'; error: string };
+  /** Whether other computers' changes come in as they are made (liveSync.ts). */
+  live: boolean;
 }
 
 interface Memo {
@@ -47,7 +54,7 @@ interface Memo {
 const MEMO_KEY = 'apg_progress_sync_v1';
 const SAVE_DELAY_MS = 2500;
 
-let state: SyncState = { phase: { kind: 'checking' }, save: { kind: 'saved' }, user: '', interns: { kind: 'none' } };
+let state: SyncState = { phase: { kind: 'checking' }, save: { kind: 'saved' }, user: '', interns: { kind: 'none' }, live: false };
 const listeners = new Set<() => void>();
 let memo: Memo | null = null;
 let lastSaved = '';
@@ -57,6 +64,7 @@ let saving: Promise<void> | null = null;
 let saveAgain = false;
 let unsubscribe: (() => void) | null = null;
 let backend: Backend;
+let live: LiveSession | null = null;
 
 /** Names where the records are kept. Called once, before the page shows. */
 export function useBackend(chosen: Backend): void {
@@ -137,6 +145,8 @@ export async function signInAndOpen(email: string, password: string): Promise<vo
 
 export async function signOut(): Promise<void> {
   if (hasUnsavedChanges()) await saveNow();
+  live?.stop();
+  live = null;
   await backend.signOut();
   window.location.reload();
 }
@@ -150,6 +160,7 @@ async function openSaved(): Promise<void> {
       return;
     }
     const kept = readMemo();
+    if (!kept?.unsaved && backend.live && (await openLiveRecords(records))) return;
     if (kept?.unsaved) {
       if (kept.version === records.version) {
         await load(records, true);
@@ -164,6 +175,30 @@ async function openSaved(): Promise<void> {
     if (signedOut(error)) set({ phase: { kind: 'signed-out' } });
     else set({ phase: { kind: 'failed', error: message(error) } });
   }
+}
+
+/**
+ * Opens the records live. Answers false when the backend refused the tasks saved one by one: they are then saved whole.
+ * Changes this browser kept from the records saved whole (the memo) are opened the old way first, and saved whole once.
+ */
+async function openLiveRecords(records: SavedRecords): Promise<boolean> {
+  const session = await openLive(
+    {
+      live: backend.live!,
+      read: () => backend.read(),
+      write: (backup, baseVersion, overwrite) => backend.write(backup, baseVersion, overwrite),
+      readBackup,
+      saveState: (save) => set({ save }),
+      version: (version) => writeMemo({ version, unsaved: false }),
+    },
+    records,
+  );
+  if (!session) return false;
+  live = session;
+  lastSaved = recordsData();
+  await bringInInterns();
+  set({ phase: { kind: 'ready' }, live: true });
+  return true;
 }
 
 function readBackup(value: unknown): DprModuleBackup {
@@ -263,6 +298,7 @@ function changed(): void {
 
 /** Saves the records now. With overwrite, replaces what another computer saved since. */
 export async function saveNow(overwrite = false): Promise<void> {
+  if (live) return live.saveNow();
   if (saving) {
     saveAgain = true;
     return saving;
@@ -322,5 +358,6 @@ export function reloadSaved(): void {
 
 /** Whether the page holds changes not saved yet. */
 export function hasUnsavedChanges(): boolean {
+  if (live) return live.hasUnsavedChanges() && state.phase.kind === 'ready';
   return Boolean(memo?.unsaved) && state.phase.kind === 'ready';
 }

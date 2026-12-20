@@ -7,7 +7,8 @@
  * - Keystone's Firebase project (firebaseBackend.ts): the desktop app, APG Intern Systems, behind a Keystone account,
  *   so every computer with the app opens the same records.
  */
-import type { DprModuleBackup, OnboardIntern } from './storage';
+import type { LiveDoc, LiveWrite } from './live';
+import type { DprModuleBackup, LiveMark, OnboardIntern } from './storage';
 
 /** The records as last saved: their version (0 when none were saved yet), who saved them and when. */
 export interface SavedRecords {
@@ -44,6 +45,8 @@ export interface Backend {
   write(backup: DprModuleBackup, baseVersion: number, overwrite: boolean): Promise<number>;
   /** The interns to bring into the intern directory. */
   interns(): Promise<OnboardIntern[]>;
+  /** Where each task is also saved on its own, so every computer shows the others' changes as they are made (live.ts). */
+  live?: LiveTasks;
   /** The words and links that differ between the two. */
   words: {
     /** Under the sign-in form. */
@@ -56,3 +59,23 @@ export interface Backend {
     systems: string;
   };
 }
+
+/**
+ * Tasks saved one by one, each stamped with the time the server took it. Without the rule that allows them (Keystone's
+ * firestore.rules), `listen` is refused and the records are saved whole, as before.
+ */
+export interface LiveTasks {
+  /**
+   * Listens to the tasks saved after `after` (all of them without it). Answers once the first of them are in, or refuses
+   * with RefusedError. `onDocs` is called with every change after that, this computer's own saves included (without a time
+   * until the server took them); `onError` when listening stops.
+   */
+  listen(after: LiveMark | null, onDocs: (docs: LiveDoc[]) => void, onError: (error: Error) => void): Promise<() => void>;
+  /** Saves these, all or none. */
+  write(writes: LiveWrite[]): Promise<void>;
+  /** Called with the records' version each time it changes, and once to start with. */
+  watchVersion(onVersion: (version: number) => void): () => void;
+}
+
+/** Listening to the tasks saved one by one was refused: the rule for them is not there yet. */
+export class RefusedError extends Error {}

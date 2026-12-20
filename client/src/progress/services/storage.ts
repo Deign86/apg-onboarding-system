@@ -62,6 +62,17 @@ export interface DprModuleBackupData {
   historicalAliases?: Record<string, string>;
   /** Interns from before the employee-number directory, kept for reference. */
   legacyInterns?: InternProfile[];
+  /**
+   * In the desktop app, where each task is also saved on its own (live.ts): the time of the last task saved that way
+   * these records already hold. Tasks saved later are read on top of them.
+   */
+  liveMark?: LiveMark;
+}
+
+/** A time Firestore stamped, exactly: seconds and nanoseconds. */
+export interface LiveMark {
+  seconds: number;
+  nanoseconds: number;
 }
 
 export interface DprModuleBackup {
@@ -120,6 +131,7 @@ function readJson<T>(key: string): T | null {
 }
 
 const changeListeners = new Set<() => void>();
+let quiet = 0;
 
 /** Called after every save of the module's records, so they can be saved to the server. */
 export function onRecordsChanged(listener: () => void): () => void {
@@ -130,7 +142,76 @@ export function onRecordsChanged(listener: () => void): () => void {
 }
 
 function notifyRecordsChanged(): void {
+  if (quiet > 0) return;
   changeListeners.forEach((listener) => listener());
+}
+
+/** Runs `fn` without telling anyone the records changed: for what was read from elsewhere, which needs no saving. */
+function quietly<T>(fn: () => T): T {
+  quiet++;
+  try {
+    return fn();
+  } finally {
+    quiet--;
+  }
+}
+
+/** One task as it was changed on this computer: which of its fields, by how much a count went up or down, or removed. */
+export interface RowChange {
+  id: string;
+  /** Added: every field is new. */
+  added?: boolean;
+  removed?: boolean;
+  fields?: (keyof TaskRecord)[];
+  /** A count raised or lowered by a button, as a difference, so two people's clicks add up. */
+  counts?: Partial<Record<'listingsCount' | 'inquiriesCount', number>>;
+}
+
+const rowListeners = new Set<(change: RowChange) => void>();
+
+/** Called for each task changed on this computer (not for tasks read from elsewhere), as it changes. */
+export function onRowChanged(listener: (change: RowChange) => void): () => void {
+  rowListeners.add(listener);
+  return () => {
+    rowListeners.delete(listener);
+  };
+}
+
+function emitRow(change: RowChange): void {
+  if (quiet > 0) return;
+  // Saved again as it was: nothing changed.
+  if (!change.added && !change.removed && !change.counts && change.fields?.length === 0) return;
+  rowListeners.forEach((listener) => listener(change));
+}
+
+const TASK_FIELDS: (keyof TaskRecord)[] = [
+  'year', 'month', 'day', 'date', 'assignedPerson', 'employeeNo', 'task', 'time',
+  'inquiriesCount', 'listingsCount', 'status', 'details',
+];
+
+/** The fields that differ between two versions of a task; all of them for a task that was not there. */
+function changedFields(before: TaskRecord | undefined, after: TaskRecord): RowChange {
+  if (!before) return { id: after.id, added: true };
+  const fields = TASK_FIELDS.filter((key) =>
+    key === 'details'
+      ? JSON.stringify(before.details ?? []) !== JSON.stringify(after.details ?? [])
+      : before[key] !== after[key],
+  );
+  return { id: after.id, fields };
+}
+
+const remoteListeners = new Set<() => void>();
+
+/** Called after records saved on another computer were brought in, so the page can show them. */
+export function onRemoteChanges(listener: () => void): () => void {
+  remoteListeners.add(listener);
+  return () => {
+    remoteListeners.delete(listener);
+  };
+}
+
+export function notifyRemoteChanges(): void {
+  remoteListeners.forEach((listener) => listener());
 }
 
 function writeJson<T>(key: string, value: T): boolean {
@@ -613,6 +694,7 @@ class IndexedTaskRepository {
     this.tasksById.set(normalized.id, normalized);
     this.deltaRowsById[normalized.id] = normalized;
     this.indexTask(normalized);
+    emitRow(changedFields(prev, normalized));
 
     this.scheduleDeltaPersist(debounceMs);
     if (activeDatabaseAdapter?.upsertTaskRow) {
@@ -637,6 +719,7 @@ class IndexedTaskRepository {
     this.tasksById.set(taskId, updated);
     this.deltaRowsById[taskId] = updated;
     this.indexTask(updated);
+    emitRow(changedFields(existing, updated));
 
     this.scheduleDeltaPersist(debounceMs);
     if (activeDatabaseAdapter?.patchTaskRow) {
@@ -667,6 +750,7 @@ class IndexedTaskRepository {
 
     this.tasksById.set(taskId, updated);
     this.deltaRowsById[taskId] = updated;
+    if (nextVal !== currentVal) emitRow({ id: taskId, counts: { [field]: nextVal - currentVal } });
 
     this.scheduleDeltaPersist(debounceMs);
     if (activeDatabaseAdapter?.incrementTaskCount) {
@@ -684,6 +768,7 @@ class IndexedTaskRepository {
     this.tasksById.delete(taskId);
     delete this.deltaRowsById[taskId];
     this.deletedIds.add(taskId);
+    emitRow({ id: taskId, removed: true });
 
     this.scheduleDeltaPersist(debounceMs);
     if (activeDatabaseAdapter?.deleteTaskRow) {
@@ -704,6 +789,7 @@ class IndexedTaskRepository {
       this.tasksById.set(normalized.id, normalized);
       this.deltaRowsById[normalized.id] = normalized;
       this.indexTask(normalized);
+      emitRow(changedFields(prev, normalized));
       results.push(normalized);
     }
     this.scheduleDeltaPersist(debounceMs);
@@ -719,8 +805,30 @@ class IndexedTaskRepository {
       this.tasksById.delete(id);
       delete this.deltaRowsById[id];
       this.deletedIds.add(id);
+      emitRow({ id, removed: true });
     }
     this.scheduleDeltaPersist(debounceMs);
+  }
+
+  /**
+   * Tasks saved on another computer: put in, or taken out. Kept in memory only, and told to no one as a change made
+   * here, since they need no saving.
+   */
+  public applyRemote(put: TaskRecord[], removed: string[]): void {
+    this.ensureInitialized();
+    for (const task of put) {
+      const normalized = this.normalizeTask(task);
+      const prev = this.tasksById.get(normalized.id);
+      if (prev) this.unindexTask(prev);
+      this.tasksById.set(normalized.id, normalized);
+      this.indexTask(normalized);
+    }
+    for (const id of removed) {
+      const existing = this.tasksById.get(id);
+      if (!existing) continue;
+      this.unindexTask(existing);
+      this.tasksById.delete(id);
+    }
   }
 
   public replaceAllTasks(tasks: TaskRecord[]): void {
@@ -830,6 +938,15 @@ export function batchUpsertTaskRows(tasks: TaskRecord[], debounceMs = 250): Task
 
 export function batchDeleteTaskRows(taskIds: string[], debounceMs = 200): void {
   taskRepository.batchDeleteRows(taskIds, debounceMs);
+}
+
+/** Tasks saved on another computer, into this page's records (TaskRepository.applyRemote). */
+export function applyRemoteTasks(put: TaskRecord[], removed: string[]): void {
+  taskRepository.applyRemote(put, removed);
+}
+
+export function getTaskById(taskId: string): TaskRecord | undefined {
+  return taskRepository.getTaskById(taskId);
 }
 
 export function saveTasks(tasks: TaskRecord[]): boolean {
@@ -1219,6 +1336,7 @@ export function exportModuleBackup(
       internTurnovers: overrides?.internTurnovers ?? loadInternTurnovers(),
       historicalAliases: overrides?.historicalAliases ?? getHistoricalAliases(),
       legacyInterns: overrides?.legacyInterns ?? legacyInterns.map((p) => ({ ...p })),
+      ...(overrides?.liveMark ? { liveMark: overrides.liveMark } : {}),
     },
   };
 }
@@ -1289,8 +1407,14 @@ export function parseModuleBackupJson(rawJson: string): DprModuleBackup {
       internTurnovers: isTurnoverRecordMap(data.internTurnovers) ? data.internTurnovers : {},
       historicalAliases: isStringRecord(data.historicalAliases) ? data.historicalAliases : {},
       legacyInterns: isInternProfileArray(data.legacyInterns) ? data.legacyInterns : [],
+      ...(isLiveMark(data.liveMark) ? { liveMark: { seconds: data.liveMark.seconds, nanoseconds: data.liveMark.nanoseconds } } : {}),
     },
   };
+}
+
+function isLiveMark(v: unknown): v is LiveMark {
+  const mark = v as Partial<LiveMark> | null;
+  return Boolean(mark) && typeof mark === 'object' && Number.isInteger(mark!.seconds) && Number.isInteger(mark!.nanoseconds);
 }
 
 export function restoreModuleBackup(backup: DprModuleBackup): DprModuleBackupData {
@@ -1318,6 +1442,11 @@ export function restoreModuleBackup(backup: DprModuleBackup): DprModuleBackupDat
  * the changes this browser made and has not yet saved there stay on top of them.
  */
 export function openRecords(backup: DprModuleBackup, keepLocalChanges: boolean): void {
+  // Reading the records is no change to them: nothing here is to be saved again.
+  quietly(() => openRecordsNow(backup, keepLocalChanges));
+}
+
+function openRecordsNow(backup: DprModuleBackup, keepLocalChanges: boolean): void {
   flushPendingWrites();
   if (!keepLocalChanges) {
     clearModuleStorage();

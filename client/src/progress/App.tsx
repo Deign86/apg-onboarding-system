@@ -44,6 +44,7 @@ import {
   getAvailableTaskYears,
   incrementTaskCountAtomic,
   loadInternDirectory,
+  onRemoteChanges,
   patchTaskRow,
   queryTasksByDateRange,
   queryTasksByInternHistory,
@@ -66,6 +67,13 @@ const checkAllDetails = (details?: string[]): string[] | undefined => {
 const uncheckAllDetails = (details?: string[]): string[] | undefined => {
   if (!details || details.length === 0) return details;
   return details.map((d) => d.replace(/^\[[xX]\]\s*/, ''));
+};
+
+/** The interns the page lists: not the old employee numbers, and not the names that were never interns. */
+const showInDirectory = (p: InternProfile): boolean => {
+  if (isLegacyOrBelow90EmployeeNo(p)) return false;
+  const up = p.display_name.trim().toUpperCase();
+  return up !== "MA'AM JEAN" && up !== 'MAAM JEAN' && up !== 'CRIS' && up !== 'GROUP TASK';
 };
 
 export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {}) {
@@ -110,6 +118,19 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
   useEffect(() => {
     setTasks(queryTasksByMonth(selectedYear, selectedMonth));
   }, [selectedYear, selectedMonth]);
+
+  // Changes saved on other computers, as they come in (services/liveSync.ts).
+  useEffect(
+    () =>
+      onRemoteChanges(() => {
+        setTasks(queryTasksByMonth(selectedYear, selectedMonth));
+        setInternDirectory((prev) => {
+          const next = loadInternDirectory().filter(showInDirectory);
+          return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
+        });
+      }),
+    [selectedYear, selectedMonth]
+  );
 
   const [isSchoolReportOpen, setIsSchoolReportOpen] = useState<boolean>(false);
   const [isDocImportOpen, setIsDocImportOpen] = useState<boolean>(false);
@@ -168,13 +189,9 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, [isInternPickerOpen]);
 
-  const [internDirectory, setInternDirectory] = useState<InternProfile[]>(() => {
-    return loadInternDirectory().filter((p) => {
-      if (isLegacyOrBelow90EmployeeNo(p)) return false;
-      const up = p.display_name.trim().toUpperCase();
-      return up !== "MA'AM JEAN" && up !== 'MAAM JEAN' && up !== 'CRIS' && up !== 'GROUP TASK';
-    });
-  });
+  const [internDirectory, setInternDirectory] = useState<InternProfile[]>(() =>
+    loadInternDirectory().filter(showInDirectory)
+  );
 
   useEffect(() => {
     saveInternDirectory(internDirectory, 450);

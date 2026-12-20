@@ -13,7 +13,7 @@ project**. So it works the same on every computer that has it, and no office com
 
 | System | Records in Keystone's Firebase | Its files (Firebase Storage) |
 | --- | --- | --- |
-| APG Daily Progress | `keystone/apg/isys_progress` | none |
+| APG Daily Progress | `keystone/apg/isys_progress`, and each task in `keystone/apg/isys_progress_tasks` | none |
 | APG Onboard | `keystone/apg/isys_onboard` | `keystone/apg/files/isys-onboard/` |
 | APG Certify | `keystone/apg/isys_certify` | `keystone/apg/files/isys-certify/` |
 
@@ -37,6 +37,20 @@ The desktop app started empty: nothing is copied in from the office computer's S
   (`services/firebaseBackend.ts`): a `head` document naming the version, who saved it and when, and the version's
   text in parts of at most 300,000 characters (`v{n}p{i}`), since a document holds at most 1 MiB. A save writes the
   new parts and moves the head in one transaction, refused when the head moved since the page opened the records.
+- **Daily Progress is live on the desktop** (`services/liveSync.ts`, `live.ts`, `liveFirestore.ts`): each task is also
+  saved on its own, `keystone/apg/isys_progress_tasks/{task}`, a moment after it changes, and every open computer
+  listens to those saves, so another computer's change shows in about a second and nobody is asked whose changes to
+  keep. A save names only the fields that changed (the first save of a task names them all), and the counts' + and −
+  are saved as differences, so two people editing one task keep both changes; where both changed the same field, the
+  later save stays. A removed task is saved as `removed`, never deleted, so every computer hears of it. Each save is
+  stamped with the time the server took it (`at`, held to it by Keystone's rules), and the records as a whole carry
+  `liveMark`, the time of the last task they hold: a computer that opens reads the records, then only the tasks saved
+  after that time. One that opens with 300 or more on top saves the whole again ("folds"), so opening stays a few
+  hundred reads. The records as a whole are otherwise saved when the other records change (interns, school report
+  edits, turnovers); when another computer saved them meanwhile, each intern, edit and turnover is kept as whichever
+  computer changed it. Changes not saved yet are kept in the browser and saved the next time the page opens. Without
+  Keystone's rule for `isys_progress_tasks` (or when listening fails as the page opens), the records are saved whole
+  as before, so the app and the rule can be released in either order.
 - **APG Onboard and APG Certify run their own server code in the page** (`client/src/desktop/server/`,
   `vite.desktop.config.ts`). The same routes, rules and SQL as `npm start`, unchanged, on stand-ins: SQLite is sql.js
   (WebAssembly) shaped like `node:sqlite`, Express and multer are small stand-ins, and `fetch('/api/…')` is answered in
