@@ -12,12 +12,16 @@
  * the records (another computer saved), unless the person chose to replace them. The old version's parts are removed
  * after. Keystone's firestore.rules let any member read and write these, and nobody else.
  *
+ * Each task is also saved on its own as it changes, so every computer shows the others' changes straight away
+ * (liveFirestore.ts, live.ts); the records as a whole are then saved when the other records change, and now and then.
+ *
  * The interns come from APG Onboard, as on the office computer: its roster (`GET /api/bridge/roster`), asked of
  * Onboard in this page as APG Certify asks it (desktop/systems.ts).
  */
 import { collection, doc, getDocFromServer, runTransaction, writeBatch } from 'firebase/firestore';
 import { open, sentence, signedIn, signIn, signOut, uid } from '../../desktop/cloud';
 import { type Backend, ConflictError, type SavedRecords } from './backend';
+import { liveTasksOn } from './liveFirestore';
 import { rosterFrom } from './roster';
 import type { OnboardIntern } from './storage';
 
@@ -140,6 +144,11 @@ export const firebaseBackend: Backend = {
   read,
   write,
   interns,
+  live: liveTasksOn(
+    () => open().company,
+    () => ({ by: me || 'A member', uid: uid() }),
+    sentence,
+  ),
   words: {
     signIn: 'Sign in with your Keystone account.',
     internsFrom: 'APG Onboard',

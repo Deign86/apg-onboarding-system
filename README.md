@@ -264,7 +264,20 @@ What changed in bringing it in:
   Every save names the version it started from, so two people never save over each other: the later one is asked which
   to keep. The first sign-in starts from a backup file (the app's own `.json` backup) or from nothing; no records are in
   the code. This is the `claude/drive-sync` branch's design, with this server in place of Google Drive.
+- **Live in the desktop app.** In APG Intern Systems each task is also saved on its own in Keystone's Firebase as it
+  changes, and every open computer shows the others' changes in about a second. Two people editing at once keep both
+  changes (the later one where both changed the same field), so nobody is asked which to keep
+  ([docs/DESKTOP.md › How it works](docs/DESKTOP.md#how-it-works)).
 - **One sign-in.** The same HR accounts as Onboard and Certify, through Onboard, as Certify does.
+- **Import from Google Doc.** The office's Daily Progress Report Google Doc (one tab per day) comes in from its Word
+  download with **Import Google Doc** in the header: File → Download → Microsoft Word (.docx), with Tab set to **All
+  tabs** (Google downloads only the open tab otherwise, which brings in just that day). Each bullet is a task;
+  struck-through bullets under it, like the addresses under "Posting", are its ticked checklist; listings and inquiries
+  are read from TIME; Not started comes in as In progress. Before anything is added, HR checks the dates (a tab copied
+  without changing its date is taken as the next weekday; the template, and tabs dated after today, are left out until
+  dated) and who each name is (matched by first name, nickname or a near spelling; staff can be skipped). An intern who
+  already has tasks on a day is left out for that day, so importing the doc again adds only new days
+  (`client/src/progress/utils/googleDocImport.ts`).
 
 ## APG Intern Systems, the desktop app
 
