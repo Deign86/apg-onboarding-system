@@ -9,6 +9,7 @@ import {
   Plus,
   Download,
   FileText,
+  FileUp,
   GraduationCap,
   RotateCw,
   Search,
@@ -35,6 +36,7 @@ import { WeeklySchoolReportModal } from './components/WeeklySchoolReport';
 import { InternTurnoverView } from './components/InternTurnoverView';
 import progressIcon from '../assets/progress-icon.png';
 import { HeaderLinks } from './components/HeaderLinks';
+import { GoogleDocImportDialog } from './components/GoogleDocImportDialog';
 import {
   batchDeleteTaskRows,
   batchUpsertTaskRows,
@@ -110,6 +112,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
   }, [selectedYear, selectedMonth]);
 
   const [isSchoolReportOpen, setIsSchoolReportOpen] = useState<boolean>(false);
+  const [isDocImportOpen, setIsDocImportOpen] = useState<boolean>(false);
 
   const [isTurnoverViewOpen, setIsTurnoverViewOpen] = useState<boolean>(false);
 
@@ -1839,6 +1842,16 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                 <ClipboardCheck aria-hidden />
                 <span>Intern Turnover</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setIsDocImportOpen(true)}
+                className="dpr-btn dpr-btn-outline"
+                title="Bring in days from the Daily Progress Report Google Doc (its Word download)"
+              >
+                <FileUp aria-hidden />
+                <span>Import Google Doc</span>
+              </button>
             </div>
           </div>
         </div>
@@ -2199,6 +2212,18 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
         pastInactiveInterns={pastInactiveInterns}
         employeeNumbers={employeeNumbers}
         internDirectory={internDirectory}
+      />
+
+      <GoogleDocImportDialog
+        isOpen={isDocImportOpen}
+        onClose={() => setIsDocImportOpen(false)}
+        internDirectory={internDirectory}
+        onImported={() => setTasks(queryTasksByMonth(selectedYear, selectedMonth))}
+        onShowMonth={(year, month) => {
+          setSelectedYear(year);
+          setSelectedMonth(month);
+          setSelectedDay('all');
+        }}
       />
 
       <WeeklySchoolReportModal

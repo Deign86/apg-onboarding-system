@@ -265,6 +265,14 @@ What changed in bringing it in:
   to keep. The first sign-in starts from a backup file (the app's own `.json` backup) or from nothing; no records are in
   the code. This is the `claude/drive-sync` branch's design, with this server in place of Google Drive.
 - **One sign-in.** The same HR accounts as Onboard and Certify, through Onboard, as Certify does.
+- **Import from Google Doc.** The office's Daily Progress Report Google Doc (one tab per day) comes in from its Word
+  download (File → Download → Microsoft Word (.docx)) with **Import Google Doc** in the header. Each bullet is a task;
+  struck-through bullets under it, like the addresses under "Posting", are its ticked checklist; listings and inquiries
+  are read from TIME; Not started comes in as In progress. Before anything is added, HR checks the dates (a tab copied
+  without changing its date is taken as the next weekday; the template, and tabs dated after today, are left out until
+  dated) and who each name is (matched by first name, nickname or a near spelling; staff can be skipped). An intern who
+  already has tasks on a day is left out for that day, so importing the doc again adds only new days
+  (`client/src/progress/utils/googleDocImport.ts`).
 
 ## APG Intern Systems, the desktop app
 
