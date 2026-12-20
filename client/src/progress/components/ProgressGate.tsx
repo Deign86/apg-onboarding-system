@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Cloud, CloudUpload, LayoutGrid, LogIn, LogOut, TriangleAlert, Users } from 'lucide-react';
+import { LogIn, TriangleAlert, Users } from 'lucide-react';
 import alphaLogo from '../alpha-logo.png';
 import {
   choose,
@@ -10,7 +10,6 @@ import {
   saveNow,
   signInAgain,
   signInAndOpen,
-  signOut,
   start,
   startRecords,
   subscribe,
@@ -81,28 +80,21 @@ function SignInForm({ onSubmit, label }: { onSubmit: (email: string, password: s
   );
 }
 
-/** The save status, where the interns came from, and the way back to the other systems, over the app. */
+/**
+ * Over the app, only while something needs a choice: a save that did not go through, or interns that did not load.
+ * The save status itself, Systems and Sign out are in the header (HeaderLinks.tsx), as in APG Onboard and APG Certify.
+ */
 function SyncBar() {
   const s = useSyncExternalStore(subscribe, getState);
   const save = s.save;
+  const saveProblem = save.kind === 'sign-in' || save.kind === 'failed' || save.kind === 'conflict';
+  if (!saveProblem && s.interns.kind !== 'unavailable') return null;
   return (
     <div
       role="status"
       aria-live="polite"
       className="fixed bottom-3 left-3 z-[60] flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-2 rounded-xl border border-[#2A2B30] bg-[#141416]/95 px-3 py-2 text-xs text-zinc-200 shadow-lg"
     >
-      {save.kind === 'saved' && (
-        <span className="inline-flex items-center gap-1.5">
-          <Cloud className="h-4 w-4 text-[#E5B85C]" aria-hidden />
-          {save.at ? `Saved at ${save.at}` : 'Up to date'}
-        </span>
-      )}
-      {(save.kind === 'waiting' || save.kind === 'saving') && (
-        <span className="inline-flex items-center gap-1.5">
-          <CloudUpload className="h-4 w-4 text-[#E5B85C]" aria-hidden />
-          Saving…
-        </span>
-      )}
       {save.kind === 'sign-in' && (
         <div className="w-72 space-y-2">
           <span>Not saved: your sign-in ran out. Sign in again to save.</span>
@@ -134,24 +126,12 @@ function SyncBar() {
           </button>
         </>
       )}
-      {s.interns.kind === 'merged' && (
-        <span className="inline-flex items-center gap-1.5 text-zinc-400">
-          <Users className="h-4 w-4" aria-hidden />
-          {s.interns.count} interns from {words().internsFrom}
-        </span>
-      )}
       {s.interns.kind === 'unavailable' && (
-        <span className="inline-flex items-center gap-1.5 text-zinc-400" title={s.interns.error}>
+        <span className="inline-flex min-h-11 items-center gap-1.5 text-zinc-400" title={s.interns.error}>
           <Users className="h-4 w-4" aria-hidden />
           The interns from {words().internsFrom} did not load; type names for now.
         </span>
       )}
-      <a href={words().systems} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-[#E5B85C] underline">
-        <LayoutGrid className="h-4 w-4" aria-hidden /> Systems
-      </a>
-      <button type="button" className="inline-flex min-h-11 items-center gap-1.5 px-1 text-zinc-300 hover:text-white cursor-pointer" onClick={() => void signOut()}>
-        <LogOut className="h-4 w-4" aria-hidden /> Sign out{s.user ? ` ${s.user}` : ''}
-      </button>
     </div>
   );
 }
