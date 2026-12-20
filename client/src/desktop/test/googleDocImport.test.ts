@@ -4,6 +4,7 @@ import { readDocxBlocks } from '../../progress/utils/docxBlocks.ts';
 import {
   assignDates,
   collectNames,
+  lastImport,
   matchName,
   planImport,
   readCounts,
@@ -280,5 +281,35 @@ describe('Daily Progress: reading TIME and STATUS', () => {
     expect(readStatus('In Progress')).toBe('In progress');
     expect(readStatus('Not started')).toBe('In progress');
     expect(readStatus('')).toBe('In progress');
+  });
+});
+
+describe('Daily Progress: undoing the last Google Doc import', () => {
+  const row = (id: string, date: string) => ({ id, date }) as TaskRecord;
+
+  it('finds the rows the last import added, and leaves typed rows and an earlier import alone', () => {
+    const tasks = [
+      row('task-1797760000000-0-abcde', '2026-12-18'),
+      row('task-1797700000000-import1-aaaaa', '2026-09-01'),
+      row('task-1797700000004-import2-bbbbb', '2026-09-02'),
+      row('task-1797769000000-import1-ccccc', '2026-10-05'),
+      row('task-1797769000003-import2-ddddd', '2026-09-03'),
+      row('task-1797769000041-import3-eeeee', '2026-12-16'),
+      row('task-1797769000050-fffff', '2026-12-16'),
+    ];
+    expect(lastImport(tasks)).toEqual({
+      ids: ['task-1797769000041-import3-eeeee', 'task-1797769000003-import2-ddddd', 'task-1797769000000-import1-ccccc'],
+      at: 1797769000041,
+      first: '2026-09-03',
+      last: '2026-12-16',
+    });
+  });
+
+  it('finds the rows of a real import, and nothing when nothing was imported', () => {
+    const dated = assignDates(readDays(readDocxBlocks(file)), TODAY);
+    const { tasks } = planImport({ days: dated, choices: {}, names: collectNames(dated, directory, {}), directory, existing: [] });
+    const typed = row('task-1797760000000-0-abcde', '2026-09-01');
+    expect(lastImport([typed, ...tasks])?.ids.sort()).toEqual(tasks.map((t) => t.id).sort());
+    expect(lastImport([typed])).toBeNull();
   });
 });

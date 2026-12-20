@@ -2218,7 +2218,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
         isOpen={isDocImportOpen}
         onClose={() => setIsDocImportOpen(false)}
         internDirectory={internDirectory}
-        onImported={() => setTasks(queryTasksByMonth(selectedYear, selectedMonth))}
+        onRecordsChanged={() => setTasks(queryTasksByMonth(selectedYear, selectedMonth))}
         onShowMonth={(year, month) => {
           setSelectedYear(year);
           setSelectedMonth(month);

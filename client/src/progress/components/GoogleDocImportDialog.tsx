@@ -3,20 +3,22 @@
  * (utils/googleDocImport.ts) and shows what it will add (each tab's date, who each name is) before adding anything.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CircleCheck, FileText, FileUp, Info, LoaderCircle, TriangleAlert, X } from 'lucide-react';
+import { CircleCheck, FileText, FileUp, Info, LoaderCircle, TriangleAlert, Undo2, X } from 'lucide-react';
 import type { InternProfile, TaskRecord } from '../types';
 import { getHistoricalAliases } from '../data/internDirectory';
-import { batchUpsertTaskRows, loadTasks } from '../services/storage';
+import { batchDeleteTaskRows, batchUpsertTaskRows, loadTasks } from '../services/storage';
 import { NOT_A_DOCX, readDocxBlocks } from '../utils/docxBlocks';
 import {
   assignDates,
   collectNames,
   defaultChoice,
   isoDate,
+  lastImport,
   planImport,
   readDays,
   type DatedDay,
   type DayNote,
+  type ImportBatch,
   type NameChoice,
   type NameEntry,
 } from '../utils/googleDocImport';
@@ -25,8 +27,8 @@ interface GoogleDocImportDialogProps {
   isOpen: boolean;
   onClose: () => void;
   internDirectory: InternProfile[];
-  /** After rows are added: the app shows them. */
-  onImported: () => void;
+  /** After rows are added or an import is undone: the app shows the change. */
+  onRecordsChanged: () => void;
   onShowMonth: (year: number, month: number) => void;
 }
 
@@ -63,6 +65,9 @@ function rememberNames(choices: Record<string, NameChoice>): void {
     // Remembering is a convenience: the import itself is done.
   }
 }
+
+const formatWhen = (ms: number): string =>
+  new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 const todayIso = (): string => {
   const now = new Date();
@@ -143,15 +148,18 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
   isOpen,
   onClose,
   internDirectory,
-  onImported,
+  onRecordsChanged,
   onShowMonth,
 }) => {
-  const [stage, setStage] = useState<'pick' | 'reading' | 'preview' | 'done'>('pick');
+  const [stage, setStage] = useState<'pick' | 'reading' | 'preview' | 'done' | 'undo' | 'undone'>('pick');
   const [error, setError] = useState<string | null>(null);
   const [readingName, setReadingName] = useState('');
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [choices, setChoices] = useState<Record<string, NameChoice>>({});
   const [done, setDone] = useState<Done | null>(null);
+  // The rows the last import added (Undo import), and what an undo removed.
+  const [last, setLast] = useState<ImportBatch | null>(null);
+  const [undone, setUndone] = useState<ImportBatch | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -165,6 +173,8 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
     setLoaded(null);
     setChoices({});
     setDone(null);
+    setUndone(null);
+    setLast(lastImport(loadTasks().tasks));
     window.setTimeout(() => dialog.current?.focus(), 0);
     return () => opener.current?.focus?.();
   }, [isOpen]);
@@ -228,7 +238,7 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
         setError(
           message.startsWith('No days') || message === NOT_A_DOCX
             ? message
-            : 'This file could not be read. Download the Google Doc again (File → Download → Microsoft Word (.docx)) and choose that file.',
+            : 'This file could not be read. Download the Google Doc again (File → Download → Microsoft Word (.docx), with Tab set to All tabs) and choose that file.',
         );
         setStage('pick');
       });
@@ -244,12 +254,25 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
     const dates = plan.days.filter((d) => d.add > 0).map((d) => d.date).sort();
     setDone({ tasks: plan.tasks.length, days: dates.length, first: dates[0], last: dates[dates.length - 1] });
     setStage('done');
-    onImported();
+    setLast(lastImport(loadTasks().tasks));
+    onRecordsChanged();
+  };
+
+  const runUndo = () => {
+    if (!last) return;
+    batchDeleteTaskRows(last.ids, 300);
+    setUndone(last);
+    // An earlier import, if any, is the last one now.
+    setLast(lastImport(loadTasks().tasks));
+    setStage('undone');
+    onRecordsChanged();
   };
 
   if (!isOpen) return null;
 
   const today = todayIso();
+  // Google's Download box picks the open tab unless told All tabs.
+  const oneTab = loaded?.days.length === 1;
   const flagged = loaded?.days.filter((d) => d.note) ?? [];
   const toCheck = names.filter((n) => n.match.kind !== 'exact' && n.match.kind !== 'alias');
   const matched = names.filter((n) => n.match.kind === 'exact' || n.match.kind === 'alias');
@@ -359,6 +382,12 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                   <li>
                     Choose <span className="text-zinc-100 font-semibold">File → Download → Microsoft Word (.docx)</span>.
                   </li>
+                  <li>
+                    In the box that opens, set <span className="text-zinc-100 font-semibold">Tab</span> to{' '}
+                    <span className="text-zinc-100 font-semibold">All tabs</span>, then choose{' '}
+                    <span className="text-zinc-100 font-semibold">Export</span>. Google downloads only the open tab
+                    otherwise, which brings in just that day.
+                  </li>
                   <li>Choose that file below.</li>
                 </ol>
                 <div
@@ -409,7 +438,49 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                     <span>{error}</span>
                   </p>
                 )}
+                {last && stage === 'pick' && (
+                  <div className="rounded-xl border border-[#2A2B30] bg-[#1B1C20] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-zinc-100">Last import</div>
+                      <div className="text-zinc-400">
+                        {count(last.ids.length, 'task')} for {formatRange(last.first, last.last)} · imported {formatWhen(last.at)}
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => setStage('undo')} className="dpr-btn dpr-btn-outline">
+                      <Undo2 aria-hidden />
+                      <span>Undo import</span>
+                    </button>
+                  </div>
+                )}
               </>
+            )}
+
+            {stage === 'undo' && last && (
+              <div className="flex items-start gap-3 py-1">
+                <TriangleAlert className="w-5 h-5 shrink-0 text-[#efaa92]" aria-hidden />
+                <div className="space-y-2">
+                  <p className="text-sm font-semibold text-[#efaa92]">Remove the last import?</p>
+                  <p className="text-zinc-300">
+                    This removes the {count(last.ids.length, 'task')} it added on {formatWhen(last.at)}, for{' '}
+                    {formatRange(last.first, last.last)}. Any change made to those tasks since goes with them. Tasks typed
+                    in the app are not touched.
+                  </p>
+                  <p className="text-zinc-400">It cannot be taken back, but you can import the doc again afterwards.</p>
+                </div>
+              </div>
+            )}
+
+            {stage === 'undone' && undone && (
+              <div role="status" className="flex items-start gap-3 py-2">
+                <CircleCheck className="w-5 h-5 shrink-0 text-[#E5B85C]" aria-hidden />
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-zinc-100">Removed {count(undone.ids.length, 'task')}.</p>
+                  <p className="text-zinc-400">
+                    The import of {formatRange(undone.first, undone.last)} is undone. Import the doc again to bring the days
+                    back with the dates and names set the way you want.
+                  </p>
+                </div>
+              </div>
             )}
 
             {stage === 'preview' && loaded && plan && (
@@ -464,8 +535,17 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                   )}
                 </div>
 
-                {(plan.alreadyLogged > 0 || plan.unclearCounts > 0 || plan.skippedLines > 0) && (
+                {(oneTab || plan.alreadyLogged > 0 || plan.unclearCounts > 0 || plan.skippedLines > 0) && (
                   <ul className="space-y-1.5 text-zinc-300">
+                    {oneTab && (
+                      <li className="flex items-start gap-2">
+                        <Info className="w-4 h-4 shrink-0 mt-px text-[#E5B85C]" aria-hidden />
+                        <span>
+                          This file has one tab, so only that day comes in. To bring in the whole doc, download it again
+                          with Tab set to All tabs.
+                        </span>
+                      </li>
+                    )}
                     {plan.alreadyLogged > 0 && (
                       <li className="flex items-start gap-2">
                         <Info className="w-4 h-4 shrink-0 mt-px text-[#E5B85C]" aria-hidden />
@@ -634,7 +714,8 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                     Added {count(done.tasks, 'task')} for {count(done.days, 'day')}.
                   </p>
                   <p className="text-zinc-400">
-                    {formatRange(done.first, done.last)}. They save like any other change you make here.
+                    {formatRange(done.first, done.last)}. They save like any other change you make here; to take them
+                    back out, open Import Google Doc again and choose Undo import.
                   </p>
                 </div>
               </div>
@@ -681,6 +762,28 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
               <button type="button" onClick={onClose} className="dpr-btn dpr-btn-outline">
                 Cancel
               </button>
+            )}
+            {stage === 'undo' && last && (
+              <>
+                <button type="button" autoFocus onClick={() => setStage('pick')} className="dpr-btn dpr-btn-outline">
+                  Cancel
+                </button>
+                <button type="button" onClick={runUndo} className="dpr-btn dpr-btn-danger">
+                  <Undo2 aria-hidden />
+                  <span>Remove {count(last.ids.length, 'task')}</span>
+                </button>
+              </>
+            )}
+            {stage === 'undone' && (
+              <>
+                <button type="button" onClick={onClose} className="dpr-btn dpr-btn-outline">
+                  Close
+                </button>
+                <button type="button" onClick={() => setStage('pick')} className="dpr-btn dpr-btn-primary">
+                  <FileUp aria-hidden />
+                  <span>Import again</span>
+                </button>
+              </>
             )}
           </div>
         </div>

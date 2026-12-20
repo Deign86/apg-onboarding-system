@@ -157,6 +157,16 @@
     color: #e1c477;
   }
 
+  /* A destructive confirm (Onboard's .btn-danger): coral, naming what it removes. */
+  .apg-dpr-root .dpr-btn-danger {
+    color: #1b0f0b;
+    background: #efaa92;
+  }
+
+  .apg-dpr-root .dpr-btn-danger:hover {
+    background: #f4bda9;
+  }
+
   /* A field-shaped control: the year (a select inside) and the date (a button). */
   .apg-dpr-root .dpr-field {
     display: inline-flex;

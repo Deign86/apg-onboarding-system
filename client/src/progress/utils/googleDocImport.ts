@@ -457,7 +457,35 @@ export interface ImportPlan {
 }
 
 let sequence = 0;
+/** "task-<time made>-import<n>-<random>": the import's rows are told from typed ones by their id (see lastImport). */
 const newTaskId = (): string => `task-${Date.now()}-import${(sequence += 1)}-${Math.random().toString(36).slice(2, 7)}`;
+
+const IMPORTED_ID = /^task-(\d+)-import\d+-/;
+
+export interface ImportBatch {
+  ids: string[];
+  /** When it was imported (ms). */
+  at: number;
+  first: string;
+  last: string;
+}
+
+/**
+ * The rows the last import added, for Undo import. An import makes all its rows at once, so they are the newest
+ * imported rows down to the first gap of more than `gapMs` between their times; an earlier import is further back.
+ * Rows typed in the app have ids without "import" and are never among them.
+ */
+export function lastImport(tasks: TaskRecord[], gapMs = 10_000): ImportBatch | null {
+  const imported = tasks
+    .map((task) => ({ task, at: Number(task.id.match(IMPORTED_ID)?.[1]) }))
+    .filter((row) => Number.isFinite(row.at))
+    .sort((a, b) => b.at - a.at);
+  if (imported.length === 0) return null;
+  const batch = [imported[0]];
+  for (let i = 1; i < imported.length && imported[i - 1].at - imported[i].at <= gapMs; i += 1) batch.push(imported[i]);
+  const dates = batch.map((row) => row.task.date).sort();
+  return { ids: batch.map((row) => row.task.id), at: batch[0].at, first: dates[0], last: dates[dates.length - 1] };
+}
 
 /** The task rows to add, from the days brought in, the name choices and what the app already has. */
 export function planImport({
