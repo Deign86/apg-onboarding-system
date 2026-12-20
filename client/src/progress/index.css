@@ -49,6 +49,141 @@
 
 @layer components {
 
+  /*
+   * The page frame and header controls, the same as APG Onboard's and APG Certify's (client/src/styles.css:
+   * .app-shell, .app-header, .btn, .select), so switching systems keeps the name, Systems icon and buttons in place.
+   */
+  .apg-dpr-root .dpr-shell {
+    --gutter: clamp(16px, 4vw, 72px);
+    width: min(1480px, calc(100% - 2 * var(--gutter)));
+    margin-inline: auto;
+  }
+
+  @media (min-width: 1500px) {
+    .apg-dpr-root .dpr-shell {
+      width: min(1640px, calc(100% - 2 * var(--gutter)));
+    }
+  }
+
+  /* On the page, closed by one fading gold hairline instead of a box. */
+  .apg-dpr-root .dpr-header {
+    padding: 10px 0;
+    border-bottom: 1px solid transparent;
+    border-image: linear-gradient(90deg, transparent, rgba(198, 162, 84, 0.55) 50%, transparent) 1;
+  }
+
+  .apg-dpr-root .dpr-wordmark {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.14em;
+    color: #f6f2e9;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .apg-dpr-root .dpr-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0.02em;
+    color: #f6f2e9;
+  }
+
+  @media (min-width: 1500px) {
+    .apg-dpr-root .dpr-title {
+      font-size: 1.25rem;
+    }
+  }
+
+  .apg-dpr-root .dpr-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out;
+  }
+
+  .apg-dpr-root .dpr-btn svg {
+    flex: none;
+    width: 15px;
+    height: 15px;
+  }
+
+  .apg-dpr-root .dpr-btn:focus-visible,
+  .apg-dpr-root .dpr-field:has(:focus-visible),
+  .apg-dpr-root button.dpr-field:focus-visible {
+    outline: 2px solid #e1c477;
+    outline-offset: 3px;
+  }
+
+  .apg-dpr-root .dpr-btn-primary {
+    color: #11100c;
+    background:
+      linear-gradient(180deg, rgba(255, 248, 225, 0.18), rgba(255, 248, 225, 0) 55%),
+      linear-gradient(180deg, #d8b866, #c6a254 55%, #b08d46);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 16px rgba(198, 162, 84, 0.15);
+  }
+
+  .apg-dpr-root .dpr-btn-primary:hover {
+    background:
+      linear-gradient(180deg, rgba(255, 248, 225, 0.28), rgba(255, 248, 225, 0) 55%),
+      linear-gradient(180deg, #e3c578, #cfac5e 55%, #b8964d);
+  }
+
+  .apg-dpr-root .dpr-btn-outline {
+    color: #f6f2e9;
+    background: rgba(0, 0, 0, 0.18);
+    border-color: rgba(198, 162, 84, 0.42);
+  }
+
+  .apg-dpr-root .dpr-btn-outline:hover {
+    background: rgba(198, 162, 84, 0.09);
+    border-color: #c6a254;
+  }
+
+  .apg-dpr-root .dpr-btn-outline svg {
+    color: #e1c477;
+  }
+
+  /* A field-shaped control: the year (a select inside) and the date (a button). */
+  .apg-dpr-root .dpr-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 10px;
+    color: #f6f2e9;
+    background-color: rgba(0, 0, 0, 0.24);
+    border: 1px solid rgba(198, 162, 84, 0.6);
+    border-radius: 6px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: border-color 160ms ease-out, box-shadow 160ms ease-out;
+  }
+
+  .apg-dpr-root .dpr-field:hover {
+    border-color: rgba(198, 162, 84, 0.85);
+  }
+
+  .apg-dpr-root .dpr-field[aria-expanded='true'],
+  .apg-dpr-root .dpr-field:has(select:focus) {
+    border-color: #e1c477;
+    box-shadow: 0 0 0 3px rgba(225, 196, 119, 0.38);
+  }
+
   .apg-dpr-root .bg-obsidian-luxury {
     background-color: #101115;
     background-image:

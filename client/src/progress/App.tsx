@@ -33,7 +33,8 @@ import {
 import { TaskTable, PersonTaskGroup } from './components/TaskTable';
 import { WeeklySchoolReportModal } from './components/WeeklySchoolReport';
 import { InternTurnoverView } from './components/InternTurnoverView';
-import dailyLogo from './daily.png';
+import progressIcon from '../assets/progress-icon.png';
+import { HeaderLinks } from './components/HeaderLinks';
 import {
   batchDeleteTaskRows,
   batchUpsertTaskRows,
@@ -1530,33 +1531,28 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
         <div className="absolute top-1/3 right-[-120px] w-[560px] h-[560px] rounded-full bg-[radial-gradient(circle,rgba(229,184,92,0.10)_0%,transparent_70%)] blur-3xl" />
       </div>
 
-      <header className="relative z-20 bg-[#141416] border-b border-[#383A44] shadow-[0_8px_28px_rgba(0,0,0,0.45)]">
-        <div className="h-[3px] w-full bg-gradient-to-r from-[#8F6B13] via-[#E5B85C] to-[#8F6B13]" />
-
-        <div className="border-b border-[#32343E] bg-[#111214]">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-[9px] sm:rounded-[10px] overflow-hidden ring-1 ring-[#E5B85C]/65 shadow-[0_2px_12px_rgba(229,184,92,0.22)] shrink-0 bg-[#1A1B1E] flex items-center justify-center">
-                <img
-                  src={dailyLogo}
-                  alt="APG Daily Progress Report Logo"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <h1 className="font-tech text-[13px] sm:text-[17px] font-bold tracking-[0.08em] uppercase leading-tight min-w-0 flex items-center gap-1.5 sm:gap-2 truncate">
-                <span className="text-[#E5B85C]">APG</span>
-                <span className="text-white">DAILY PROGRESS REPORT</span>
-              </h1>
-            </div>
-          </div>
+      {/* The same header as APG Onboard and APG Certify (components/ui.tsx AppFrame): the app's icon and name with the
+          save status, Systems and the signed-in name on the right; then the page's title and its buttons on one line,
+          closed by a fading gold hairline. */}
+      <header className="dpr-shell dpr-header relative z-20 mt-3.5">
+        {/* On a phone the links wrap under the name, on the right, as Onboard's do. */}
+        <div className="mb-3.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="flex items-center gap-[13px]">
+            <img src={progressIcon} alt="" className="h-[34px] w-[34px] shrink-0 object-contain" />
+            <span className="dpr-wordmark">
+              <span className="text-[#e1c477]">APG</span> Daily Progress
+            </span>
+          </span>
+          <HeaderLinks />
         </div>
 
-        <div className="bg-[#141416]">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2.5 lg:gap-3">
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 text-xs min-w-0">
-              <label className="inline-flex items-center gap-1.5 bg-[#1B1C20] border border-[#E5B85C]/40 hover:border-[#E5B85C] focus-within:ring-2 focus-within:ring-[#E5B85C]/25 rounded-full px-3 py-1.5 cursor-pointer shadow-2xs transition-colors shrink-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 shrink-0">
-                  Year:
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 min-w-0">
+              <h1 className="dpr-title mr-1.5 sm:mr-2.5">Daily Report</h1>
+              <label className="dpr-field shrink-0">
+                <span className="text-xs font-medium text-[#9a968c] shrink-0">
+                  Year
                 </span>
                 <select
                   aria-label="Select Year"
@@ -1572,7 +1568,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                       }
                     }
                   }}
-                  className="bg-transparent font-mono font-bold text-zinc-100 cursor-pointer focus:outline-hidden pr-1"
+                  className="bg-transparent font-semibold tabular-nums text-[#f6f2e9] cursor-pointer focus:outline-hidden pr-1"
                 >
                   {availableYears.map((yr) => (
                     <option key={yr} value={yr} className="bg-[#141416] text-zinc-100">
@@ -1582,30 +1578,27 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                 </select>
               </label>
 
-              <div ref={calendarPopoverRef} className="relative flex-1 sm:flex-initial min-w-0">
+              {/* Its own line on a phone, so the date shows in full and the calendar opens from the left edge. */}
+              <div ref={calendarPopoverRef} className="relative basis-full sm:basis-auto min-w-0">
                 <button
                   type="button"
                   onClick={() => setIsCalendarOpen((prev) => !prev)}
                   aria-expanded={isCalendarOpen}
                   aria-label="Open calendar date picker"
-                  className={`w-full sm:w-auto inline-flex items-center justify-between gap-2 bg-[#1B1C20] border rounded-full px-3.5 py-1.5 cursor-pointer shadow-2xs transition-all ${
-                    isCalendarOpen
-                      ? 'border-[#E5B85C] ring-2 ring-[#E5B85C]/25'
-                      : 'border-[#E5B85C]/40 hover:border-[#E5B85C]'
-                  }`}
+                  className="dpr-field w-full sm:w-auto justify-between"
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">
-                    <Calendar className="w-3.5 h-3.5 text-[#E5B85C] shrink-0" />
-                    <span className="font-display font-bold text-zinc-100 truncate">
+                    <Calendar className="w-3.5 h-3.5 text-[#c6a254] shrink-0" />
+                    <span className="font-semibold text-[#f6f2e9] truncate">
                       {selectedDay === 'all' ? (
                         <>
                           {MONTH_NAMES[selectedMonth - 1]}{' '}
-                          <span className="text-[#E5B85C]">— All Days</span>
+                          <span className="text-[#e1c477]">— All Days</span>
                         </>
                       ) : (
                         <>
                           {MONTH_NAMES[selectedMonth - 1]} {selectedDay}{' '}
-                          <span className="text-[#E5B85C]">
+                          <span className="text-[#e1c477]">
                             ({calendarDays.find((c) => c.day === selectedDay)?.dayFullName || ''})
                           </span>
                         </>
@@ -1613,8 +1606,8 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                     </span>
                   </span>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 text-zinc-400 shrink-0 transition-transform duration-150 ${
-                      isCalendarOpen ? 'rotate-180 text-[#E5B85C]' : ''
+                    className={`w-3.5 h-3.5 text-[#c6a254] shrink-0 transition-transform duration-150 ${
+                      isCalendarOpen ? 'rotate-180' : ''
                     }`}
                   />
                 </button>
@@ -1821,33 +1814,29 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
               </div>
             </div>
 
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={openDownloadModal}
-                className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold bg-gradient-to-b from-[#E5B85C] via-[#CCA43B] to-[#B5891C] hover:brightness-105 text-zinc-950 rounded-full transition-all duration-150 shadow-[0_3px_12px_rgba(229,184,92,0.25)] ring-1 ring-[#E5B85C]/40 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5 text-zinc-950 stroke-[2.25] shrink-0" />
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={openDownloadModal} className="dpr-btn dpr-btn-primary">
+                <Download aria-hidden />
                 <span>Download Report</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsSchoolReportOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold bg-[#1B1C20] hover:bg-[#25262C] text-[#E5B85C] border border-[#E5B85C]/45 rounded-full transition-all duration-150 shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
+                className="dpr-btn dpr-btn-outline"
                 title="Open Weekly School Report pop-up per intern (Word & PDF)"
               >
-                <GraduationCap className="w-3.5 h-3.5 text-[#E5B85C] shrink-0" />
+                <GraduationCap aria-hidden />
                 <span>Weekly School Report</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsTurnoverViewOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold bg-[#1B1C20] hover:bg-[#25262C] text-[#E5B85C] border border-[#E5B85C]/45 rounded-full transition-all duration-150 shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
+                className="dpr-btn dpr-btn-outline"
                 title="Compile, edit, and export formal intern handover turnover documents"
               >
-                <ClipboardCheck className="w-3.5 h-3.5 text-[#E5B85C] shrink-0" />
+                <ClipboardCheck aria-hidden />
                 <span>Intern Turnover</span>
               </button>
             </div>
@@ -1855,7 +1844,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 py-2.5 sm:px-6 sm:py-3.5 space-y-2.5 sm:space-y-3">
+      <main className="dpr-shell relative z-10 flex-1 pt-[22px] pb-8 space-y-2.5 sm:space-y-3">
         <div className="grid grid-cols-2 lg:grid-cols-12 items-stretch gap-2.5 sm:gap-3 text-xs">
           <div className="col-span-1 lg:col-span-3 rounded-[14px] border border-[#E5B85C]/55 bg-[#1B1C20] p-[2px] shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex">
             <div className="flex-1 rounded-[12px] bg-[#141416] border border-[#32343E] px-3 py-2 sm:px-3.5 sm:py-2 flex flex-col justify-between gap-1.5 min-w-0">
