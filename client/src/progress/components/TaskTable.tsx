@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useSyncExternalStore } from 'react';
 import {
   Check,
   CheckSquare,
@@ -9,6 +9,35 @@ import {
 } from 'lucide-react';
 import { TaskRecord, TaskStatus } from '../types';
 import { MONTH_NAMES } from '../data/defaultTasks';
+import { editLabel, onRecentEdits, type RecentEdit, recentEdits } from '../services/recentEdits';
+
+/** The time now, again every `everyMs` while `active`, so "just now" turns into "1 min ago". */
+function useNow(active: boolean, everyMs = 15_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(timer);
+  }, [active, everyMs]);
+  return now;
+}
+
+/** A row another computer just changed flashes; each change that comes in flashes it again. */
+function flashClass(edit: RecentEdit | undefined): string {
+  return edit ? (edit.seq % 2 ? ' dpr-remote-a' : ' dpr-remote-b') : '';
+}
+
+/** "Ben · just now" under a task another computer just changed. */
+const EditedBy: React.FC<{ edit: RecentEdit | undefined; now: number }> = ({ edit, now }) => {
+  if (!edit) return null;
+  const at = new Date(edit.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return (
+    <p className="dpr-remote-label" title={`${edit.added ? 'Added' : 'Changed'} on another computer by ${edit.by} at ${at}`}>
+      {editLabel(edit, now)}
+    </p>
+  );
+};
 
 export interface PersonTaskGroup {
   groupKey: string;
@@ -76,6 +105,8 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
   setNewTaskInputs,
   isListingRow,
 }) => {
+  const edits = useSyncExternalStore(onRecentEdits, recentEdits);
+  const now = useNow(edits.size > 0);
   const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
   const [editingItemText, setEditingItemText] = useState<string>('');
   const [pendingRemoveGroup, setPendingRemoveGroup] = useState<{
@@ -314,7 +345,7 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
                         t.task.toLowerCase().includes('drive');
 
                       return (
-                        <div key={`m-${t.id}`} className="px-3.5 py-3 space-y-2.5 text-xs">
+                        <div key={`m-${t.id}`} className={`px-3.5 py-3 space-y-2.5 text-xs${flashClass(edits.get(t.id))}`}>
                           <div className="space-y-1.5">
                             {editingId === t.id ? (
                               <div className="flex items-start gap-2">
@@ -467,6 +498,7 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
                                 </li>
                               </ul>
                             )}
+                            <EditedBy edit={edits.get(t.id)} now={now} />
                           </div>
 
                           {isListing && (
@@ -745,7 +777,7 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
                       return (
                         <tr
                           key={t.id}
-                          className="group/row bg-[#141416] transition-colors align-top border-b border-[#343640]"
+                          className={`group/row bg-[#141416] transition-colors align-top border-b border-[#343640]${flashClass(edits.get(t.id))}`}
                         >
                           {taskIdx === 0 && (
                             <td
@@ -937,6 +969,7 @@ export const TaskTable: React.FC<TaskTableProps> = React.memo(({
                                   </li>
                                 </ul>
                               )}
+                              <EditedBy edit={edits.get(t.id)} now={now} />
                             </div>
                           </td>
 

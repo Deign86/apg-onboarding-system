@@ -1,8 +1,26 @@
-import { describe, expect, it } from 'vitest';
-import { docId, type LiveDoc, mergeOther, Outbox, type OtherRecords, readDoc } from '../../progress/services/live.ts';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  docId,
+  type LiveDoc,
+  mergeOther,
+  Outbox,
+  type OtherRecords,
+  readDoc,
+  sameTask,
+  savedBy,
+} from '../../progress/services/live.ts';
+import {
+  clearRecentEdits,
+  editLabel,
+  noteRemoteEdits,
+  recentEdits,
+  SHOW_MS,
+} from '../../progress/services/recentEdits.ts';
 import {
   applyRemoteTasks,
   incrementTaskCountAtomic,
+  loadInternDirectory,
+  onRecordsChanged,
   onRowChanged,
   patchTaskRow,
   type RowChange,
@@ -223,5 +241,74 @@ describe("the page's tasks tell what changed here", () => {
     applyRemoteTasks([], ['row-b']);
     stop();
     expect(changes).toEqual([]);
+  });
+});
+
+describe('who changed a task on another computer', () => {
+  afterEach(() => clearRecentEdits());
+
+  it('compares tasks as they show, the checklist as written', () => {
+    expect(sameTask(task({ details: ['12 Main St', '4 Oak Ave'] }), task({ details: ['12 Main St', '4 Oak Ave'] }))).toBe(true);
+    expect(sameTask(task(), task({ time: '9 AM' }))).toBe(false);
+    expect(sameTask(task({ details: ['12 Main St'] }), task({ details: ['12 Main St', '4 Oak Ave'] }))).toBe(false);
+  });
+
+  it('names who saved it, or another computer when the save names nobody', () => {
+    expect(savedBy(doc({ by: ' Ben (HR) ' }))).toBe('Ben (HR)');
+    expect(savedBy(doc({ by: '' }))).toBe('Another computer');
+    expect(savedBy(doc({}))).toBe('Another computer');
+  });
+
+  it('keeps each row a while, flashes it again on each change, and stays "added" while it is filled in', () => {
+    noteRemoteEdits([{ id: 'row-a', by: 'Ben (HR)', added: true }], 1_000);
+    const first = recentEdits().get('row-a');
+    expect(first).toMatchObject({ by: 'Ben (HR)', at: 1_000, added: true });
+    noteRemoteEdits([{ id: 'row-a', by: 'Ana (HR)' }], 31_000);
+    const second = recentEdits().get('row-a');
+    expect(second).toMatchObject({ by: 'Ana (HR)', at: 31_000, added: true });
+    expect(second!.seq).toBeGreaterThan(first!.seq);
+    // Another change, long after: the first row is forgotten, the new one kept.
+    noteRemoteEdits([{ id: 'row-b', by: 'Ben (HR)' }], 31_000 + SHOW_MS);
+    expect([...recentEdits().keys()]).toEqual(['row-b']);
+    clearRecentEdits();
+    expect(recentEdits().size).toBe(0);
+  });
+
+  it('says who and when, in words', () => {
+    const edit = { by: 'Ben (HR)', at: 0, seq: 1, added: false };
+    expect(editLabel(edit, 59_000)).toBe('Ben (HR) · just now');
+    expect(editLabel(edit, 61_000)).toBe('Ben (HR) · 1 min ago');
+    expect(editLabel({ ...edit, added: true }, 0)).toBe('Ben (HR) added this · just now');
+  });
+});
+
+describe('reading the records is no change to them', () => {
+  it('reads an empty intern list again and again without asking for a save', () => {
+    // An empty list used to note its one-time move again on every read, and each read asked for a save: the page saved
+    // every 2.5 seconds, and a read while the screen drew updated the save status mid-render.
+    const kept = new Map<string, string>();
+    const localStorage = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+      key: (i: number) => [...kept.keys()][i] ?? null,
+      get length() {
+        return kept.size;
+      },
+    };
+    const global = globalThis as { window?: unknown };
+    global.window = { localStorage };
+    try {
+      loadInternDirectory();
+      expect(kept.get('apg_dpr_intern_directory_v1')).toBe('[]');
+      let told = 0;
+      const stop = onRecordsChanged(() => told++);
+      loadInternDirectory();
+      loadInternDirectory();
+      stop();
+      expect(told).toBe(0);
+    } finally {
+      delete global.window;
+    }
   });
 });

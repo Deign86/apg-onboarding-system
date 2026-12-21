@@ -40,7 +40,8 @@ The desktop app started empty: nothing is copied in from the office computer's S
 - **Daily Progress is live on the desktop** (`services/liveSync.ts`, `live.ts`, `liveFirestore.ts`): each task is also
   saved on its own, `keystone/apg/isys_progress_tasks/{task}`, a moment after it changes, and every open computer
   listens to those saves, so another computer's change shows in about a second and nobody is asked whose changes to
-  keep. A save names only the fields that changed (the first save of a task names them all), and the counts' + and −
+  keep. A row another computer changed lights up in gold for a moment and says who changed it ("Ben · just now",
+  `services/recentEdits.ts`) for two minutes. A save names only the fields that changed (the first save of a task names them all), and the counts' + and −
   are saved as differences, so two people editing one task keep both changes; where both changed the same field, the
   later save stays. A removed task is saved as `removed`, never deleted, so every computer hears of it. Each save is
   stamped with the time the server took it (`at`, held to it by Keystone's rules), and the records as a whole carry

@@ -318,10 +318,15 @@ export function hasMigrationFlag(flag: MigrationFlagKey): boolean {
   return false;
 }
 
+/**
+ * Notes that this browser ran a one-time change. The notes are this browser's bookkeeping, never part of the
+ * records, so writing one is no change to save; and one already noted is not written again.
+ */
 export function markMigrationFlag(flag: MigrationFlagKey): void {
   const flags = loadMigrationFlags();
+  if (flags[flag]) return;
   flags[flag] = true;
-  writeJson(STORAGE_KEYS.MIGRATIONS, flags);
+  quietly(() => writeJson(STORAGE_KEYS.MIGRATIONS, flags));
 }
 
 const pendingDebouncedJobs = new Map<string, { timer: ReturnType<typeof setTimeout>; fn: () => void }>();
@@ -1047,7 +1052,7 @@ export function loadInternDirectory(historicalDisplayNames: string[] = []): Inte
     }
 
     directory = Array.from(baseByDisplay.values());
-    markMigrationFlag('syncedApbackup20261125');
+    if (needsApbackupMigration) markMigrationFlag('syncedApbackup20261125');
   }
 
   const needsCompletedCleanup = !hasMigrationFlag('cleanedLegacyCompletedFromActiveV1');
