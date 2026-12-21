@@ -1,3 +1,5 @@
+@import './theme.css';
+
 /* The screens that ask for something before a system opens (components/Gate.tsx): the desktop sign-in, and APG Daily
    Progress's sign-in, "no records yet", "did not open" and "two versions". One card on the loading screen's ground
    (splash.css), in the Alpha Premier look of DESIGN.md, so the loading screen, these and the chooser read as one app. */
@@ -8,43 +10,42 @@
   box-sizing: border-box;
   min-height: 100dvh;
   padding: 32px 16px;
-  color: #f6f2e9;
+  color: var(--ink);
   font-family: 'Poppins', 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
   font-size: 14px;
-  background: radial-gradient(38% 34% at 50% 46%, rgba(198, 162, 84, .09), transparent 72%), #090a09;
-  color-scheme: dark;
+  background: radial-gradient(38% 34% at 50% 46%, rgba(198, 162, 84, .09), transparent 72%), var(--black);
 }
-.gate-card { display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; width: min(400px, 100%); padding: 32px 30px 28px; background: linear-gradient(180deg, #1a1915, #11110e); border: 1px solid rgba(198, 162, 84, .26); border-radius: 18px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 28px 70px rgba(0, 0, 0, .5); animation: gate-in 380ms cubic-bezier(.2, .7, .2, 1) backwards; }
+.gate-card { display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; width: min(400px, 100%); padding: 32px 30px 28px; background: linear-gradient(180deg, var(--surface-raised), var(--surface-well)); border: 1px solid rgba(198, 162, 84, .26); border-radius: 18px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 28px 70px rgb(var(--shade) / calc(var(--shade-k) * .5)); animation: gate-in 380ms cubic-bezier(.2, .7, .2, 1) backwards; }
 .gate-head { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 4px; text-align: center; }
-.gate-mark { width: 56px; height: 56px; margin-bottom: 8px; }
-.gate-kicker { color: #c6a254; font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
+.gate-mark { width: 56px; height: 56px; margin-bottom: 8px; filter: var(--mark-filter); }
+.gate-kicker { color: var(--gold); font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
 .gate h1 { margin: 0; font-family: 'Orbitron', sans-serif; font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: .02em; }
-.gate-text { margin: 0; color: #aaa79e; line-height: 1.6; text-align: center; }
-.gate-text a { color: #e1c477; text-decoration: underline; text-underline-offset: 3px; }
+.gate-text { margin: 0; color: var(--muted); line-height: 1.6; text-align: center; }
+.gate-text a { color: var(--gold-bright); text-decoration: underline; text-underline-offset: 3px; }
 
 .gate-form { display: flex; flex-direction: column; gap: 14px; }
-.gate-label { display: flex; flex-direction: column; gap: 6px; color: #d6d2c7; font-size: 13px; font-weight: 500; }
-.gate-input { box-sizing: border-box; width: 100%; height: 44px; padding: 0 14px; color: #f6f2e9; font: 400 14px 'Poppins', 'Segoe UI', sans-serif; background: #0f100e; border: 1px solid #3a3426; border-radius: 10px; outline: none; transition: border-color 160ms ease-out, box-shadow 160ms ease-out; }
-.gate-input:hover { border-color: #66532d; }
-.gate-input:focus { border-color: #c6a254; box-shadow: 0 0 0 3px rgba(198, 162, 84, .2); }
+.gate-label { display: flex; flex-direction: column; gap: 6px; color: var(--ink-soft); font-size: 13px; font-weight: 500; }
+.gate-input { box-sizing: border-box; width: 100%; height: 44px; padding: 0 14px; color: var(--ink); font: 400 14px 'Poppins', 'Segoe UI', sans-serif; background: var(--surface-input); border: 1px solid var(--line); border-radius: 10px; outline: none; transition: border-color 160ms ease-out, box-shadow 160ms ease-out; }
+.gate-input:hover { border-color: var(--line-bright); }
+.gate-input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(198, 162, 84, .2); }
 /* A saved email or password keeps the dark field instead of the browser's pale one. */
-.gate-input:-webkit-autofill { -webkit-text-fill-color: #f6f2e9; caret-color: #f6f2e9; box-shadow: 0 0 0 40px #0f100e inset; }
-.gate-input:-webkit-autofill:focus { box-shadow: 0 0 0 40px #0f100e inset, 0 0 0 3px rgba(198, 162, 84, .2); }
+.gate-input:-webkit-autofill { -webkit-text-fill-color: var(--ink); caret-color: var(--ink); box-shadow: 0 0 0 40px var(--surface-input) inset; }
+.gate-input:-webkit-autofill:focus { box-shadow: 0 0 0 40px var(--surface-input) inset, 0 0 0 3px rgba(198, 162, 84, .2); }
 
 .gate-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
-.gate-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 18px; color: #17150f; font: 600 14px 'Poppins', 'Segoe UI', sans-serif; background: #c6a254; border: 1px solid transparent; border-radius: 10px; cursor: pointer; transition: background-color 160ms ease-out, border-color 160ms ease-out; }
-.gate-button:hover { background: #e1c477; }
+.gate-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 18px; color: #17150f; font: 600 14px 'Poppins', 'Segoe UI', sans-serif; background: var(--fill-gold); border: 1px solid transparent; border-radius: 10px; cursor: pointer; transition: background-color 160ms ease-out, border-color 160ms ease-out; }
+.gate-button:hover { background: var(--fill-gold-bright); }
 .gate-button:disabled { opacity: .6; cursor: default; }
 .gate-button svg { width: 16px; height: 16px; }
-.gate-button.is-plain { color: #f6f2e9; background: transparent; border-color: #3a3426; }
-.gate-button.is-plain:hover { border-color: #c6a254; }
-.gate-link { align-self: center; padding: 6px 10px; color: #aaa79e; font: 500 13px 'Poppins', 'Segoe UI', sans-serif; background: none; border: 0; border-radius: 6px; cursor: pointer; transition: color 160ms ease-out; }
-.gate-link:hover { color: #e1c477; }
-.gate-button:focus-visible, .gate-link:focus-visible { outline: 2px solid #e1c477; outline-offset: 2px; }
+.gate-button.is-plain { color: var(--ink); background: transparent; border-color: var(--line); }
+.gate-button.is-plain:hover { border-color: var(--gold); }
+.gate-link { align-self: center; padding: 6px 10px; color: var(--muted); font: 500 13px 'Poppins', 'Segoe UI', sans-serif; background: none; border: 0; border-radius: 6px; cursor: pointer; transition: color 160ms ease-out; }
+.gate-link:hover { color: var(--gold-bright); }
+.gate-button:focus-visible, .gate-link:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
 
 .gate-problem, .gate-note { margin: 0; padding: 10px 12px; font-size: 13px; line-height: 1.5; border-radius: 10px; }
-.gate-problem { color: #f3c3b2; background: rgba(239, 170, 146, .08); border: 1px solid rgba(239, 170, 146, .35); }
-.gate-note { color: #f6f2e9; background: rgba(198, 162, 84, .1); border: 1px solid rgba(198, 162, 84, .35); }
+.gate-problem { color: var(--danger-soft); background: rgba(239, 170, 146, .08); border: 1px solid rgba(239, 170, 146, .35); }
+.gate-note { color: var(--ink); background: rgba(198, 162, 84, .1); border: 1px solid rgba(198, 162, 84, .35); }
 
 @keyframes gate-in { from { opacity: 0; transform: translateY(8px); } }
 

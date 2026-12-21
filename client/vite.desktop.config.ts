@@ -82,13 +82,16 @@ function onePage(): Plugin {
 /**
  * The loading screen's rules (src/splash.css) written into the page's <head> where it says <!-- splash.css -->, so the
  * first paint already shows the screen that desktop.html holds in #root, before any code or stylesheet has loaded.
+ * The theme's colours (src/theme.css) go first, in place of splash.css's @import, which a <style> could not follow.
  */
 function splashInThePage(): Plugin {
-  const file = path.join(here, 'src/splash.css');
+  const theme = path.join(here, 'src/theme.css');
+  const splash = path.join(here, 'src/splash.css');
   return {
     name: 'splash-in-the-page',
     transformIndexHtml(html) {
-      return html.replace('<!-- splash.css -->', () => `<style>${readFileSync(file, 'utf8')}</style>`);
+      const rules = readFileSync(theme, 'utf8') + readFileSync(splash, 'utf8').replace(/^@import [^;]+;\s*/m, '');
+      return html.replace('<!-- splash.css -->', () => `<style>${rules}</style>`);
     },
   };
 }

@@ -1,3 +1,5 @@
+@import './theme.css';
+
 /* The screen shown while something opens (components/Splash.tsx): the APG mark in a turning gold ring, then what is
    opening and what it waits for, in the Alpha Premier look of DESIGN.md. desktop.html carries these same rules in its
    <head> (vite.desktop.config.ts writes them there), so the desktop app shows the mark and ring from its very first
@@ -10,15 +12,14 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  color: #f6f2e9;
+  color: var(--ink);
   font-family: 'Poppins', 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
-  background: radial-gradient(38% 34% at 50% 46%, rgba(198, 162, 84, .09), transparent 72%), #090a09;
-  color-scheme: dark;
+  background: radial-gradient(38% 34% at 50% 46%, rgba(198, 162, 84, .09), transparent 72%), var(--black);
 }
 .splash-body { display: flex; flex-direction: column; align-items: center; gap: 26px; text-align: center; animation: splash-in 360ms ease-out 300ms backwards; }
 .splash-mark { position: relative; display: grid; place-items: center; width: 116px; height: 116px; }
 .splash-mark::before { content: ''; position: absolute; inset: 0; border: 1px solid rgba(198, 162, 84, .14); border-radius: 50%; }
-.splash-mark img { width: 64px; height: 64px; }
+.splash-mark img { width: 64px; height: 64px; filter: var(--mark-filter); }
 /* A gold arc with a fading tail, turning around the mark. */
 .splash-ring {
   position: absolute;
@@ -32,7 +33,7 @@
 /* Room for the words from the start, so the mark stays put when they come in. */
 .splash-words { display: flex; flex-direction: column; gap: 8px; min-height: 50px; }
 .splash-title { font-family: 'Orbitron', sans-serif; font-size: 14px; font-weight: 600; line-height: 20px; letter-spacing: .22em; text-transform: uppercase; }
-.splash-message { color: #aaa79e; font-size: 14px; line-height: 22px; }
+.splash-message { color: var(--muted); font-size: 14px; line-height: 22px; }
 .splash-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Elsewhere the screen fades in only when opening takes a moment, so a quick one doesn't flash. In the desktop app

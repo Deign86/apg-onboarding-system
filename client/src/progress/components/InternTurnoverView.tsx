@@ -296,7 +296,7 @@ const RichJobTaskEditor: React.FC<RichJobTaskEditorProps> = ({
       {isEmpty && placeholder && (
         <div
           aria-hidden="true"
-          className="pointer-events-none select-none absolute inset-0 px-1.5 py-1 text-[13px] sm:text-sm leading-relaxed text-[#8f8b82]"
+          className="pointer-events-none select-none absolute inset-0 px-1.5 py-1 text-[13px] sm:text-sm leading-relaxed text-(--quiet-dim)"
         >
           {placeholder}
         </div>
@@ -313,8 +313,8 @@ const RichJobTaskEditor: React.FC<RichJobTaskEditorProps> = ({
           aria-label="Toggle bold text"
           className={`absolute -top-2.5 -right-1 z-10 inline-flex items-center justify-center w-6 h-6 rounded-md border text-xs font-bold shadow-xs transition-colors cursor-pointer ${
             isBoldActive
-              ? 'bg-[#c6a254] text-[#11100c] border-[#c6a254]'
-              : 'bg-[#151613] text-[#e8e4da] border-[#2c2920] hover:bg-[#221f18] hover:border-[#c6a254]'
+              ? 'bg-(--fill-gold) text-[#11100c] border-(--gold)'
+              : 'bg-(--surface) text-(--ink) border-(--line-soft) hover:bg-(--surface-hover) hover:border-(--gold)'
           }`}
         >
           <Bold className="w-3 h-3 stroke-[2.5]" />
@@ -348,7 +348,7 @@ const RichJobTaskEditor: React.FC<RichJobTaskEditorProps> = ({
         onMouseUp={refreshBoldState}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
-        className="w-full min-h-[28px] px-1.5 py-1 -mx-1.5 rounded-md text-[13px] sm:text-sm leading-relaxed text-[#f6f2e9] text-justify whitespace-pre-wrap break-words hover:bg-[#151613] focus:bg-[#151613] focus:outline-hidden focus:ring-1 focus:ring-[#c6a254] transition-colors"
+        className="w-full min-h-[28px] px-1.5 py-1 -mx-1.5 rounded-md text-[13px] sm:text-sm leading-relaxed text-(--ink) text-justify whitespace-pre-wrap break-words hover:bg-(--surface) focus:bg-(--surface) focus:outline-hidden focus:ring-1 focus:ring-(--gold) transition-colors"
       />
     </div>
   );
@@ -395,7 +395,7 @@ const CenteredAutoGrow: React.FC<CenteredAutoGrowProps> = ({
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
       onInput={syncHeight}
-      className="w-full overflow-hidden resize-none bg-transparent text-center text-[13px] sm:text-sm font-medium leading-relaxed text-[#f6f2e9] rounded-md px-2 py-1 hover:bg-[#151613] focus:bg-[#151613] focus:outline-hidden focus:ring-1 focus:ring-[#c6a254] placeholder:text-[#8f8b82] print:placeholder:text-transparent transition-colors"
+      className="w-full overflow-hidden resize-none bg-transparent text-center text-[13px] sm:text-sm font-medium leading-relaxed text-(--ink) rounded-md px-2 py-1 hover:bg-(--surface) focus:bg-(--surface) focus:outline-hidden focus:ring-1 focus:ring-(--gold) placeholder:text-(--quiet-dim) print:placeholder:text-transparent transition-colors"
     />
   );
 };
@@ -1619,7 +1619,7 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
           </>
         ) : (
           <div className="dpr-sheet-none">
-            <p className="text-[#d6d2c7] font-semibold">No interns yet</p>
+            <p className="text-(--ink-soft) font-semibold">No interns yet</p>
             <p>Add interns in the Daily Report to build their turnover.</p>
           </div>
         )}

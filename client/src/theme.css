@@ -1,0 +1,130 @@
+/*
+ * The colours of APG Onboard, APG Certify and APG Daily Progress, dark and light (DESIGN.md: Colour). Dark is the
+ * Alpha Premier look and the default; light is the same system on warm paper. Settings → Theme picks one per computer
+ * (theme.ts), which sets data-theme="light" on <html>.
+ *
+ * Two kinds of accent token:
+ * - --gold, --gold-bright, --success, --danger, --amber: colour on the page (text, icons, borders, focus rings). In
+ *   light they darken so text stays readable on paper.
+ * - --fill-*: an accent as a filled shape (gold buttons, badges, dots, bars), always bright and with dark text on it
+ *   (--on-fill), in either theme.
+ *
+ * Shadows and wells use --shade (an rgb triplet) with --shade-k scaling their strength:
+ *   rgb(var(--shade) / calc(var(--shade-k) * .5)). Hover tints use --lift the same way: white on dark, warm brown on
+ *   light.
+ */
+:root {
+  --black: #090a09;
+  --page: #080807;
+  --surface: #151613;
+  --surface-raised: #1d1c17;
+  --surface-input: #0f100e;
+  --surface-well: #11110e;
+  --surface-hover: #221f18;
+  --surface-tip: #0d0c0a;
+  --flash: #352e21;
+  --field: rgba(0, 0, 0, .24);
+  --field-soft: rgba(0, 0, 0, .18);
+  --ink: #f6f2e9;
+  --ink-soft: #d6d2c7;
+  --muted: #aaa79e;
+  --quiet: #9a968c;
+  --quiet-dim: #8f8b82;
+  --faint: #77736a;
+  --faint-dim: #5f5b53;
+  --gold: #c6a254;
+  --gold-bright: #e1c477;
+  --gold-soft: #8d753e;
+  --line: #3a3426;
+  --line-soft: #2c2920;
+  --line-faint: #24221b;
+  --line-ghost: #1c1a15;
+  --line-strong: #4a4436;
+  --line-bright: #66532d;
+  --success: #98d2a8;
+  --success-line: #5f9a70;
+  --danger: #efaa92;
+  --danger-soft: #f0b39e;
+  --danger-strong: #e88a74;
+  --amber: #e9b04c;
+  --fill-gold: #c6a254;
+  --fill-gold-bright: #e1c477;
+  --fill-success: #98d2a8;
+  --fill-danger: #efaa92;
+  --fill-amber: #e9b04c;
+  --on-fill: #11100c;
+  --glass: linear-gradient(180deg, rgba(36, 33, 25, .6), rgba(15, 14, 11, .55));
+  --glass-solid: linear-gradient(180deg, rgba(30, 28, 22, .9), rgba(13, 12, 10, .92));
+  --glass-dialog: linear-gradient(180deg, rgba(33, 30, 23, .98), rgba(13, 12, 10, .99));
+  --glass-dialog-danger: linear-gradient(180deg, rgba(36, 26, 21, .98), rgba(14, 11, 10, .99));
+  --glass-edge: rgba(198, 162, 84, .2);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 24px 60px rgba(0, 0, 0, .5);
+  --backdrop: rgba(4, 4, 3, .66);
+  --shade: 0 0 0;
+  --shade-k: 1;
+  --lift: 255 255 255;
+  --mark-filter: none;
+  --scrollbar-thumb: #3a3426;
+  --scrollbar-thumb-hover: #8d753e;
+  --scrollbar-track: #0d0e0c;
+  color-scheme: dark;
+}
+
+/* Warm paper: the same gold, ink for text, lines a shade darker than the paper. Text colours keep 4.5:1 or more. */
+:root[data-theme='light'] {
+  --black: #f2eee5;
+  --page: #f1ede3;
+  --surface: #fbf9f4;
+  --surface-raised: #ffffff;
+  --surface-input: #ffffff;
+  --surface-well: #f7f4ed;
+  --surface-hover: #f2ede1;
+  --surface-tip: #ffffff;
+  --flash: #f5e6c2;
+  --field: #ffffff;
+  --field-soft: rgba(255, 255, 255, .7);
+  --ink: #1f1c16;
+  --ink-soft: #3d392f;
+  --muted: #5d584d;
+  --quiet: #6b665a;
+  --quiet-dim: #706b5f;
+  --faint: #8a8475;
+  --faint-dim: #a29c8d;
+  --gold: #8a6820;
+  --gold-bright: #735513;
+  --gold-soft: #b0914b;
+  --line: #ddd3bf;
+  --line-soft: #e5ddcc;
+  --line-faint: #ebe5d8;
+  --line-ghost: #f0ebe1;
+  --line-strong: #b5a581;
+  --line-bright: #c7ad74;
+  --success: #2e7a46;
+  --success-line: #8cc39c;
+  --danger: #b0432a;
+  --danger-soft: #b0432a;
+  --danger-strong: #b4452b;
+  --amber: #8f5f0a;
+  --fill-gold: #c6a254;
+  --fill-gold-bright: #dcbb67;
+  --fill-success: #6fbb84;
+  --fill-danger: #e9967b;
+  --fill-amber: #e2a63a;
+  --on-fill: #11100c;
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, .78), rgba(251, 248, 241, .72));
+  --glass-solid: linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(250, 247, 240, .97));
+  --glass-dialog: linear-gradient(180deg, #ffffff, #faf7f0);
+  --glass-dialog-danger: linear-gradient(180deg, #fffaf7, #fbf3ee);
+  --glass-edge: rgba(176, 141, 70, .3);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 16px 40px rgba(80, 62, 25, .1);
+  --backdrop: rgba(52, 44, 28, .32);
+  --shade: 80 62 25;
+  --shade-k: .28;
+  --lift: 80 62 25;
+  /* The APG mark is gold and white line art for dark screens: bronze on paper, so its white strokes still show. */
+  --mark-filter: brightness(.5) saturate(1.4);
+  --scrollbar-thumb: #d4c8ad;
+  --scrollbar-thumb-hover: #b08d46;
+  --scrollbar-track: #f1ece1;
+  color-scheme: light;
+}

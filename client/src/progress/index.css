@@ -1,12 +1,17 @@
 @import "tailwindcss";
+/* The colours, dark and light, shared with APG Onboard and APG Certify (Settings → Theme). */
+@import "../theme.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   .apg-dpr-root {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #0B0B0C;
-    color: #F4F4F6;
-    color-scheme: dark;
+    background-color: var(--black);
+    color: var(--ink);
+  }
+
+  body {
+    background-color: var(--black);
   }
 
   .apg-dpr-root h1,
@@ -22,8 +27,8 @@
   }
 
   .apg-dpr-root ::selection {
-    background-color: rgba(229, 184, 92, 0.32);
-    color: #FFFFFF;
+    background-color: rgba(198, 162, 84, 0.32);
+    color: var(--ink);
   }
 
   .apg-dpr-root input[type="number"]::-webkit-outer-spin-button,
@@ -78,7 +83,7 @@
     font-weight: 600;
     line-height: 1;
     letter-spacing: 0.14em;
-    color: #f6f2e9;
+    color: var(--ink);
     text-transform: uppercase;
     white-space: nowrap;
   }
@@ -89,7 +94,7 @@
     font-weight: 600;
     line-height: 1.25;
     letter-spacing: 0.02em;
-    color: #f6f2e9;
+    color: var(--ink);
   }
 
   @media (min-width: 1500px) {
@@ -124,7 +129,7 @@
   .apg-dpr-root .dpr-btn:focus-visible,
   .apg-dpr-root .dpr-field:has(:focus-visible),
   .apg-dpr-root button.dpr-field:focus-visible {
-    outline: 2px solid #e1c477;
+    outline: 2px solid var(--gold-bright);
     outline-offset: 3px;
   }
 
@@ -132,7 +137,7 @@
     color: #11100c;
     background:
       linear-gradient(180deg, rgba(255, 248, 225, 0.18), rgba(255, 248, 225, 0) 55%),
-      linear-gradient(180deg, #d8b866, #c6a254 55%, #b08d46);
+      linear-gradient(180deg, #d8b866, var(--fill-gold) 55%, #b08d46);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 16px rgba(198, 162, 84, 0.15);
   }
 
@@ -143,18 +148,18 @@
   }
 
   .apg-dpr-root .dpr-btn-outline {
-    color: #f6f2e9;
-    background: rgba(0, 0, 0, 0.18);
+    color: var(--ink);
+    background: rgb(var(--shade) / calc(var(--shade-k) * 0.18));
     border-color: rgba(198, 162, 84, 0.42);
   }
 
   .apg-dpr-root .dpr-btn-outline:hover {
     background: rgba(198, 162, 84, 0.09);
-    border-color: #c6a254;
+    border-color: var(--gold);
   }
 
   .apg-dpr-root .dpr-btn-outline svg {
-    color: #e1c477;
+    color: var(--gold-bright);
   }
 
   /*
@@ -192,7 +197,7 @@
   /* A destructive confirm (Onboard's .btn-danger): coral, naming what it removes. */
   .apg-dpr-root .dpr-btn-danger {
     color: #1b0f0b;
-    background: #efaa92;
+    background: var(--fill-danger);
   }
 
   .apg-dpr-root .dpr-btn-danger:hover {
@@ -203,19 +208,19 @@
   .apg-dpr-root .dpr-btn-text {
     height: 30px;
     padding: 0 8px;
-    color: #e1c477;
+    color: var(--gold-bright);
     background: none;
   }
 
   .apg-dpr-root .dpr-btn-text:hover:not(:disabled) {
-    color: #f6f2e9;
+    color: var(--ink);
     background: rgba(198, 162, 84, 0.1);
   }
 
   .apg-dpr-root .dpr-btn-danger-text {
     height: 30px;
     padding: 0 8px;
-    color: #efaa92;
+    color: var(--danger);
     background: none;
   }
 
@@ -240,8 +245,8 @@
     gap: 8px;
     height: 34px;
     padding: 0 10px;
-    color: #f6f2e9;
-    background-color: rgba(0, 0, 0, 0.24);
+    color: var(--ink);
+    background-color: rgb(var(--shade) / calc(var(--shade-k) * 0.24));
     border: 1px solid rgba(198, 162, 84, 0.6);
     border-radius: 6px;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
@@ -260,7 +265,7 @@
     width: 34px;
     padding: 0;
     justify-content: center;
-    color: #e1c477;
+    color: var(--gold-bright);
   }
 
   .apg-dpr-root .dpr-field-icon svg {
@@ -278,7 +283,7 @@
     padding: 2px 8px;
     border-radius: 999px;
     background: rgba(198, 162, 84, 0.16);
-    color: #e1c477;
+    color: var(--gold-bright);
     font-size: 11px;
     font-weight: 600;
     line-height: 1.3;
@@ -286,7 +291,7 @@
 
   .apg-dpr-root .dpr-field[aria-expanded='true'],
   .apg-dpr-root .dpr-field:has(select:focus) {
-    border-color: #e1c477;
+    border-color: var(--gold-bright);
     box-shadow: 0 0 0 3px rgba(225, 196, 119, 0.38);
   }
 
@@ -302,13 +307,13 @@
 @keyframes dpr-remote-flash-a {
   0%,
   30% {
-    background-color: #352e21;
+    background-color: var(--flash);
   }
 }
 
 @keyframes dpr-remote-flash-b {
   0%,
   30% {
-    background-color: #352e21;
+    background-color: var(--flash);
   }
 }

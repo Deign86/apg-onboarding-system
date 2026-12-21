@@ -1,14 +1,16 @@
+@import '../theme.css';
+
 /* The desktop app's chooser (Shell.tsx › Systems), in the Alpha Premier look of DESIGN.md that APG Onboard and
    APG Certify use: warm black, gold as the one accent, Poppins with Orbitron for headings. APG Daily Progress, opened
    every day, leads; Onboard and Certify sit beside it. Every class starts with launcher- so nothing reaches Daily
    Progress, which this page also shows. Its fonts are in fonts.css. */
 
 .launcher {
-  --launcher-gold: #c6a254;
-  --launcher-gold-bright: #e1c477;
-  --launcher-ink: #f6f2e9;
-  --launcher-muted: #aaa79e;
-  --launcher-edge: rgba(198, 162, 84, .2);
+  --launcher-gold: var(--gold);
+  --launcher-gold-bright: var(--gold-bright);
+  --launcher-ink: var(--ink);
+  --launcher-muted: var(--muted);
+  --launcher-edge: var(--glass-edge);
   --launcher-ease: cubic-bezier(.2, .7, .2, 1);
   display: flex;
   flex-direction: column;
@@ -16,18 +18,17 @@
   color: var(--launcher-ink);
   font-family: 'Poppins', 'Segoe UI', sans-serif;
   font-size: 16px;
-  background: #090a09;
-  color-scheme: dark;
+  background: var(--black);
 }
 
 /* The bar: the brand, and who is signed in. */
-.launcher-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 32px; border-bottom: 1px solid #1f1d17; }
+.launcher-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 32px; border-bottom: 1px solid var(--line-ghost); }
 .launcher-brand { display: flex; align-items: center; gap: 12px; font-family: 'Orbitron', sans-serif; font-size: 13px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
-.launcher-brand img { width: 32px; height: 32px; }
+.launcher-brand img { width: 32px; height: 32px; filter: var(--mark-filter); }
 .launcher-account { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 14px; font-weight: 500; }
-.launcher-initials { display: grid; flex: none; place-items: center; width: 32px; height: 32px; color: var(--launcher-gold-bright); font-size: 12px; font-weight: 600; background: #1d1c17; border: 1px solid #3a3426; border-radius: 50%; }
-.launcher-signout { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin-left: 4px; padding: 0 12px; color: var(--launcher-muted); font: 500 13px 'Poppins', 'Segoe UI', sans-serif; background: transparent; border: 1px solid #2a271e; border-radius: 8px; cursor: pointer; transition: color 160ms ease-out, border-color 160ms ease-out; }
-.launcher-signout:hover { color: var(--launcher-ink); border-color: #66532d; }
+.launcher-initials { display: grid; flex: none; place-items: center; width: 32px; height: 32px; color: var(--launcher-gold-bright); font-size: 12px; font-weight: 600; background: var(--surface-raised); border: 1px solid var(--line); border-radius: 50%; }
+.launcher-signout { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin-left: 4px; padding: 0 12px; color: var(--launcher-muted); font: 500 13px 'Poppins', 'Segoe UI', sans-serif; background: transparent; border: 1px solid var(--line-soft); border-radius: 8px; cursor: pointer; transition: color 160ms ease-out, border-color 160ms ease-out; }
+.launcher-signout:hover { color: var(--launcher-ink); border-color: var(--line-bright); }
 .launcher-signout:focus-visible { outline: 2px solid var(--launcher-gold-bright); outline-offset: 2px; }
 .launcher-signout svg { width: 15px; height: 15px; }
 
@@ -43,13 +44,13 @@
 /* The systems: Daily Progress large on the left, Onboard and Certify stacked on the right. Each tile is one link. */
 .launcher-grid { display: flex; flex-wrap: wrap; align-items: stretch; gap: 20px; }
 .launcher-side { display: flex; flex: 2 1 300px; flex-direction: column; gap: 20px; min-width: 0; }
-.launcher-tile { display: flex; flex: 1; flex-direction: column; gap: 14px; box-sizing: border-box; padding: 24px 26px; color: inherit; text-decoration: none; background: linear-gradient(180deg, #171612, #10100d); border: 1px solid var(--launcher-edge); border-radius: 16px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 20px 50px rgba(0, 0, 0, .4); transition: transform 200ms var(--launcher-ease), border-color 200ms ease-out, box-shadow 200ms ease-out; }
-.launcher-tile:is(:hover, :focus-visible) { transform: translateY(-3px); border-color: rgba(198, 162, 84, .7); box-shadow: 0 22px 50px rgba(0, 0, 0, .55), 0 0 0 1px rgba(198, 162, 84, .22), 0 0 60px rgba(198, 162, 84, .08); }
+.launcher-tile { display: flex; flex: 1; flex-direction: column; gap: 14px; box-sizing: border-box; padding: 24px 26px; color: inherit; text-decoration: none; background: linear-gradient(180deg, var(--surface), var(--surface-well)); border: 1px solid var(--launcher-edge); border-radius: 16px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 20px 50px rgb(var(--shade) / calc(var(--shade-k) * .4)); transition: transform 200ms var(--launcher-ease), border-color 200ms ease-out, box-shadow 200ms ease-out; }
+.launcher-tile:is(:hover, :focus-visible) { transform: translateY(-3px); border-color: rgba(198, 162, 84, .7); box-shadow: 0 22px 50px rgb(var(--shade) / calc(var(--shade-k) * .55)), 0 0 0 1px rgba(198, 162, 84, .22), 0 0 60px rgba(198, 162, 84, .08); }
 .launcher-tile:focus-visible { outline: 2px solid var(--launcher-gold-bright); outline-offset: 3px; }
-.launcher-featured { flex: 3 1 480px; gap: 22px; min-width: 0; padding: 34px; background: radial-gradient(90% 110% at 0% 0%, rgba(198, 162, 84, .16), transparent 60%), linear-gradient(180deg, #1b1a15, #10100d); border-color: rgba(198, 162, 84, .3); border-radius: 18px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 28px 70px rgba(0, 0, 0, .5); }
+.launcher-featured { flex: 3 1 480px; gap: 22px; min-width: 0; padding: 34px; background: radial-gradient(90% 110% at 0% 0%, rgba(198, 162, 84, .16), transparent 60%), linear-gradient(180deg, var(--surface-raised), var(--surface-well)); border-color: rgba(198, 162, 84, .3); border-radius: 18px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 28px 70px rgb(var(--shade) / calc(var(--shade-k) * .5)); }
 
 .launcher-head { display: flex; align-items: center; gap: 16px; }
-.launcher-head img { flex: none; width: 52px; height: 52px; border-radius: 13px; box-shadow: 0 8px 22px rgba(0, 0, 0, .45), 0 0 0 1px rgba(198, 162, 84, .18); }
+.launcher-head img { flex: none; width: 52px; height: 52px; border-radius: 13px; box-shadow: 0 8px 22px rgb(var(--shade) / calc(var(--shade-k) * .45)), 0 0 0 1px rgba(198, 162, 84, .18); }
 .launcher-featured .launcher-head { gap: 20px; }
 .launcher-featured .launcher-head img { width: 76px; height: 76px; border-radius: 18px; }
 .launcher-head-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -60,13 +61,13 @@
 .launcher-featured .launcher-text { max-width: 520px; font-size: 15px; line-height: 1.6; }
 
 .launcher-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 20px 0 0; list-style: none; border-top: 1px solid rgba(198, 162, 84, .14); }
-.launcher-points li { display: flex; flex-direction: column; gap: 10px; color: #d6d2c7; font-size: 13px; line-height: 1.45; }
+.launcher-points li { display: flex; flex-direction: column; gap: 10px; color: var(--ink-soft); font-size: 13px; line-height: 1.45; }
 .launcher-point-icon { display: grid; place-items: center; width: 30px; height: 30px; color: var(--launcher-gold-bright); background: rgba(198, 162, 84, .1); border: 1px solid rgba(198, 162, 84, .22); border-radius: 9px; }
 .launcher-point-icon svg { width: 15px; height: 15px; }
 
-.launcher-cta { display: inline-flex; align-self: flex-start; align-items: center; gap: 10px; min-height: 46px; margin-top: auto; padding: 0 22px; color: #17150f; font-size: 15px; font-weight: 600; background: var(--launcher-gold); border-radius: 10px; transition: background-color 200ms ease-out; }
+.launcher-cta { display: inline-flex; align-self: flex-start; align-items: center; gap: 10px; min-height: 46px; margin-top: auto; padding: 0 22px; color: #17150f; font-size: 15px; font-weight: 600; background: var(--fill-gold); border-radius: 10px; transition: background-color 200ms ease-out; }
 .launcher-cta svg { width: 16px; height: 16px; }
-.launcher-featured:is(:hover, :focus-visible) .launcher-cta { background: var(--launcher-gold-bright); }
+.launcher-featured:is(:hover, :focus-visible) .launcher-cta { background: var(--fill-gold-bright); }
 .launcher-more { display: inline-flex; align-items: center; gap: 8px; margin-top: auto; color: var(--launcher-gold-bright); font-size: 14px; font-weight: 600; transition: color 200ms ease-out; }
 .launcher-more svg { width: 15px; height: 15px; transition: transform 200ms var(--launcher-ease); }
 .launcher-tile:is(:hover, :focus-visible) .launcher-more { color: var(--launcher-ink); }

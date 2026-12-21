@@ -1105,9 +1105,9 @@ export const DayReport: React.FC<DayReportProps> = (props) => {
           <small>of {dayTally.total} done</small>
         </span>
         <div className="dpr-split" aria-hidden="true">
-          <i style={{ width: width(dayTally.done), background: '#8fcaa0' }} />
-          <i style={{ width: width(dayTally.inProgress), background: '#e1c477' }} />
-          <i style={{ width: width(dayTally.blocked), background: '#efaa92' }} />
+          <i style={{ width: width(dayTally.done), background: 'var(--fill-success)' }} />
+          <i style={{ width: width(dayTally.inProgress), background: 'var(--fill-gold-bright)' }} />
+          <i style={{ width: width(dayTally.blocked), background: 'var(--fill-danger)' }} />
         </div>
         <span className="dpr-sub">
           {dayTally.inProgress} in progress · {dayTally.blocked} blocked

@@ -190,6 +190,7 @@ All three are in **Settings → Backups and data** (admins only) and show what w
 
 - **Search everything** with `Ctrl+K`: an intern (by name, employee ID, school or course), a page, or a school.
 - **Guided tours** of the main pages, "How it works" under **?**, and a **Larger text** switch in Settings.
+- **Light or dark**: Settings → Theme (Dark, Light or Match computer), kept per computer and the same in all three apps. APG Daily Progress has it under the gear at the top right.
 - **Admin and staff accounts**: staff do the daily work; only admins delete records, change Settings, manage accounts and make backups.
 - **Activity log** of every change across the system, with search and a filter by person.
 - **Safe editing**: Edit profile saves only changed fields and refuses to overwrite someone else's change; closing a form with unsaved changes asks first.

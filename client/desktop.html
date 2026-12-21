@@ -3,7 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0B0B0C" />
+    <meta name="theme-color" content="#090a09" />
+    <!-- The theme chosen in Settings, before the first paint (public/theme-boot.js). -->
+    <script src="/theme-boot.js"></script>
     <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" type="image/png" href="/src/assets/onboard-icon.png" />
     <title>APG Intern Systems</title>
@@ -12,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- splash.css -->
   </head>
-  <body class="bg-[#0B0B0C] text-zinc-100 antialiased font-sans">
+  <body class="antialiased">
     <!-- The loading screen (src/splash.css), there before any code runs; the page's first screen replaces it. -->
     <div id="root"><div class="splash"><div class="splash-body"><div class="splash-mark"><span class="splash-ring"></span><img src="/src/assets/apg-mark.png" alt="" /></div><div class="splash-words"><span class="splash-hidden" role="status">Opening APG Intern Systems…</span></div></div></div></div>
     <script type="module" src="/src/desktop/main.tsx"></script>

@@ -1,4 +1,23 @@
 import './node/globals.ts';
+import { isTauri } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { applySavedTheme, subscribeTheme, themeChoice } from '../theme.ts';
+
+// The theme chosen in any system's Settings, for every screen of the app: the chooser, the sign-in and each system.
+applySavedTheme();
+
+// The window's own title bar follows it too: light or dark as chosen, or the computer's setting for Match computer.
+if (isTauri()) {
+  const appWindow = getCurrentWindow();
+  const titleBar = () => {
+    const choice = themeChoice();
+    appWindow.setTheme(choice === 'system' ? null : choice).catch(() => {
+      // An older app without the permission keeps the computer's title bar.
+    });
+  };
+  titleBar();
+  subscribeTheme(titleBar);
+}
 
 /**
  * The desktop app's one page. Each system opens at its own address, and each address loads only its own screens and

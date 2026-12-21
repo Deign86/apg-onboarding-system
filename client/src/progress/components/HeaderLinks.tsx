@@ -1,26 +1,40 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, Cloud, CloudUpload, LayoutGrid, LogOut, TriangleAlert } from 'lucide-react';
+import { ChevronDown, Cloud, CloudUpload, LayoutGrid, LogOut, Settings, TriangleAlert } from 'lucide-react';
 import { getState, signOut, subscribe, words, type SyncState } from '../services/sync';
+import { SettingsDialog } from './SettingsDialog';
 
 /**
  * The top right of the header, the same as in APG Onboard and APG Certify (components/ui.tsx AppFrame): the Systems
  * icon, then the signed-in name with a menu holding Sign out. Before them, the one thing only this app has: whether
  * the records are saved. Problems that need a choice show in the card at the bottom (ProgressGate's SyncBar).
+ * Settings is a gear, as in the other two, but opens a pop-up: this app has no pages of its own to put it on.
  */
 export function HeaderLinks() {
   const s = useSyncExternalStore(subscribe, getState);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1">
       <SaveStatus save={s.save} interns={s.interns} live={s.live} />
+      <button
+        type="button"
+        onClick={() => setSettingsOpen(true)}
+        aria-haspopup="dialog"
+        className="inline-grid h-8 w-8 cursor-pointer place-items-center rounded-full text-(--muted) transition-colors hover:bg-(--fill-gold)/10 hover:text-(--gold-bright) focus-visible:bg-(--fill-gold)/10 focus-visible:text-(--gold-bright) focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-(--gold-bright)"
+        aria-label="Settings"
+        title="Settings"
+      >
+        <Settings className="h-[17px] w-[17px]" aria-hidden />
+      </button>
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       <a
         href={words().systems}
-        className="inline-grid h-8 w-8 place-items-center rounded-full text-[#aaa79e] transition-colors hover:bg-[#c6a254]/10 hover:text-[#e1c477] focus-visible:bg-[#c6a254]/10 focus-visible:text-[#e1c477] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#e1c477]"
+        className="inline-grid h-8 w-8 place-items-center rounded-full text-(--muted) transition-colors hover:bg-(--fill-gold)/10 hover:text-(--gold-bright) focus-visible:bg-(--fill-gold)/10 focus-visible:text-(--gold-bright) focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-(--gold-bright)"
         aria-label="Systems: choose APG Onboard, APG Certify or APG Daily Progress"
         title="Systems: APG Onboard, APG Certify or APG Daily Progress"
       >
         <LayoutGrid className="h-[17px] w-[17px]" aria-hidden />
       </a>
-      <span className="ml-1.5 border-l border-[#c6a254]/22 pl-2.5">
+      <span className="ml-1.5 border-l border-(--gold)/22 pl-2.5">
         <AccountMenu name={s.user} />
       </span>
     </div>
@@ -40,24 +54,24 @@ function SaveStatus({ save, interns, live }: Pick<SyncState, 'save' | 'interns' 
       role="status"
       aria-live="polite"
       title={from}
-      className="mr-2 inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-[#9a968c]"
+      className="mr-2 inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-(--quiet)"
     >
       {save.kind === 'saved' && (
         <>
-          <Cloud className="h-4 w-4 shrink-0 text-[#c6a254]" aria-hidden />
+          <Cloud className="h-4 w-4 shrink-0 text-(--gold)" aria-hidden />
           {label(`${live ? 'Live · ' : ''}${save.at ? `Saved at ${save.at}` : 'Up to date'}`)}
         </>
       )}
       {(save.kind === 'waiting' || save.kind === 'saving') && (
         <>
-          <CloudUpload className="h-4 w-4 shrink-0 text-[#c6a254]" aria-hidden />
+          <CloudUpload className="h-4 w-4 shrink-0 text-(--gold)" aria-hidden />
           {label('Saving…')}
         </>
       )}
       {(save.kind === 'sign-in' || save.kind === 'failed' || save.kind === 'conflict') && (
         <>
-          <TriangleAlert className="h-4 w-4 shrink-0 text-[#efaa92]" aria-hidden />
-          <span className="text-[#efaa92]">{label('Not saved')}</span>
+          <TriangleAlert className="h-4 w-4 shrink-0 text-(--danger)" aria-hidden />
+          <span className="text-(--danger)">{label('Not saved')}</span>
         </>
       )}
     </span>
@@ -100,16 +114,16 @@ function AccountMenu({ name }: { name: string }) {
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md pl-2.5 pr-2 text-xs font-medium text-[#f6f2e9] transition-colors hover:bg-[#c6a254]/10 hover:text-[#e1c477] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#e1c477] aria-expanded:bg-[#c6a254]/10 aria-expanded:text-[#e1c477]"
+        className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md pl-2.5 pr-2 text-xs font-medium text-(--ink) transition-colors hover:bg-(--fill-gold)/10 hover:text-(--gold-bright) focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-(--gold-bright) aria-expanded:bg-(--fill-gold)/10 aria-expanded:text-(--gold-bright)"
       >
         <span className="max-w-[40vw] truncate">{name || 'Account'}</span>
-        <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-[#c6a254] transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden />
+        <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-(--gold) transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {open && (
         <div
           role="menu"
           id={menuId}
-          className="absolute right-0 top-[calc(100%+6px)] z-[70] grid min-w-[220px] rounded-lg border border-[#66532d] bg-[#1d1c17] p-1.5 shadow-[0_18px_40px_rgba(0,0,0,0.55)] sm:min-w-[250px]"
+          className="absolute right-0 top-[calc(100%+6px)] z-[70] grid min-w-[220px] rounded-lg border border-(--line-bright) bg-(--surface-raised) p-1.5 shadow-[0_18px_40px_rgb(var(--shade)/calc(var(--shade-k)*0.55))] sm:min-w-[250px]"
         >
           <button
             type="button"
@@ -118,9 +132,9 @@ function AccountMenu({ name }: { name: string }) {
               setOpen(false);
               void signOut();
             }}
-            className="flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-xs font-semibold text-[#f6f2e9] hover:bg-[#c6a254]/12 focus-visible:bg-[#c6a254]/12 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#e1c477]"
+            className="flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-xs font-semibold text-(--ink) hover:bg-(--fill-gold)/12 focus-visible:bg-(--fill-gold)/12 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--gold-bright)"
           >
-            <LogOut className="mt-px h-4 w-4 shrink-0 text-[#c6a254]" aria-hidden />
+            <LogOut className="mt-px h-4 w-4 shrink-0 text-(--gold)" aria-hidden />
             Sign out
           </button>
         </div>
