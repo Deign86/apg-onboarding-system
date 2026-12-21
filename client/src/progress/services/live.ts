@@ -37,6 +37,19 @@ export const TASK_FIELDS: (keyof TaskRecord)[] = [
   'inquiriesCount', 'listingsCount', 'status', 'details',
 ];
 
+/** Whether two tasks show the same: every field the same (the checklist compared as written). */
+export function sameTask(a: TaskRecord, b: TaskRecord): boolean {
+  return TASK_FIELDS.every((key) =>
+    key === 'details' ? JSON.stringify(a.details ?? null) === JSON.stringify(b.details ?? null) : a[key] === b[key],
+  );
+}
+
+/** Who saved a task, as its save names them. */
+export function savedBy(doc: LiveDoc): string {
+  const by = doc.data.by;
+  return typeof by === 'string' && by.trim() ? by.trim() : 'Another computer';
+}
+
 /** A task's id as a Firestore document id: as it is, unless it has a slash or is one of the names Firestore keeps. */
 export function docId(taskId: string): string {
   const safe = !taskId.includes('/') && taskId !== '.' && taskId !== '..' && !/^__.*__$/.test(taskId) && !taskId.startsWith('~');

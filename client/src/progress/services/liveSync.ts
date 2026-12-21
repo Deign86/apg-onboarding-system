@@ -8,7 +8,20 @@
  * sync.ts opens this instead of saving the records whole when the backend has live tasks and their rule is there.
  */
 import { ConflictError, type LiveTasks, type SavedRecords } from './backend';
-import { compareMarks, latest, type LiveDoc, mergeOther, Outbox, type OtherRecords, otherOf, readDoc, sameOther } from './live';
+import {
+  compareMarks,
+  latest,
+  type LiveDoc,
+  mergeOther,
+  Outbox,
+  type OtherRecords,
+  otherOf,
+  readDoc,
+  sameOther,
+  sameTask,
+  savedBy,
+} from './live';
+import { clearRecentEdits, noteRemoteEdits } from './recentEdits';
 import {
   applyRemoteTasks,
   type DprModuleBackup,
@@ -119,10 +132,15 @@ export async function openLive(host: LiveHost, records: SavedRecords): Promise<L
     host.saveState(next);
   };
 
-  /** Lays these saved tasks over this page's, keeping this page's changes not saved yet. */
-  const overlay = (list: LiveDoc[]): boolean => {
+  /**
+   * Lays these saved tasks over this page's, keeping this page's changes not saved yet. Says whether any came in, and
+   * which tasks another computer added or changed so it shows: not this page's own saves coming back, which have no
+   * time yet (`at`) or change nothing here.
+   */
+  const overlay = (list: LiveDoc[]): { applied: boolean; edits: { id: string; by: string; added: boolean }[] } => {
     const put: TaskRecord[] = [];
     const removed: string[] = [];
+    const edits: { id: string; by: string; added: boolean }[] = [];
     for (const doc of list) {
       const id = taskIdOf(doc);
       const mine = getTaskById(id);
@@ -132,18 +150,22 @@ export async function openLive(host: LiveHost, records: SavedRecords): Promise<L
         outbox.drop(id);
         if (mine) removed.push(id);
       } else {
-        put.push(outbox.keepMine(read.put, mine));
+        const task = outbox.keepMine(read.put, mine);
+        put.push(task);
+        if (doc.at && (!mine || !sameTask(mine, task))) edits.push({ id, by: savedBy(doc), added: !mine });
       }
     }
-    if (!put.length && !removed.length) return false;
+    if (!put.length && !removed.length) return { applied: false, edits };
     applyRemoteTasks(put, removed);
-    return true;
+    return { applied: true, edits };
   };
 
   const received = (list: LiveDoc[]): void => {
     for (const doc of list) docs.set(taskIdOf(doc), doc);
     if (!opened) return;
-    if (overlay(list)) notifyRemoteChanges();
+    const { applied, edits } = overlay(list);
+    noteRemoteEdits(edits);
+    if (applied) notifyRemoteChanges();
   };
 
   const listen = async (mark: LiveMark | null): Promise<void> => {
@@ -172,6 +194,7 @@ export async function openLive(host: LiveHost, records: SavedRecords): Promise<L
   if (kept) data = { ...data, ...mergeOther(kept.base, kept.mine, lastOther) };
   openRecords({ ...backup, data }, false);
   overlay([...docs.values()]);
+  clearRecentEdits();
   const restored = outbox.restore(getTaskById);
   applyRemoteTasks(restored.put, restored.removed);
   opened = true;
@@ -389,6 +412,7 @@ export async function openLive(host: LiveHost, records: SavedRecords): Promise<L
     },
     stop() {
       stopped = true;
+      clearRecentEdits();
       stopRows();
       stopRecords();
       stopVersion();

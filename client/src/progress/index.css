@@ -157,6 +157,38 @@
     color: #e1c477;
   }
 
+  /*
+   * A task another computer just changed (services/recentEdits.ts): the row lights up in gold and fades back, and says
+   * who changed it. Two names for one flash, so a second change restarts it. Reduced motion keeps only the words.
+   */
+  .apg-dpr-root .dpr-remote-a {
+    animation: dpr-remote-flash-a 2.6s ease-out;
+  }
+
+  .apg-dpr-root .dpr-remote-b {
+    animation: dpr-remote-flash-b 2.6s ease-out;
+  }
+
+  .apg-dpr-root .dpr-remote-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 14px;
+    letter-spacing: 0.02em;
+    color: #e5b85c;
+  }
+
+  .apg-dpr-root .dpr-remote-label::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: currentColor;
+  }
+
   /* A destructive confirm (Onboard's .btn-danger): coral, naming what it removes. */
   .apg-dpr-root .dpr-btn-danger {
     color: #1b0f0b;
@@ -199,5 +231,20 @@
     background-image:
       radial-gradient(ellipse 60% 120% at 15% 0%, rgba(212, 175, 55, 0.14), transparent 65%),
       radial-gradient(ellipse 45% 110% at 92% 100%, rgba(243, 215, 122, 0.09), transparent 60%);
+  }
+}
+
+/* The flash fades to the row's own background (no end frame). */
+@keyframes dpr-remote-flash-a {
+  0%,
+  30% {
+    background-color: #352e21;
+  }
+}
+
+@keyframes dpr-remote-flash-b {
+  0%,
+  30% {
+    background-color: #352e21;
   }
 }
