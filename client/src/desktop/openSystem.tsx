@@ -1,5 +1,6 @@
 import { type ComponentType, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Splash } from '../components/Splash.tsx';
 import { applySavedTextSize } from '../components/ui.tsx';
 import { useDesktopPlace } from '../place.ts';
 import { RouterProvider } from '../router.tsx';
@@ -18,6 +19,8 @@ export function openSystem(key: SystemKey, App: ComponentType): void {
   applySavedTextSize();
 
   const root = createRoot(document.getElementById('root')!);
+  // The loading screen says which system is opening while the sign-in is checked (the screens then say it themselves).
+  root.render(<Splash title={key === 'onboard' ? 'Onboard' : 'Certify'} message="Checking your sign-in…" />);
   signedIn().then(
     (answer) => {
       if (!answer.user) return window.location.assign('/');

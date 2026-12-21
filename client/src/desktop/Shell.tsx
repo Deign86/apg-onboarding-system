@@ -3,51 +3,22 @@
  * Keystone's Firebase (docs/DESKTOP.md). Each system opens at its own address in the one page (main.tsx): APG Daily
  * Progress here at /progress, APG Onboard at /onboard and APG Certify at /certify.
  */
-import type React from 'react';
 import { useEffect, useState } from 'react';
-import { ArrowRight, LogIn, LogOut, Mail } from 'lucide-react';
+import { ArrowRight, CalendarCheck, FileText, ListChecks, LogIn, LogOut, type LucideIcon } from 'lucide-react';
 import App from '../progress/App.tsx';
 import { ProgressGate } from '../progress/components/ProgressGate';
-import alphaLogo from '../progress/alpha-logo.png';
+import apgMark from '../assets/apg-mark.png';
 import onboardIcon from '../assets/onboard-icon.png';
 import certifyIcon from '../assets/certify-icon.png';
 import progressIcon from '../assets/progress-icon.png';
+import { GateNote, GatePanel, GateProblem } from '../components/Gate';
+import { Splash } from '../components/Splash';
 import { configured, resetPassword, signedIn, signIn, signOut } from './cloud';
-
-const goldButton =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#E5B85C] px-4 text-sm font-semibold text-zinc-950 hover:bg-[#F5DC86] cursor-pointer disabled:opacity-60';
-const plainButton =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#2A2B30] px-4 text-sm font-semibold text-zinc-200 hover:border-[#E5B85C] cursor-pointer';
-const field =
-  'w-full min-h-11 rounded-lg border border-[#2A2B30] bg-[#0F1013] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-hidden focus:border-[#E5B85C]';
+import '../fonts.css';
+import './launcher.css';
 
 /** The page the address names: the chooser, or Daily Progress. */
 const route = (): 'systems' | 'progress' => (window.location.pathname.replace(/\/+$/, '') === '/progress' ? 'progress' : 'systems');
-
-function Panel({ title, children, wide = false }: { title: string; children: React.ReactNode; wide?: boolean }) {
-  return (
-    <main className="apg-dpr-root min-h-dvh bg-[#0F1013] text-zinc-100 flex items-center justify-center p-4">
-      <section
-        aria-labelledby="shell-title"
-        className={`w-full ${wide ? 'max-w-5xl' : 'max-w-md'} rounded-2xl border border-[#E5B85C]/45 bg-[#141416] p-6 space-y-4`}
-      >
-        <img src={alphaLogo} alt="Alpha Premier Group" className="h-14 w-14" />
-        <h1 id="shell-title" className="font-display text-lg font-bold text-[#E5B85C]">
-          {title}
-        </h1>
-        {children}
-      </section>
-    </main>
-  );
-}
-
-function Problem({ children }: { children: React.ReactNode }) {
-  return (
-    <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
-      {children}
-    </p>
-  );
-}
 
 function SignIn({ onSignedIn, error: given }: { onSignedIn: (name: string) => void; error?: string }) {
   const [email, setEmail] = useState('');
@@ -57,16 +28,11 @@ function SignIn({ onSignedIn, error: given }: { onSignedIn: (name: string) => vo
   const [sent, setSent] = useState('');
 
   return (
-    <Panel title="APG Intern Systems">
-      <p className="text-sm text-zinc-300">Sign in with your Keystone account.</p>
-      {error && <Problem>{error}</Problem>}
-      {sent && (
-        <p role="status" className="rounded-lg border border-[#E5B85C]/40 bg-[#E5B85C]/10 px-3 py-2 text-sm text-zinc-100">
-          {sent}
-        </p>
-      )}
+    <GatePanel kicker="APG Intern Systems" title="Sign in" sub="Use your Keystone account.">
+      {error && <GateProblem>{error}</GateProblem>}
+      {sent && <GateNote>{sent}</GateNote>}
       <form
-        className="space-y-3"
+        className="gate-form"
         onSubmit={(event) => {
           event.preventDefault();
           setBusy(true);
@@ -78,14 +44,14 @@ function SignIn({ onSignedIn, error: given }: { onSignedIn: (name: string) => vo
           });
         }}
       >
-        <label className="block space-y-1 text-sm text-zinc-300">
+        <label className="gate-label">
           <span>Email</span>
-          <input className={field} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="gate-input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <label className="block space-y-1 text-sm text-zinc-300">
+        <label className="gate-label">
           <span>Password</span>
           <input
-            className={field}
+            className="gate-input"
             type="password"
             autoComplete="current-password"
             required
@@ -93,18 +59,18 @@ function SignIn({ onSignedIn, error: given }: { onSignedIn: (name: string) => vo
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        <div className="flex flex-wrap gap-2">
-          <button type="submit" className={goldButton} disabled={busy}>
-            <LogIn className="h-4 w-4" aria-hidden /> {busy ? 'Signing in…' : 'Sign in'}
+        <div className="gate-actions">
+          <button type="submit" className="gate-button" disabled={busy}>
+            <LogIn aria-hidden /> {busy ? 'Signing in…' : 'Sign in'}
           </button>
           <button
             type="button"
-            className={plainButton}
+            className="gate-link"
             onClick={() => {
               setError('');
               setSent('');
               if (!email.trim()) {
-                setError('Type your email first, then choose Forgot your password.');
+                setError('Type your email first, then choose “Forgot your password?”');
                 return;
               }
               resetPassword(email.trim()).then(
@@ -113,15 +79,16 @@ function SignIn({ onSignedIn, error: given }: { onSignedIn: (name: string) => vo
               );
             }}
           >
-            <Mail className="h-4 w-4" aria-hidden /> Forgot your password
+            Forgot your password?
           </button>
         </div>
       </form>
-    </Panel>
+    </GatePanel>
   );
 }
 
 interface System {
+  /** The name without "APG", as the tile and its link say it. */
   name: string;
   icon: string;
   text: string;
@@ -129,51 +96,115 @@ interface System {
   open: string;
 }
 
-const SYSTEMS: System[] = [
+/** Opened every day, so it leads the chooser, with what it holds. */
+const DAILY_PROGRESS: System & { points: [LucideIcon, string][] } = {
+  name: 'Daily Progress',
+  icon: progressIcon,
+  text: "Each day's tasks, listings and inquiries per intern, and the progress, school and turnover reports.",
+  open: '/progress',
+  points: [
+    [ListChecks, 'Tasks, listings and inquiries each day'],
+    [CalendarCheck, 'Progress report for a day, week or month'],
+    [FileText, 'Weekly school report and turnover'],
+  ],
+};
+
+const OTHER_SYSTEMS: System[] = [
   {
-    name: 'APG Daily Progress',
-    icon: progressIcon,
-    text: "Each day's tasks, listings and inquiries per intern, and the progress, school and turnover reports.",
-    open: '/progress',
-  },
-  {
-    name: 'APG Onboard',
+    name: 'Onboard',
     icon: onboardIcon,
-    text: "Each intern's requirements, hours and Google reviews.",
+    text: "Each intern's requirements, OJT hours, APG IDs and Google reviews.",
     open: '/onboard',
   },
   {
-    name: 'APG Certify',
+    name: 'Certify',
     icon: certifyIcon,
-    text: 'Certificates of Completion, from templates.',
+    text: 'Certificates of Completion, monthly and event awards, from saved templates.',
     open: '/certify',
   },
 ];
 
+function greeting(hour = new Date().getHours()): string {
+  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+/** "Mark Anthony Santos" → "MS": the first and last words' first letters. */
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  const last = words.length > 1 ? words[words.length - 1][0] : '';
+  return `${words[0][0]}${last}`.toUpperCase();
+}
+
+/** The chooser: Daily Progress large, with today's date; Onboard and Certify beside it (launcher.css). */
 function Systems({ name }: { name: string }) {
+  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   return (
-    <Panel title="Choose a system" wide>
-      <p className="text-sm text-zinc-300">
-        Signed in as <strong className="text-zinc-100">{name}</strong>. Every computer with this app opens the same records.
-      </p>
-      <ul className="grid gap-3 sm:grid-cols-3">
-        {SYSTEMS.map((system) => (
-          <li key={system.name} className="flex flex-col gap-3 rounded-xl border border-[#2A2B30] bg-[#0F1013] p-4">
-            <span className="flex items-center gap-3">
-              <img src={system.icon} alt="" className="h-10 w-10 rounded-lg" />
-              <span className="font-display font-semibold text-zinc-100">{system.name}</span>
-            </span>
-            <span className="text-sm text-zinc-400">{system.text}</span>
-            <a href={system.open} className={`${goldButton} mt-auto`}>
-              Open {system.name.replace('APG ', '')} <ArrowRight className="h-4 w-4" aria-hidden />
+    <div className="launcher">
+      <header className="launcher-bar">
+        <span className="launcher-brand">
+          <img src={apgMark} alt="Alpha Premier Group" />
+          APG Intern Systems
+        </span>
+        <span className="launcher-account">
+          <span className="launcher-initials" aria-hidden>
+            {initials(name)}
+          </span>
+          <span>{name}</span>
+          <button type="button" className="launcher-signout" onClick={() => void signOut().then(() => window.location.reload())}>
+            <LogOut aria-hidden /> Sign out
+          </button>
+        </span>
+      </header>
+      <main className="launcher-main">
+        <div className="launcher-content">
+          <div className="launcher-heading">
+            <span className="launcher-kicker">{greeting()}</span>
+            <h1>Choose a system</h1>
+            <p className="launcher-sub">Every computer with this app opens the same records.</p>
+          </div>
+          <div className="launcher-grid">
+            <a href={DAILY_PROGRESS.open} className="launcher-tile launcher-featured">
+              <span className="launcher-head">
+                <img src={DAILY_PROGRESS.icon} alt="" />
+                <span className="launcher-head-text">
+                  <span className="launcher-date">{today}</span>
+                  <span className="launcher-name">{DAILY_PROGRESS.name}</span>
+                </span>
+              </span>
+              <span className="launcher-text">{DAILY_PROGRESS.text}</span>
+              <ul className="launcher-points">
+                {DAILY_PROGRESS.points.map(([Icon, point]) => (
+                  <li key={point}>
+                    <span className="launcher-point-icon" aria-hidden>
+                      <Icon />
+                    </span>
+                    {point}
+                  </li>
+                ))}
+              </ul>
+              <span className="launcher-cta">
+                Open {DAILY_PROGRESS.name} <ArrowRight aria-hidden />
+              </span>
             </a>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className={plainButton} onClick={() => void signOut().then(() => window.location.reload())}>
-        <LogOut className="h-4 w-4" aria-hidden /> Sign out
-      </button>
-    </Panel>
+            <div className="launcher-side">
+              {OTHER_SYSTEMS.map((system) => (
+                <a key={system.name} href={system.open} className="launcher-tile">
+                  <span className="launcher-head">
+                    <img src={system.icon} alt="" />
+                    <span className="launcher-name">{system.name}</span>
+                  </span>
+                  <span className="launcher-text">{system.text}</span>
+                  <span className="launcher-more">
+                    Open {system.name} <ArrowRight aria-hidden />
+                  </span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
   );
 }
 
@@ -193,9 +224,9 @@ export function Shell() {
 
   if (!configured()) {
     return (
-      <Panel title="APG Intern Systems">
-        <Problem>This build names no Firebase project, so it cannot open APG&apos;s records. Build it with the VITE_FIREBASE_* variables set.</Problem>
-      </Panel>
+      <GatePanel kicker="APG Intern Systems" title="The records can't open">
+        <GateProblem>This build names no Firebase project, so it cannot open APG&apos;s records. Build it with the VITE_FIREBASE_* variables set.</GateProblem>
+      </GatePanel>
     );
   }
 
@@ -208,15 +239,7 @@ export function Shell() {
     );
   }
 
-  if (who.kind === 'checking') {
-    return (
-      <Panel title="APG Intern Systems">
-        <p role="status" className="text-sm text-zinc-300">
-          Opening…
-        </p>
-      </Panel>
-    );
-  }
+  if (who.kind === 'checking') return <Splash message="Checking your sign-in…" />;
   if (who.kind === 'out') return <SignIn error={who.error} onSignedIn={(name) => setWho({ kind: 'in', name })} />;
   return <Systems name={who.name} />;
 }

@@ -8,6 +8,7 @@ import { useRouter } from '../router.tsx';
 import { inDesktopApp } from '../place.ts';
 import { SessionContext } from '../session.tsx';
 import { useToast } from '../toasts.tsx';
+import { Splash } from './Splash.tsx';
 import { type AppInfo, AppFrame, LoadFailed, SYSTEMS_PATH, clearLoadCache } from './ui.tsx';
 
 export interface Routed {
@@ -67,7 +68,10 @@ export function SignedInApp({ app, route, loadSettings = false }: { app: AppInfo
       </div>
     );
   }
-  if (!auth) return null;
+  // In the desktop app the sign-in is answered once the system's records are open, which can take a few seconds.
+  if (!auth) {
+    return <Splash title={app.title.replace(/^APG /, '')} message={inDesktopApp() ? 'Opening the records…' : 'Checking your sign-in…'} />;
+  }
   if (!auth.user && inDesktopApp()) return <ToDesktopChooser />;
   if (!auth.user) {
     return (
@@ -173,5 +177,5 @@ export function NotFound({ home = 'Go to the start' }: { home?: string }) {
 
 function ToDesktopChooser() {
   useEffect(() => window.location.assign('/'), []);
-  return null;
+  return <Splash message="One moment…" />;
 }

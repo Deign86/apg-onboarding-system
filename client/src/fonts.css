@@ -1,0 +1,7 @@
+/* The Alpha Premier type (DESIGN.md), from this app's own files: Poppins for interface text, Orbitron for headings.
+   styles.css declares the same faces for APG Onboard and APG Certify; this file is for screens that don't load it
+   (the desktop chooser, the loading screen, APG Daily Progress's gate). The same file twice is fetched once. */
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 400; font-display: swap; src: url('./fonts/Poppins-400.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 500; font-display: swap; src: url('./fonts/Poppins-500.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 600; font-display: swap; src: url('./fonts/Poppins-600.woff2') format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 400 900; font-display: swap; src: url('./fonts/Orbitron-variable.woff2') format('woff2'); }

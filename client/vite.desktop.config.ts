@@ -79,8 +79,22 @@ function onePage(): Plugin {
   };
 }
 
+/**
+ * The loading screen's rules (src/splash.css) written into the page's <head> where it says <!-- splash.css -->, so the
+ * first paint already shows the screen that desktop.html holds in #root, before any code or stylesheet has loaded.
+ */
+function splashInThePage(): Plugin {
+  const file = path.join(here, 'src/splash.css');
+  return {
+    name: 'splash-in-the-page',
+    transformIndexHtml(html) {
+      return html.replace('<!-- splash.css -->', () => `<style>${readFileSync(file, 'utf8')}</style>`);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [serversInThePage(), onePage(), react(), tailwindcss()],
+  plugins: [serversInThePage(), onePage(), splashInThePage(), react(), tailwindcss()],
   appType: 'mpa',
   cacheDir: 'node_modules/.vite-desktop',
   // Daily Progress's files under their own settings (tsconfig.progress.json), not Onboard's verbatimModuleSyntax, which
