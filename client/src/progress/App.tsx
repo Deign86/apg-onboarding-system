@@ -31,7 +31,8 @@ import {
   isLegacyOrBelow90EmployeeNo,
   parseInternApgId,
 } from './data/internDirectory';
-import { TaskTable, PersonTaskGroup } from './components/TaskTable';
+import { DayReport } from './components/DayReport';
+import { displayName, groupByPerson } from './utils/dayReport';
 import { WeeklySchoolReportModal } from './components/WeeklySchoolReport';
 import { InternTurnoverView } from './components/InternTurnoverView';
 import progressIcon from '../assets/progress-icon.png';
@@ -392,6 +393,21 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
     return entryDay;
   }, [selectedDay, entryDay]);
 
+  const isViewingToday =
+    selectedYear === todayYear && selectedMonth === todayMonth && selectedDay === todayDay;
+
+  /** The day before or after the one shown (the records start in 2025). */
+  const shiftDay = (delta: number) => {
+    if (selectedDay === 'all') return;
+    const next = new Date(selectedYear, selectedMonth - 1, selectedDay + delta);
+    if (next.getFullYear() < 2025) return;
+    setSelectedYear(next.getFullYear());
+    setSelectedMonth(next.getMonth() + 1);
+    setSelectedDay(next.getDate());
+    setEntryDay(next.getDate());
+    setIsCalendarOpen(false);
+  };
+
   const availableYears = useMemo(() => {
     const baseYears = getAvailableTaskYears(todayYear);
     const yearSet = new Set<number>(baseYears);
@@ -406,25 +422,18 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
     return Array.from(yearSet).sort((a, b) => b - a);
   }, [todayYear, selectedYear, downloadYear, tasks]);
 
-  const visibleTasks = useMemo(() => {
+  /** The day's records (or the month's, for All days), by day, then name: DayReport searches and filters them. */
+  const scopeTasks = useMemo(() => {
     return tasks
       .filter((t) => t.year === selectedYear && t.month === selectedMonth)
       .filter((t) => (selectedDay === 'all' ? true : t.day === selectedDay))
-      .filter((t) => {
-        if (!searchQuery.trim()) return true;
-        const q = searchQuery.toLowerCase();
-        return (
-          t.assignedPerson.toLowerCase().includes(q) ||
-          t.task.toLowerCase().includes(q) ||
-          t.time.toLowerCase().includes(q) ||
-          t.details?.some((d) => d.toLowerCase().includes(q))
-        );
-      })
       .sort((a, b) => {
         if (a.day !== b.day) return a.day - b.day;
-        return a.assignedPerson.localeCompare(b.assignedPerson);
+        return a.assignedPerson.trim().toUpperCase().localeCompare(b.assignedPerson.trim().toUpperCase());
       });
-  }, [tasks, selectedYear, selectedMonth, selectedDay, searchQuery]);
+  }, [tasks, selectedYear, selectedMonth, selectedDay]);
+
+  const scopeGroups = useMemo(() => groupByPerson(scopeTasks), [scopeTasks]);
 
   const monthStats = useMemo(() => {
     const monthTasks = tasks.filter((t) => t.year === selectedYear && t.month === selectedMonth);
@@ -481,57 +490,14 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
       completed,
       listings,
       inquiries,
+      topListers,
+      maxListings,
+      topInquirers,
+      maxInquiries,
       topListerLabel: topListers.length > 0 ? `${topListers.join(', ')} (${maxListings})` : '—',
       topInquirerLabel: topInquirers.length > 0 ? `${topInquirers.join(', ')} (${maxInquiries})` : '—',
     };
   }, [tasks, selectedYear, selectedMonth]);
-
-  interface PersonTaskGroup {
-    groupKey: string;
-    year: number;
-    month: number;
-    day: number;
-    person: string;
-    tasks: TaskRecord[];
-  }
-
-  const groupedTasks = useMemo<PersonTaskGroup[]>(() => {
-    const groupsMap = new Map<string, PersonTaskGroup>();
-
-    visibleTasks.forEach((task) => {
-      const normalizedName = task.assignedPerson.trim().toUpperCase();
-      const key = `${task.year}-${task.month}-${task.day}-${normalizedName}`;
-      if (!groupsMap.has(key)) {
-        groupsMap.set(key, {
-          groupKey: key,
-          year: task.year,
-          month: task.month,
-          day: task.day,
-          person: normalizedName,
-          tasks: [],
-        });
-      }
-      groupsMap.get(key)!.tasks.push(task);
-    });
-
-    const groups = Array.from(groupsMap.values());
-    groups.forEach((g) => {
-      const score = (task: TaskRecord) => {
-        const lower = task.task.toLowerCase();
-        if (lower.includes('look for') && (lower.includes('listing') || lower.includes('inquir'))) return 3;
-        if ((task.listingsCount || 0) > 0 || (task.inquiriesCount || 0) > 0) return 2;
-        if (lower.includes('listing') || lower.includes('inquir')) return 1;
-        return 0;
-      };
-      g.tasks.sort((a, b) => score(b) - score(a));
-    });
-
-    return groups;
-  }, [visibleTasks]);
-
-  const isListingRow = useCallback((t: TaskRecord, group: PersonTaskGroup) => {
-    return group.tasks[0]?.id === t.id;
-  }, []);
 
   const presentOnTargetDaySet = useMemo(() => {
     const set = new Set<string>();
@@ -1060,7 +1026,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
     []
   );
 
-  /** One task row off the day's list (TaskTable asks first when work was logged on it). */
+  /** One task row off the day's list (DayReport asks first when work was logged on it). */
   const handleRemoveTask = useCallback((taskId: string) => {
     deleteTaskRow(taskId, 150);
     setTasks((prev) => prev.filter((t) => t.id !== taskId));
@@ -1539,6 +1505,151 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
     setTimeout(() => setDownloadFeedback(null), 3500);
   };
 
+  const pickerDayLabel =
+    selectedDay === 'all'
+      ? ''
+      : `${calendarDays.find((c) => c.day === selectedDay)?.dayFullName || ''}, ${MONTH_NAMES[selectedMonth - 1]} ${selectedDay}`;
+  const typedName = newPersonName.trim();
+
+  /** Manage interns, and Add intern present: a list of the active interns to tick, or a name to type. */
+  const dayToolbarEnd = (
+    <>
+      <button
+        type="button"
+        className="dpr-tbtn"
+        onClick={() => setIsManageRosterOpen(true)}
+        title="Add new interns to the directory, or archive former ones"
+      >
+        <Users aria-hidden />
+        Manage interns
+      </button>
+      <div ref={internPickerRef} className="dpr-addwrap">
+        <button
+          type="button"
+          className="dpr-tbtn line"
+          aria-haspopup="dialog"
+          aria-expanded={isInternPickerOpen}
+          disabled={selectedDay === 'all'}
+          title={selectedDay === 'all' ? 'Pick a day first' : undefined}
+          onClick={() => setIsInternPickerOpen((prev) => !prev)}
+        >
+          <UserPlus aria-hidden />
+          {isViewingToday ? 'Add intern present today' : 'Add intern present'}
+        </button>
+        {isInternPickerOpen && selectedDay !== 'all' && (
+          <form
+            className="dpr-picker"
+            role="dialog"
+            aria-label={`Add interns to ${pickerDayLabel}`}
+            onSubmit={handleAddPersonSubmit}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                setIsInternPickerOpen(false);
+              }
+            }}
+          >
+            <div className="dpr-picker-h">
+              <p className="dpr-picker-t">Who came in on {pickerDayLabel}?</p>
+              <label className="dpr-search">
+                <Search aria-hidden />
+                <span className="dpr-sr">Find an intern</span>
+                <input
+                  type="text"
+                  autoFocus
+                  autoCapitalize="characters"
+                  value={newPersonName}
+                  onChange={(e) => setNewPersonName(e.target.value.toUpperCase())}
+                  placeholder="Find an intern, or type a name"
+                />
+              </label>
+            </div>
+            <div className="dpr-picker-bar">
+              <span>
+                Active interns · {selectableRosterInterns.length} not on the list yet
+              </span>
+              <span>
+                <button
+                  type="button"
+                  className="dpr-link"
+                  disabled={
+                    selectableRosterInterns.length === 0 ||
+                    selectedInternsToAdd.length === selectableRosterInterns.length
+                  }
+                  onClick={() =>
+                    setSelectedInternsToAdd(selectableRosterInterns.map((n) => n.trim().toUpperCase()))
+                  }
+                >
+                  Select all
+                </button>
+                {' · '}
+                <button
+                  type="button"
+                  className="dpr-link"
+                  disabled={selectedInternsToAdd.length === 0}
+                  onClick={() => setSelectedInternsToAdd([])}
+                >
+                  Clear
+                </button>
+              </span>
+            </div>
+            <div className="dpr-picker-list" role="group" aria-label="Active interns">
+              {filteredRosterForPicker.length > 0 ? (
+                filteredRosterForPicker.map((name) => {
+                  const clean = name.trim().toUpperCase();
+                  const already = presentOnTargetDaySet.has(clean);
+                  return (
+                    <button
+                      key={clean}
+                      type="button"
+                      role="checkbox"
+                      className="dpr-pick"
+                      aria-checked={already || selectedInternsToAdd.includes(clean)}
+                      disabled={already}
+                      title={already ? `${displayName(clean)} is already on this day's list` : undefined}
+                      onClick={() => toggleInternSelection(clean)}
+                    >
+                      <span className="dpr-pick-box" aria-hidden="true">
+                        <Check />
+                      </span>
+                      <span>{displayName(clean)}</span>
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="dpr-picker-none">
+                  No active intern matches.{' '}
+                  {typedName && (
+                    <button type="button" className="dpr-link" onClick={() => handleAddPersons([typedName])}>
+                      Add “{displayName(typedName)}” anyway
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="dpr-picker-f">
+              <button type="button" className="dpr-tbtn" onClick={() => setIsInternPickerOpen(false)}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="dpr-tbtn gold"
+                disabled={selectedInternsToAdd.length === 0 && !typedName}
+              >
+                <Plus aria-hidden />
+                {selectedInternsToAdd.length > 0
+                  ? `Add ${selectedInternsToAdd.length} to the list`
+                  : typedName
+                  ? `Add ${displayName(typedName)}`
+                  : 'Add to the list'}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </>
+  );
+
   return (
     <div
       className={`apg-dpr-root min-h-screen bg-[#0B0B0C] text-zinc-100 font-sans antialiased flex flex-col relative overflow-x-hidden ${className}`.trim()}
@@ -1598,8 +1709,20 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                 </select>
               </label>
 
-              {/* Its own line on a phone, so the date shows in full and the calendar opens from the left edge. */}
-              <div ref={calendarPopoverRef} className="relative basis-full sm:basis-auto min-w-0">
+              {/* Its own line on a phone, so the date shows in full and the calendar opens from the left edge. The arrows
+                  step a day at a time. */}
+              <div className="flex items-center gap-1.5 basis-full sm:basis-auto min-w-0">
+              <button
+                type="button"
+                onClick={() => shiftDay(-1)}
+                disabled={selectedDay === 'all'}
+                className="dpr-field dpr-field-icon"
+                aria-label="Previous day"
+                title="Previous day"
+              >
+                <ChevronLeft aria-hidden />
+              </button>
+              <div ref={calendarPopoverRef} className="relative flex-1 sm:flex-none min-w-0">
                 <button
                   type="button"
                   onClick={() => setIsCalendarOpen((prev) => !prev)}
@@ -1617,13 +1740,12 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                         </>
                       ) : (
                         <>
-                          {MONTH_NAMES[selectedMonth - 1]} {selectedDay}{' '}
-                          <span className="text-[#e1c477]">
-                            ({calendarDays.find((c) => c.day === selectedDay)?.dayFullName || ''})
-                          </span>
+                          {calendarDays.find((c) => c.day === selectedDay)?.dayFullName || ''},{' '}
+                          {MONTH_NAMES[selectedMonth - 1]} {selectedDay}
                         </>
                       )}
                     </span>
+                    {isViewingToday && <span className="dpr-today">Today</span>}
                   </span>
                   <ChevronDown
                     className={`w-3.5 h-3.5 text-[#c6a254] shrink-0 transition-transform duration-150 ${
@@ -1832,6 +1954,17 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                   </div>
                 )}
               </div>
+              <button
+                type="button"
+                onClick={() => shiftDay(1)}
+                disabled={selectedDay === 'all'}
+                className="dpr-field dpr-field-icon"
+                aria-label="Next day"
+                title="Next day"
+              >
+                <ChevronRight aria-hidden />
+              </button>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -1874,351 +2007,42 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
         </div>
       </header>
 
-      <main className="dpr-shell relative z-10 flex-1 pt-[22px] pb-8 space-y-2.5 sm:space-y-3">
-        <div className="grid grid-cols-2 lg:grid-cols-12 items-stretch gap-2.5 sm:gap-3 text-xs">
-          <div className="col-span-1 lg:col-span-3 rounded-[14px] border border-[#E5B85C]/55 bg-[#1B1C20] p-[2px] shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex">
-            <div className="flex-1 rounded-[12px] bg-[#141416] border border-[#32343E] px-3 py-2 sm:px-3.5 sm:py-2 flex flex-col justify-between gap-1.5 min-w-0">
-              <div className="flex items-center justify-between gap-2 min-w-0">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-1.5 h-3.5 rounded-full bg-gradient-to-b from-[#E5B85C] to-[#A67B13] shrink-0" />
-                    <span className="font-tech text-[10px] sm:text-[11px] uppercase tracking-wider font-bold text-zinc-100 truncate">
-                      Total Listings
-                    </span>
-                  </div>
-                  <span className="text-[10px] sm:text-[11px] text-zinc-400 block pl-3 truncate leading-tight">
-                    {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
-                  </span>
-                </div>
-                <div className="min-w-[38px] h-[32px] sm:min-w-[46px] sm:h-[36px] px-2 sm:px-2.5 rounded-lg sm:rounded-xl bg-[#1B1C20] border border-[#E5B85C]/60 flex items-center justify-center shrink-0">
-                  <span className="text-base sm:text-xl font-display font-bold tabular-nums text-[#E5B85C] leading-none">
-                    {monthStats.listings}
-                  </span>
-                </div>
-              </div>
-              <div className="pt-1.5 border-t border-[#383A44] flex items-center min-w-0">
-                <span
-                  className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block pl-3 truncate leading-none"
-                  title={`Top Lister (${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}): ${monthStats.topListerLabel}`}
-                >
-                  TOP LISTER: <strong className="font-bold text-[#E5B85C]">{monthStats.topListerLabel}</strong>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="col-span-1 lg:col-span-3 rounded-[14px] border border-[#E5B85C]/55 bg-[#1B1C20] p-[2px] shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex">
-            <div className="flex-1 rounded-[12px] bg-[#141416] border border-[#32343E] px-3 py-2 sm:px-3.5 sm:py-2 flex flex-col justify-between gap-1.5 min-w-0">
-              <div className="flex items-center justify-between gap-2 min-w-0">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-1.5 h-3.5 rounded-full bg-gradient-to-b from-[#E5B85C] to-[#A67B13] shrink-0" />
-                    <span className="font-tech text-[10px] sm:text-[11px] uppercase tracking-wider font-bold text-zinc-100 truncate">
-                      Total Inquiries
-                    </span>
-                  </div>
-                  <span className="text-[10px] sm:text-[11px] text-zinc-400 block pl-3 truncate leading-tight">
-                    {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
-                  </span>
-                </div>
-                <div className="min-w-[38px] h-[32px] sm:min-w-[46px] sm:h-[36px] px-2 sm:px-2.5 rounded-lg sm:rounded-xl bg-[#1B1C20] border border-[#E5B85C]/60 flex items-center justify-center shrink-0">
-                  <span className="text-base sm:text-xl font-display font-bold tabular-nums text-[#E5B85C] leading-none">
-                    {monthStats.inquiries}
-                  </span>
-                </div>
-              </div>
-              <div className="pt-1.5 border-t border-[#383A44] flex items-center min-w-0">
-                <span
-                  className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block pl-3 truncate leading-none"
-                  title={`Top Inquirer (${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}): ${monthStats.topInquirerLabel}`}
-                >
-                  TOP INQUIRER: <strong className="font-bold text-[#E5B85C]">{monthStats.topInquirerLabel}</strong>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="col-span-2 lg:col-span-6 rounded-[14px] border border-[#E5B85C]/55 bg-[#1B1C20] p-[2px] shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex">
-            <div className="flex-1 rounded-[12px] bg-[#141416] border border-[#32343E] px-3 sm:px-3.5 py-2 flex flex-col justify-between gap-1.5 min-w-0">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="font-tech font-bold text-zinc-100 uppercase flex items-center gap-1.5 text-[10px] sm:text-[11px] tracking-wider">
-                  <Users className="w-3.5 h-3.5 text-[#E5B85C] shrink-0" />
-                  <span>Add Intern (Present in Office)</span>
-                </span>
-
-                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setIsManageRosterOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-semibold bg-[#1B1C20] hover:bg-[#25262C] text-[#E5B85C] border border-[#E5B85C]/55 rounded-full transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer"
-                    title="Manage intern directory (add new interns or archive former interns)"
-                  >
-                    <UserPlus className="w-3 h-3 text-[#E5B85C]" />
-                    <span>Manage Interns ({internRoster.length})</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5">
-                <form onSubmit={handleAddPersonSubmit} className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5">
-                  <div ref={internPickerRef} className="relative flex-1 min-w-0">
-                    <div className="relative flex items-center">
-                      <input
-                        type="text"
-                        autoCapitalize="characters"
-                        disabled={selectedDay === 'all'}
-                        value={selectedDay === 'all' ? '' : newPersonName}
-                        onFocus={() => {
-                          if (selectedDay !== 'all') setIsInternPickerOpen(true);
-                        }}
-                        onClick={() => {
-                          if (selectedDay !== 'all') setIsInternPickerOpen(true);
-                        }}
-                        onChange={(e) => {
-                          setNewPersonName(e.target.value.toUpperCase());
-                          setIsInternPickerOpen(true);
-                        }}
-                        placeholder={
-                          selectedDay === 'all'
-                            ? 'Select a specific date above to add interns'
-                            : selectedInternsToAdd.length > 0
-                            ? `${selectedInternsToAdd.length} intern${selectedInternsToAdd.length > 1 ? 's' : ''} selected (search or click Add)`
-                            : 'Select interns or type name...'
-                        }
-                        className={`w-full text-xs uppercase font-medium pl-3.5 py-1.5 rounded-full border border-[#3E404C] hover:border-[#E5B85C]/55 bg-[#1B1C20] focus:bg-[#1F2025] text-zinc-100 placeholder:normal-case placeholder:text-zinc-500 focus:outline-hidden focus:border-[#E5B85C] focus:ring-2 focus:ring-[#E5B85C]/20 transition-colors disabled:bg-[#18191C] disabled:text-zinc-600 disabled:cursor-not-allowed ${
-                          selectedInternsToAdd.length > 0 ? 'pr-24' : 'pr-8'
-                        }`}
-                      />
-
-                      <div className="absolute right-2 flex items-center gap-1">
-                        {selectedDay !== 'all' && selectedInternsToAdd.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedInternsToAdd([])}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E5B85C]/20 border border-[#E5B85C]/45 text-[#E5B85C] text-[10px] font-bold hover:bg-[#E5B85C]/30 transition-colors cursor-pointer"
-                            title="Clear selected interns"
-                          >
-                            <span>{selectedInternsToAdd.length}</span>
-                            <X className="w-2.5 h-2.5" />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={selectedDay === 'all'}
-                          onClick={() => setIsInternPickerOpen((prev) => !prev)}
-                          className="p-1 text-zinc-400 hover:text-[#E5B85C] disabled:opacity-40 disabled:cursor-not-allowed rounded-full transition-colors cursor-pointer"
-                          title={
-                            selectedDay === 'all'
-                              ? 'Select a specific date in the header first'
-                              : 'Select interns from active directory'
-                          }
-                          aria-label="Toggle intern checklist"
-                        >
-                          <ChevronDown
-                            className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                              isInternPickerOpen ? 'rotate-180 text-[#E5B85C]' : ''
-                            }`}
-                          />
-                        </button>
-                      </div>
-                    </div>
-
-                    {isInternPickerOpen && selectedDay !== 'all' && (
-                      <div className="absolute left-0 right-0 top-full mt-2 z-40 w-full rounded-2xl border border-[#E5B85C]/45 bg-[#141416] shadow-[0_18px_46px_rgba(0,0,0,0.68)] overflow-hidden">
-                        <div className="px-3 py-2 bg-[#1A1B1F] border-b border-[#2A2B30] flex items-center justify-between gap-2 text-[11px]">
-                          <span className="font-semibold text-zinc-300 truncate">
-                            Active Interns ({selectableRosterInterns.length} available)
-                          </span>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <button
-                              type="button"
-                              disabled={
-                                selectableRosterInterns.length === 0 ||
-                                selectedInternsToAdd.length === selectableRosterInterns.length
-                              }
-                              onClick={() =>
-                                setSelectedInternsToAdd(
-                                  selectableRosterInterns.map((n) => n.trim().toUpperCase())
-                                )
-                              }
-                              className="font-bold text-[#E5B85C] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                            >
-                              Select All
-                            </button>
-                            <span className="text-zinc-600">|</span>
-                            <button
-                              type="button"
-                              disabled={selectedInternsToAdd.length === 0}
-                              onClick={() => setSelectedInternsToAdd([])}
-                              className="font-semibold text-zinc-400 hover:text-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                            >
-                              Clear
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="max-h-56 overflow-y-auto p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                          {filteredRosterForPicker.length > 0 ? (
-                            filteredRosterForPicker.map((name) => {
-                              const clean = name.trim().toUpperCase();
-                              const isAlreadyPresent = presentOnTargetDaySet.has(clean);
-                              const isChecked = selectedInternsToAdd.includes(clean);
-
-                              if (isAlreadyPresent) {
-                                return (
-                                  <div
-                                    key={clean}
-                                    aria-disabled="true"
-                                    title={`${clean} is already added to this day's list`}
-                                    className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#232429] bg-[#18191D] text-zinc-600 text-left text-[11px] cursor-not-allowed select-none"
-                                  >
-                                    <span className="flex items-center gap-1.5 min-w-0">
-                                      <span className="w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 border bg-[#232429] border-[#2E3036] text-zinc-500">
-                                        <Check className="w-2.5 h-2.5 stroke-[3]" />
-                                      </span>
-                                      <span className="truncate font-medium">{clean}</span>
-                                    </span>
-                                  </div>
-                                );
-                              }
-
-                              return (
-                                <button
-                                  key={clean}
-                                  type="button"
-                                  onClick={() => toggleInternSelection(clean)}
-                                  className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-left text-[11px] transition-all cursor-pointer ${
-                                    isChecked
-                                      ? 'border-[#E5B85C] bg-[#E5B85C]/15 text-[#F5DC86] font-bold shadow-2xs'
-                                      : 'border-[#2A2B30] bg-[#1B1C20] hover:border-[#E5B85C]/50 hover:bg-[#222329] text-zinc-200 font-medium'
-                                  }`}
-                                >
-                                  <span className="flex items-center gap-1.5 min-w-0">
-                                    <span
-                                      className={`w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 border transition-colors ${
-                                        isChecked
-                                          ? 'bg-[#E5B85C] border-[#E5B85C] text-zinc-950'
-                                          : 'bg-[#141416] border-zinc-600'
-                                      }`}
-                                    >
-                                      {isChecked && (
-                                        <Check className="w-2.5 h-2.5 stroke-[3]" />
-                                      )}
-                                    </span>
-                                    <span className="truncate">{clean}</span>
-                                  </span>
-                                </button>
-                              );
-                            })
-                          ) : (
-                            <div className="col-span-2 py-3 text-center text-[11px] text-zinc-400">
-                              No matching intern in active directory.
-                              {newPersonName.trim() && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleAddPersons([newPersonName])}
-                                  className="mt-1.5 mx-auto flex items-center gap-1 px-3 py-1 rounded-full bg-[#E5B85C]/15 hover:bg-[#E5B85C]/25 text-[#E5B85C] border border-[#E5B85C]/45 font-bold cursor-pointer"
-                                >
-                                  <Plus className="w-3 h-3" />
-                                  <span>Add &ldquo;{newPersonName.trim().toUpperCase()}&rdquo;</span>
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={
-                      selectedDay === 'all' ||
-                      (selectedInternsToAdd.length === 0 && !newPersonName.trim())
-                    }
-                    className="px-3.5 py-1.5 text-xs font-bold rounded-full transition-all duration-150 shrink-0 flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer bg-gradient-to-b from-[#E5B85C] via-[#CCA43B] to-[#B5891C] hover:brightness-105 text-zinc-950 shadow-[0_3px_12px_rgba(229,184,92,0.25)] disabled:bg-none disabled:bg-[#232429] disabled:text-zinc-500 disabled:shadow-none disabled:cursor-not-allowed"
-                  >
-                    <Plus className="w-3.5 h-3.5 stroke-[2.25]" />
-                    <span>
-                      {selectedInternsToAdd.length > 0
-                        ? `Add ${selectedInternsToAdd.length} to Today's List`
-                        : "Add to Today's List"}
-                    </span>
-                  </button>
-                </form>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <section className="rounded-[18px] border border-[#E5B85C]/55 bg-[#1B1C20] p-[3px] shadow-[0_12px_36px_rgba(0,0,0,0.5)]">
-          <div className="rounded-[14px] bg-[#141416] border border-[#32343E] overflow-hidden">
-            <div className="px-3.5 sm:px-4 py-2 bg-[#141416] border-b border-[#383A44] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-2 text-zinc-300">
-                <span className="text-xs font-medium text-zinc-400">Viewing:</span>
-                <span className="font-display font-bold text-[#E5B85C] bg-[#1B1C20] border border-[#E5B85C]/55 px-2.5 py-0.5 rounded-lg text-[11px] sm:text-xs">
-                  {MONTH_NAMES[selectedMonth - 1]}{' '}
-                  {selectedDay !== 'all'
-                    ? `${selectedDay}, ${selectedYear} (${
-                        calendarDays.find((c) => c.day === selectedDay)?.dayFullName || ''
-                      })`
-                    : `${selectedYear} · All Days`}
-                </span>
-              </div>
-
-              <div className="relative w-full sm:w-64 md:w-72 sm:ml-auto">
-                <Search className="w-3.5 h-3.5 text-[#E5B85C] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search name or task..."
-                  className="w-full text-xs pl-8 pr-7 py-1 rounded-full border border-[#3E404C] hover:border-[#E5B85C]/55 bg-[#1B1C20] text-zinc-100 placeholder:text-zinc-500 focus:outline-hidden focus:border-[#E5B85C] focus:ring-2 focus:ring-[#E5B85C]/20 transition-colors"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 cursor-pointer"
-                    title="Clear search"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <TaskTable
-              groupedTasks={groupedTasks}
-              visibleTasks={visibleTasks}
-              selectedDay={selectedDay}
-              selectedMonth={selectedMonth}
-              selectedYear={selectedYear}
-              editingId={editingId}
-              editingText={editingText}
-              setEditingId={setEditingId}
-              setEditingText={setEditingText}
-              handleSaveInlineEdit={handleSaveInlineEdit}
-              handleAddDetailBullet={handleAddDetailBullet}
-              handleRemoveDetailBullet={handleRemoveDetailBullet}
-              handleToggleDetailItem={handleToggleDetailItem}
-              handleEditDetailItem={handleEditDetailItem}
-              handleUpdateDetails={handleUpdateDetails}
-              handleUpdateTime={handleUpdateTime}
-              handleAdjustCount={handleAdjustCount}
-              handleSetCount={handleSetCount}
-              handleUpdateStatus={handleUpdateStatus}
-              handleRemovePersonFromDay={handleRemovePersonFromDay}
-              handleRemoveTask={handleRemoveTask}
-              hasPersonLoggedWork={hasPersonLoggedWork}
-              handleUpdatePersonName={handleUpdatePersonName}
-              handleAddTaskForPerson={handleAddTaskForPerson}
-              newTaskInputs={newTaskInputs}
-              setNewTaskInputs={setNewTaskInputs}
-              isListingRow={isListingRow}
-            />
-          </div>
-        </section>
+      <main className="dpr-shell relative z-10 flex-1 pt-[22px] pb-10">
+        <DayReport
+          year={selectedYear}
+          month={selectedMonth}
+          day={selectedDay}
+          isToday={isViewingToday}
+          groups={scopeGroups}
+          rosterCount={internRoster.length}
+          monthTotals={monthStats}
+          searchQuery={searchQuery}
+          onSearch={setSearchQuery}
+          toolbarEnd={dayToolbarEnd}
+          onAddIntern={() => setIsInternPickerOpen(true)}
+          onPickDay={(d) => {
+            setSelectedDay(d);
+            setEntryDay(d);
+          }}
+          editingId={editingId}
+          editingText={editingText}
+          setEditingId={setEditingId}
+          setEditingText={setEditingText}
+          onSaveEdit={handleSaveInlineEdit}
+          onAddTask={handleAddTaskForPerson}
+          onRename={handleUpdatePersonName}
+          onRemovePerson={handleRemovePersonFromDay}
+          onRemoveTask={handleRemoveTask}
+          onStatus={handleUpdateStatus}
+          onTime={handleUpdateTime}
+          onAdjustCount={handleAdjustCount}
+          onSetCount={handleSetCount}
+          onUpdateDetails={handleUpdateDetails}
+          onToggleItem={handleToggleDetailItem}
+          onRemoveItem={handleRemoveDetailBullet}
+          newTaskInputs={newTaskInputs}
+          setNewTaskInputs={setNewTaskInputs}
+        />
       </main>
 
       <InternTurnoverView

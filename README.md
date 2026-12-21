@@ -245,13 +245,15 @@ Certify shows no internship details, hours or checklists: those stay in Onboard.
 ## APG Daily Progress
 
 <p align="center">
-  <img src="docs/screenshots/progress-home.png" width="800" alt="APG Daily Progress: today's log, with the interns from APG Onboard" />
+  <img src="docs/screenshots/progress-home.png" width="800" alt="APG Daily Progress: one intern's day, with the interns present today beside it" />
 </p>
 
-The interns' Daily Progress Report, as Ishi built it (`apg-daily-progress-report`), now a third app here. Its screens
-are the original app's (`client/src/progress/`): the day's log with each intern's tasks, listings, inquiries, time,
-status and checklist; the progress report for a day, a Monday-to-Friday week or a month; the weekly school report; and
-the intern turnover document, as PDF or Word.
+The interns' Daily Progress Report, as Ishi built it (`apg-daily-progress-report`), now a third app here
+(`client/src/progress/`): the day's log with each intern's tasks, listings, inquiries, time, status and checklist; the
+progress report for a day, a Monday-to-Friday week or a month; the weekly school report; and the intern turnover
+document, as PDF or Word. The day's log opens on one intern at a time, with the interns present that day beside it;
+**Whole day** shows everyone's tasks as one sheet, as in the office's Google Doc, and each computer remembers which was
+used last.
 
 What changed in bringing it in:
 
