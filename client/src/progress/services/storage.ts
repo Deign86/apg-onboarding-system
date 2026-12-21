@@ -420,6 +420,24 @@ class IndexedTaskRepository {
     }
   }
 
+  /** What the indexes find a task by: its month, its day, its person and their employee number. */
+  private indexKeys(task: TaskRecord): string {
+    const pKey = task.assignedPerson.trim().toUpperCase();
+    const eKey = (task.employeeNo || empNoByDisplay[pKey] || '').trim().toUpperCase();
+    return `${this.getMonthKey(task.year, task.month)}|${task.date}|${pKey}|${eKey}`;
+  }
+
+  /**
+   * Indexes a task saved again. One still found by the same keys keeps its place, so a day's tasks keep their order
+   * when one changes, here or on another computer. Moving it to the end each time made the rows on every open page
+   * reshuffle whenever anyone saved a task, the page's own saves coming back from Firebase included.
+   */
+  private reindexTask(prev: TaskRecord | undefined, next: TaskRecord): void {
+    if (prev && this.indexKeys(prev) === this.indexKeys(next)) return;
+    if (prev) this.unindexTask(prev);
+    this.indexTask(next);
+  }
+
   private unindexTask(task: TaskRecord): void {
     const mKey = this.getMonthKey(task.year, task.month);
     this.monthIndex.get(mKey)?.delete(task.id);
@@ -494,10 +512,9 @@ class IndexedTaskRepository {
         const clean = sanitizeInitialRow(deltaTask);
         if (!clean) continue;
         const prev = this.tasksById.get(id);
-        if (prev) this.unindexTask(prev);
         this.tasksById.set(id, clean);
         this.deltaRowsById[id] = clean;
-        this.indexTask(clean);
+        this.reindexTask(prev, clean);
       }
 
       if (needsNov2026GdocSync) {
@@ -693,12 +710,11 @@ class IndexedTaskRepository {
     this.ensureInitialized();
     const normalized = this.normalizeTask(task);
     const prev = this.tasksById.get(normalized.id);
-    if (prev) this.unindexTask(prev);
 
     this.deletedIds.delete(normalized.id);
     this.tasksById.set(normalized.id, normalized);
     this.deltaRowsById[normalized.id] = normalized;
-    this.indexTask(normalized);
+    this.reindexTask(prev, normalized);
     emitRow(changedFields(prev, normalized));
 
     this.scheduleDeltaPersist(debounceMs);
@@ -718,12 +734,11 @@ class IndexedTaskRepository {
     this.ensureInitialized();
     const existing = this.tasksById.get(taskId);
     if (!existing) return null;
-    this.unindexTask(existing);
 
     const updated = this.normalizeTask({ ...existing, ...patch, id: taskId });
     this.tasksById.set(taskId, updated);
     this.deltaRowsById[taskId] = updated;
-    this.indexTask(updated);
+    this.reindexTask(existing, updated);
     emitRow(changedFields(existing, updated));
 
     this.scheduleDeltaPersist(debounceMs);
@@ -788,12 +803,11 @@ class IndexedTaskRepository {
     for (const t of tasks) {
       const normalized = this.normalizeTask(t);
       const prev = this.tasksById.get(normalized.id);
-      if (prev) this.unindexTask(prev);
 
       this.deletedIds.delete(normalized.id);
       this.tasksById.set(normalized.id, normalized);
       this.deltaRowsById[normalized.id] = normalized;
-      this.indexTask(normalized);
+      this.reindexTask(prev, normalized);
       emitRow(changedFields(prev, normalized));
       results.push(normalized);
     }
@@ -824,9 +838,8 @@ class IndexedTaskRepository {
     for (const task of put) {
       const normalized = this.normalizeTask(task);
       const prev = this.tasksById.get(normalized.id);
-      if (prev) this.unindexTask(prev);
       this.tasksById.set(normalized.id, normalized);
-      this.indexTask(normalized);
+      this.reindexTask(prev, normalized);
     }
     for (const id of removed) {
       const existing = this.tasksById.get(id);

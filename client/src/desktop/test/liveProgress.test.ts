@@ -23,6 +23,8 @@ import {
   onRecordsChanged,
   onRowChanged,
   patchTaskRow,
+  queryTasksByDate,
+  queryTasksByMonth,
   type RowChange,
   upsertTaskRow,
   deleteTaskRow,
@@ -279,6 +281,31 @@ describe('who changed a task on another computer', () => {
     expect(editLabel(edit, 59_000)).toBe('Ben (HR) · just now');
     expect(editLabel(edit, 61_000)).toBe('Ben (HR) · 1 min ago');
     expect(editLabel({ ...edit, added: true }, 0)).toBe('Ben (HR) added this · just now');
+  });
+});
+
+describe("a day's tasks keep their order", () => {
+  it('keeps a changed task in its place, whether it changed here or on another computer', () => {
+    // A changed task used to move to the end of its month and day, so every open page's rows reshuffled whenever anyone
+    // saved one, this page's own saves coming back from Firebase included.
+    const on4th = { year: 2031, month: 3, day: 4, date: '2031-03-04' };
+    const ids = ['order-a', 'order-b', 'order-c'];
+    ids.forEach((id) => upsertTaskRow(task({ ...on4th, id, task: id }), 0));
+    const order = () => queryTasksByMonth(2031, 3).map((t) => t.id);
+    expect(order()).toEqual(ids);
+
+    patchTaskRow('order-a', { status: 'Completed' }, 0);
+    upsertTaskRow(task({ ...on4th, id: 'order-b', task: 'order-b', time: '9 AM' }), 0);
+    applyRemoteTasks([task({ ...on4th, id: 'order-a', task: 'order-a', status: 'Blocked' })], []);
+    applyRemoteTasks([task({ ...on4th, id: 'order-c', task: 'order-c', listingsCount: 7 })], []);
+    expect(order()).toEqual(ids);
+    expect(queryTasksByDate('2031-03-04').map((t) => t.id)).toEqual(ids);
+
+    // Moved to another day, it is found on that day instead.
+    patchTaskRow('order-b', { day: 5, date: '2031-03-05' }, 0);
+    expect(queryTasksByDate('2031-03-05').map((t) => t.id)).toEqual(['order-b']);
+    expect(queryTasksByDate('2031-03-04').map((t) => t.id)).toEqual(['order-a', 'order-c']);
+    ids.forEach((id) => deleteTaskRow(id, 0));
   });
 });
 
