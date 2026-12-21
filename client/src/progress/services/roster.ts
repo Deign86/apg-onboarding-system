@@ -34,11 +34,14 @@ export async function rosterFrom(response: Response): Promise<OnboardIntern[]> {
  * lacks is added, and one already here takes Onboard's full name and role. One Onboard says has finished (or archived)
  * is archived here too, but only when it is the same APG ID, year and all, and no intern on OJT has that ID; a finished
  * intern the directory lacks is not added. One archived here is never made Active again (the directory's own rule).
+ * Every intern Onboard answers for is marked as Onboard's (source 'onboard'), so Manage interns leaves their name, role
+ * and ID to Onboard; one Onboard no longer lists is the directory's own again, to edit here.
  * Answers the new directory and how many interns were added or changed.
  */
 export function mergeRoster(current: InternProfile[], roster: OnboardIntern[]): { directory: InternProfile[]; changed: number } {
   const directory = current.map((p) => ({ ...p }));
   const onOjt = new Set(roster.filter((i) => i.status === 'Active').map((i) => i.employeeId.trim().toUpperCase()));
+  const answered = new Set<InternProfile>();
   let changed = 0;
   for (const intern of roster) {
     const match = intern.employeeId.trim().match(/^APG-(\d{4})-(\S+)$/i);
@@ -55,23 +58,38 @@ export function mergeRoster(current: InternProfile[], roster: OnboardIntern[]): 
       const first = getFirstName(fullName);
       const lastInitial = fullName.split(/\s+/).slice(-1)[0]?.charAt(0).toUpperCase() ?? '';
       const taken = directory.some((p) => p.display_name === first);
-      directory.push({
+      const added: InternProfile = {
         employee_no: empNo,
         user_id: userId,
         full_name: fullName,
         display_name: taken && lastInitial ? `${first} ${lastInitial}.` : first,
         role,
         status: 'Active',
-        source: 'custom',
-      });
+        source: 'onboard',
+      };
+      directory.push(added);
+      answered.add(added);
       changed++;
       continue;
     }
     const here = directory[index];
     if (finished && (here.user_id ?? '').trim().toUpperCase() !== userId.toUpperCase()) continue;
     const status = here.status === 'Completed' || finished ? 'Completed' : 'Active';
-    if (here.full_name !== fullName || here.role !== role || here.status !== status || here.user_id !== userId) {
-      directory[index] = { ...here, full_name: fullName, role, status, user_id: userId };
+    if (
+      here.full_name !== fullName ||
+      here.role !== role ||
+      here.status !== status ||
+      here.user_id !== userId ||
+      here.source !== 'onboard'
+    ) {
+      directory[index] = { ...here, full_name: fullName, role, status, user_id: userId, source: 'onboard' };
+      changed++;
+    }
+    answered.add(directory[index]);
+  }
+  for (let i = 0; i < directory.length; i++) {
+    if (directory[i].source === 'onboard' && !answered.has(directory[i])) {
+      directory[i] = { ...directory[i], source: 'custom' };
       changed++;
     }
   }

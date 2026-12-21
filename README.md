@@ -260,7 +260,9 @@ What changed in bringing it in:
 - **Interns come from Onboard.** Each time the records open, the interns Onboard has with an APG employee ID are brought
   into the report's intern list by that ID (`GET /api/bridge/roster`): new ones are added, names and roles follow
   Onboard, and an intern whose internship ended, or whom Onboard archived, is archived. Without Onboard's answer the
-  page still opens and names are typed, as before.
+  page still opens and names are typed, as before. Since Onboard keeps them, **Manage interns** shows an Onboard
+  intern's Emp. No., full name and role as text (they are changed in Onboard), and on a day such an intern is not
+  renamed but **changed to another intern** (the ⋯ menu); a name typed on the day is still renamed.
 - **The records are on this PC, not in the browser.** They were kept in each browser's storage, with about 8,000 old
   logs built into the code. They are now one file, `data/progress/records.json`, saved a few seconds after each change.
   Every save names the version it started from, so two people never save over each other: the later one is asked which

@@ -229,7 +229,10 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
             matched &&
             t.assignedPerson.trim().toUpperCase() !== matched.display_name.trim().toUpperCase()
           ) {
-            return { ...t, assignedPerson: matched.display_name.trim().toUpperCase() };
+            // Saved too, so the record says the name the page shows.
+            const listedName = matched.display_name.trim().toUpperCase();
+            patchTaskRow(t.id, { assignedPerson: listedName }, 600);
+            return { ...t, assignedPerson: listedName };
           }
           return t;
         })
@@ -244,6 +247,15 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
         .map((p) => p.display_name.trim().toUpperCase())
         .filter(Boolean)
         .sort((a, b) => a.localeCompare(b)),
+    [internDirectory]
+  );
+
+  /** Every employee number on the intern list: a day's intern with one has their name from the list. */
+  const listedEmployeeNos = useMemo(
+    () =>
+      new Set(
+        internDirectory.map((p) => p.employee_no.trim().toUpperCase()).filter(Boolean)
+      ),
     [internDirectory]
   );
 
@@ -740,7 +752,8 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
 
   const handleUpdateInternApgYear = (targetIndex: number, rawYear: string) => {
     const current = internDirectory[targetIndex];
-    if (!current) return;
+    // APG Onboard's interns take their ID from Onboard.
+    if (!current || current.source === 'onboard') return;
     const cleanYear = rawYear.replace(/\D/g, '').slice(0, 4);
     setInternDirectory((prev) =>
       prev.map((p, idx) =>
@@ -761,6 +774,8 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
   ) => {
     const current = internDirectory[targetIndex];
     if (!current) return;
+    // APG Onboard's interns take their name, role and ID from Onboard, which would put back an edit made here.
+    if (current.source === 'onboard' && field !== 'status') return;
 
     if (field === 'full_name') {
       if (current.source === 'custom') {
@@ -2020,6 +2035,8 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
           onSearch={setSearchQuery}
           toolbarEnd={dayToolbarEnd}
           onAddIntern={() => setIsInternPickerOpen(true)}
+          internChoices={internRoster}
+          listedEmployeeNos={listedEmployeeNos}
           onPickDay={(d) => {
             setSelectedDay(d);
             setEntryDay(d);
@@ -2653,7 +2670,15 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
 
               <div className="px-4 sm:px-5 pt-3.5 pb-2.5 space-y-2.5 text-xs shrink-0 border-b border-[#2A2B30] bg-[#141416]">
                 <div className="bg-[#1B1C20] border border-[#2A2B30] rounded-lg px-3 py-2 text-[11px] text-zinc-300 leading-relaxed">
-                  Click any field below to edit an intern&apos;s details. Once an intern is{' '}
+                  {internDirectory.some((p) => p.source === 'onboard') ? (
+                    <>
+                      Interns from <strong className="text-white">APG Onboard</strong> take their Emp. No., full name
+                      and role from Onboard: change those there. Other interns&apos; details can be edited below.
+                    </>
+                  ) : (
+                    <>Click any field below to edit an intern&apos;s details.</>
+                  )}{' '}
+                  Once an intern is{' '}
                   <strong className="text-[#E5B85C]">Archived</strong>, they cannot be returned to{' '}
                   <strong className="text-white">Active</strong>, but all their past records stay saved.
                 </div>
@@ -2841,6 +2866,11 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
 
                   return filteredInterns.map(({ profile, idx }) => {
                     const isActive = profile.status === 'Active';
+                    // Onboard's interns show their Emp. No., name and role as text: Onboard keeps them.
+                    const fromOnboard = profile.source === 'onboard';
+                    const lockedTitle = 'From APG Onboard: change it there';
+                    const lockedField =
+                      'px-2.5 py-1 text-xs font-medium bg-transparent border border-transparent rounded-lg cursor-default focus:outline-hidden';
                     const { year: idYear } = parseInternApgId(profile);
                     const canDeleteZeroLogCustom =
                       isActive &&
@@ -2858,9 +2888,15 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                         }`}
                       >
                         <div
-                          title={`Employee No.: APG-${idYear}-${profile.employee_no} (click Year or Emp. No. to edit)`}
+                          title={
+                            fromOnboard
+                              ? `Employee No.: APG-${idYear}-${profile.employee_no} (${lockedTitle})`
+                              : `Employee No.: APG-${idYear}-${profile.employee_no} (click Year or Emp. No. to edit)`
+                          }
                           className={`flex items-center justify-center px-1.5 py-1 text-[11px] font-mono font-bold tabular-nums rounded-lg border transition-colors ${
-                            isActive
+                            fromOnboard
+                              ? `bg-transparent border-transparent ${isActive ? 'text-[#E5B85C]' : 'text-zinc-400'}`
+                              : isActive
                               ? 'text-[#E5B85C] bg-[#141416] border-[#E5B85C]/45 focus-within:border-[#E5B85C]'
                               : 'text-zinc-400 bg-[#141416] border-[#2A2B30] focus-within:text-zinc-100 focus-within:border-[#E5B85C]'
                           }`}
@@ -2871,46 +2907,66 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                             inputMode="numeric"
                             maxLength={4}
                             value={idYear}
+                            readOnly={fromOnboard}
                             onChange={(e) => handleUpdateInternApgYear(idx, e.target.value)}
                             aria-label={`ID year for ${profile.full_name}`}
-                            title="Year (e.g. 2026)"
+                            title={fromOnboard ? lockedTitle : 'Year (e.g. 2026)'}
                             placeholder="2026"
-                            className="w-[30px] bg-transparent text-center focus:outline-hidden focus:underline"
+                            className={`w-[30px] bg-transparent text-center focus:outline-hidden ${
+                              fromOnboard ? 'cursor-default' : 'focus:underline'
+                            }`}
                           />
                           <span className="text-zinc-500 select-none shrink-0">-</span>
                           <input
                             type="text"
                             value={profile.employee_no}
+                            readOnly={fromOnboard}
                             onChange={(e) =>
                               handleUpdateInternProfileField(idx, 'employee_no', e.target.value)
                             }
                             aria-label={`Employee number for ${profile.full_name}`}
-                            title="Emp. No. (Primary Unique Key)"
+                            title={fromOnboard ? lockedTitle : 'Emp. No. (Primary Unique Key)'}
                             placeholder="No."
-                            className="w-[30px] bg-transparent text-center focus:outline-hidden focus:underline"
+                            className={`w-[30px] bg-transparent text-center focus:outline-hidden ${
+                              fromOnboard ? 'cursor-default' : 'focus:underline'
+                            }`}
                           />
                         </div>
                         <input
                           type="text"
                           value={profile.full_name}
+                          readOnly={fromOnboard}
                           onChange={(e) =>
                             handleUpdateInternProfileField(idx, 'full_name', e.target.value)
                           }
                           aria-label={`Full name for ${profile.full_name}`}
-                          title={`Full Name (Display Name: ${profile.display_name})`}
+                          title={
+                            fromOnboard
+                              ? `${lockedTitle} (Display Name: ${profile.display_name})`
+                              : `Full Name (Display Name: ${profile.display_name})`
+                          }
                           placeholder="Full Name"
-                          className="px-2.5 py-1 text-xs font-medium text-zinc-100 bg-[#141416] border border-[#2A2B30] rounded-lg focus:outline-hidden focus:border-[#E5B85C]"
+                          className={
+                            fromOnboard
+                              ? `${lockedField} text-zinc-100`
+                              : 'px-2.5 py-1 text-xs font-medium text-zinc-100 bg-[#141416] border border-[#2A2B30] rounded-lg focus:outline-hidden focus:border-[#E5B85C]'
+                          }
                         />
                         <input
                           type="text"
                           value={profile.role}
+                          readOnly={fromOnboard}
                           onChange={(e) =>
                             handleUpdateInternProfileField(idx, 'role', e.target.value)
                           }
                           aria-label={`Role for ${profile.full_name}`}
-                          title={profile.role || 'Role / Position'}
+                          title={fromOnboard ? `${profile.role} (${lockedTitle})` : profile.role || 'Role / Position'}
                           placeholder="Role / Position"
-                          className="px-2.5 py-1 text-xs font-medium text-zinc-200 bg-[#141416] border border-[#2A2B30] rounded-lg focus:text-white focus:outline-hidden focus:border-[#E5B85C]"
+                          className={
+                            fromOnboard
+                              ? `${lockedField} text-zinc-300`
+                              : 'px-2.5 py-1 text-xs font-medium text-zinc-200 bg-[#141416] border border-[#2A2B30] rounded-lg focus:text-white focus:outline-hidden focus:border-[#E5B85C]'
+                          }
                         />
                         <div className="flex items-center justify-end gap-1.5">
                           {isActive ? (

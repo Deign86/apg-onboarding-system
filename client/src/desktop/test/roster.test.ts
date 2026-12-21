@@ -39,14 +39,21 @@ describe("Daily Progress's interns from APG Onboard's roster", () => {
 });
 
 describe("Onboard's roster brought into Daily Progress's intern directory", () => {
-  const here = (empNo: string, display: string, status: InternProfile['status'] = 'Active', year = '2026'): InternProfile => ({
+  // An intern already brought in from Onboard, unless another source is given.
+  const here = (
+    empNo: string,
+    display: string,
+    status: InternProfile['status'] = 'Active',
+    year = '2026',
+    source: InternProfile['source'] = 'onboard',
+  ): InternProfile => ({
     employee_no: empNo,
     user_id: `APG-${year}-${empNo}`,
     full_name: display,
     display_name: display.split(' ')[0].toUpperCase(),
     role: 'Intern',
     status,
-    source: 'custom',
+    source,
   });
   const onboard = (employeeId: string, fullName: string, status: 'Active' | 'Completed' = 'Active') => ({ employeeId, fullName, department: '', status });
 
@@ -58,8 +65,34 @@ describe("Onboard's roster brought into Daily Progress's intern directory", () =
     expect(changed).toBe(2);
     expect(directory).toEqual([
       { ...here('123', 'Lord Bartolome'), full_name: 'Lord L. Bartolome' },
-      { employee_no: '126', user_id: 'APG-2026-126', full_name: 'Rocel Ann Ramos', display_name: 'ROCEL', role: 'Intern', status: 'Active', source: 'custom' },
+      { employee_no: '126', user_id: 'APG-2026-126', full_name: 'Rocel Ann Ramos', display_name: 'ROCEL', role: 'Intern', status: 'Active', source: 'onboard' },
     ]);
+  });
+
+  it("marks the interns Onboard answers for as Onboard's, and hands back one it no longer lists", () => {
+    const { directory, changed } = mergeRoster(
+      [
+        here('123', 'Lord L. Bartolome', 'Active', '2026', 'custom'),
+        here('130', 'Typed Here', 'Active', '2026', 'custom'),
+        here('140', 'Left Onboard'),
+      ],
+      [onboard('APG-2026-123', 'Lord L. Bartolome')],
+    );
+    expect(changed).toBe(2);
+    expect(directory.map((p) => [p.employee_no, p.source])).toEqual([
+      ['123', 'onboard'],
+      ['130', 'custom'],
+      ['140', 'custom'],
+    ]);
+  });
+
+  it("does not mark an intern for an older year's finished intern with the same number", () => {
+    const { directory, changed } = mergeRoster(
+      [here('105', 'Narciso Lantoc', 'Active', '2026', 'custom')],
+      [onboard('APG-2025-105', 'Someone Earlier', 'Completed')],
+    );
+    expect(changed).toBe(0);
+    expect(directory[0]).toEqual(here('105', 'Narciso Lantoc', 'Active', '2026', 'custom'));
   });
 
   it('archives an intern Onboard has archived, and does not add a finished intern it never had', () => {

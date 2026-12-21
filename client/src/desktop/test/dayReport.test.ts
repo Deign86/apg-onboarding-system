@@ -5,6 +5,7 @@ import {
   groupByPerson,
   groupCount,
   groupId,
+  isListedGroup,
   joinNames,
   loadDayView,
   matchesFilter,
@@ -13,6 +14,7 @@ import {
   progressMeta,
   saveDayView,
   stepTarget,
+  swapChoices,
   tally,
   totalTarget,
 } from '../../progress/utils/dayReport.ts';
@@ -143,5 +145,28 @@ describe('who a group is', () => {
     const [byName] = groupByPerson([task('GUEST', 'Posting')]);
     expect(groupId(withNo)).toBe('emp:904');
     expect(groupId(byName)).toBe('name:GUEST');
+  });
+});
+
+describe('changing a day to another intern', () => {
+  it("is for an intern the list names (their name follows the list); a typed name is renamed", () => {
+    const listed = new Set(['104', '105']);
+    const [andrea] = groupByPerson([task('ANDREA', 'Look for listings', { employeeNo: ' 104 ' })]);
+    const [guest] = groupByPerson([task('GUEST', 'Posting')]);
+    const [gone] = groupByPerson([task('OLD', 'Posting', { employeeNo: '77' })]);
+    expect(isListedGroup(andrea, listed)).toBe(true);
+    expect(isListedGroup(guest, listed)).toBe(false);
+    expect(isListedGroup(gone, listed)).toBe(false);
+  });
+
+  it('offers the active interns not on that day yet', () => {
+    const groups = groupByPerson([
+      task('ANDREA', 'Look for listings'),
+      task('CARLO', 'Look for listings'),
+      task('JOSE', 'Posting', { day: 22, date: '2026-12-22' }),
+    ]);
+    const andrea = groups[0];
+    expect(swapChoices(andrea, groups, ['ANDREA', 'CARLO', 'JOSE', 'MARIA'])).toEqual(['JOSE', 'MARIA']);
+    expect(swapChoices(andrea, groups, ['ANDREA', 'CARLO'])).toEqual([]);
   });
 });

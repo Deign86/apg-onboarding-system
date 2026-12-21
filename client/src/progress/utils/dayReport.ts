@@ -58,6 +58,32 @@ export function groupId(group: PersonTaskGroup): string {
   return emp ? `emp:${emp}` : `name:${group.person}`;
 }
 
+/**
+ * Whether the intern list names a group's intern: a task of theirs carries an employee number the list has. Their name
+ * then follows the list (the page puts it back), so they change to another intern instead of being renamed.
+ */
+export function isListedGroup(group: PersonTaskGroup, listedEmployeeNos: ReadonlySet<string>): boolean {
+  return group.tasks.some((t) => {
+    const emp = t.employeeNo?.trim().toUpperCase();
+    return Boolean(emp) && listedEmployeeNos.has(emp as string);
+  });
+}
+
+/** Who a group's intern can change to: the active interns not on that day yet (themselves included). */
+export function swapChoices(
+  group: PersonTaskGroup,
+  groups: readonly PersonTaskGroup[],
+  activeInterns: readonly string[]
+): string[] {
+  const onDay = new Set(
+    groups
+      .filter((g) => g.year === group.year && g.month === group.month && g.day === group.day)
+      .map((g) => g.person)
+  );
+  onDay.add(group.person);
+  return activeInterns.filter((p) => !onDay.has(personKey(p)));
+}
+
 /** Each intern's tasks on each day, in the order the tasks come (sort them by day, then name, first). */
 export function groupByPerson(tasks: readonly TaskRecord[]): PersonTaskGroup[] {
   const groups = new Map<string, PersonTaskGroup>();
