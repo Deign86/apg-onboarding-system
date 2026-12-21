@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { LogIn, TriangleAlert, Users } from 'lucide-react';
-import alphaLogo from '../alpha-logo.png';
+import { GatePanel, GateProblem } from '../../components/Gate';
+import { Splash } from '../../components/Splash';
 import {
   choose,
   getState,
@@ -31,51 +32,38 @@ const plainButton =
 const field =
   'w-full min-h-11 rounded-lg border border-[#2A2B30] bg-[#0F1013] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-hidden focus:border-[#E5B85C]';
 
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <main className="apg-dpr-root min-h-dvh bg-[#0F1013] text-zinc-100 flex items-center justify-center p-4">
-      <section aria-labelledby="gate-title" className="w-full max-w-md rounded-2xl border border-[#E5B85C]/45 bg-[#141416] p-6 space-y-4">
-        <img src={alphaLogo} alt="Alpha Premier Group" className="h-10 w-auto" />
-        <h1 id="gate-title" className="font-display text-lg font-bold text-[#E5B85C]">
-          {title}
-        </h1>
-        {children}
-      </section>
-    </main>
-  );
-}
-
-function Problem({ children }: { children: React.ReactNode }) {
-  return (
-    <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
-      {children}
-    </p>
-  );
-}
+/** The classes of the sign-in form: in a gate card (gate.css), or in the small bar over the app (SyncBar). */
+const FORM_LOOK = {
+  gate: { form: 'gate-form', label: 'gate-label', input: 'gate-input', button: 'gate-button', actions: 'gate-actions' },
+  bar: { form: 'space-y-3', label: 'block space-y-1 text-sm text-zinc-300', input: field, button: goldButton, actions: '' },
+};
 
 /** Email and password of the HR account, the same one APG Onboard and APG Certify use. */
-function SignInForm({ onSubmit, label }: { onSubmit: (email: string, password: string) => void; label: string }) {
+function SignInForm({ onSubmit, label, look }: { onSubmit: (email: string, password: string) => void; label: string; look: keyof typeof FORM_LOOK }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const c = FORM_LOOK[look];
   return (
     <form
-      className="space-y-3"
+      className={c.form}
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit(email.trim(), password);
       }}
     >
-      <label className="block space-y-1 text-sm text-zinc-300">
+      <label className={c.label}>
         <span>Email</span>
-        <input className={field} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input className={c.input} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
       </label>
-      <label className="block space-y-1 text-sm text-zinc-300">
+      <label className={c.label}>
         <span>Password</span>
-        <input className={field} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input className={c.input} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
-      <button type="submit" className={goldButton}>
-        <LogIn className="h-4 w-4" aria-hidden /> {label}
-      </button>
+      <div className={c.actions}>
+        <button type="submit" className={c.button}>
+          <LogIn className={look === 'bar' ? 'h-4 w-4' : undefined} aria-hidden /> {label}
+        </button>
+      </div>
     </form>
   );
 }
@@ -98,7 +86,7 @@ function SyncBar() {
       {save.kind === 'sign-in' && (
         <div className="w-72 space-y-2">
           <span>Not saved: your sign-in ran out. Sign in again to save.</span>
-          <SignInForm label="Sign in and save" onSubmit={(email, password) => void signInAgain(email, password)} />
+          <SignInForm look="bar" label="Sign in and save" onSubmit={(email, password) => void signInAgain(email, password)} />
         </div>
       )}
       {save.kind === 'failed' && (
@@ -166,34 +154,35 @@ export function ProgressGate({ children }: { children: React.ReactNode }) {
   }
 
   if (phase.kind === 'checking' || phase.kind === 'opening') {
-    return (
-      <Panel title="Opening the records">
-        <p role="status" className="text-sm text-zinc-300">
-          Opening the Daily Progress Report…
-        </p>
-      </Panel>
-    );
+    return <Splash title="Daily Progress" message={phase.kind === 'checking' ? 'Checking your sign-in…' : 'Opening the records…'} />;
   }
 
   if (phase.kind === 'failed') {
     return (
-      <Panel title="The records did not open">
-        <Problem>{phase.error}</Problem>
-        <button type="button" className={goldButton} onClick={retryOpen}>
-          Try again
-        </button>
-      </Panel>
+      <GatePanel kicker="Daily Progress" title="The records did not open">
+        <GateProblem>{phase.error}</GateProblem>
+        <div className="gate-actions">
+          <button type="button" className="gate-button" onClick={retryOpen}>
+            Try again
+          </button>
+        </div>
+      </GatePanel>
     );
   }
 
   if (phase.kind === 'first-run') {
     return (
-      <Panel title="No records yet">
-        <p className="text-sm text-zinc-300">
-          Start from a backup file of the Daily Progress Report (a .json file), or start with no records. The interns come
-          from {words().internsFrom} either way.
-        </p>
-        {phase.error && <Problem>{phase.error}</Problem>}
+      <GatePanel
+        kicker="Daily Progress"
+        title="No records yet"
+        sub={
+          <>
+            Start from a backup file of the Daily Progress Report (a .json file), or start with no records. The interns come from{' '}
+            {words().internsFrom} either way.
+          </>
+        }
+      >
+        {phase.error && <GateProblem>{phase.error}</GateProblem>}
         <input
           ref={fileInput}
           type="file"
@@ -206,52 +195,61 @@ export function ProgressGate({ children }: { children: React.ReactNode }) {
             if (file) void file.text().then((text) => startRecords(text));
           }}
         />
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={goldButton} onClick={() => fileInput.current?.click()}>
+        <div className="gate-actions">
+          <button type="button" className="gate-button" onClick={() => fileInput.current?.click()}>
             Choose a backup file
           </button>
-          <button type="button" className={plainButton} onClick={() => void startRecords(null)}>
+          <button type="button" className="gate-button is-plain" onClick={() => void startRecords(null)}>
             Start with no records
           </button>
         </div>
-      </Panel>
+      </GatePanel>
     );
   }
 
   if (phase.kind === 'choose') {
     return (
-      <Panel title="Two versions of the records">
-        <p className="text-sm text-zinc-300">
-          This browser has changes that were not saved, and the saved records were changed {byWhom(phase.savedBy, phase.savedAt) || 'elsewhere'}{' '}
-          since. Keep one of them.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={goldButton} onClick={() => void choose('saved')}>
+      <GatePanel
+        kicker="Daily Progress"
+        title="Two versions of the records"
+        sub={
+          <>
+            This browser has changes that were not saved, and the saved records were changed {byWhom(phase.savedBy, phase.savedAt) || 'elsewhere'}{' '}
+            since. Keep one of them.
+          </>
+        }
+      >
+        <div className="gate-actions">
+          <button type="button" className="gate-button" onClick={() => void choose('saved')}>
             Keep the saved records
           </button>
-          <button type="button" className={plainButton} onClick={() => void choose('mine')}>
+          <button type="button" className="gate-button is-plain" onClick={() => void choose('mine')}>
             Keep this browser&apos;s changes
           </button>
         </div>
-      </Panel>
+      </GatePanel>
     );
   }
 
+  const setup = phase.setupRequired ? words().setup : undefined;
   return (
-    <Panel title="APG Daily Progress">
-      {phase.setupRequired && words().setup ? (
-        <p className="text-sm text-zinc-300">
-          {words().setup?.before}
-          <a className="text-[#E5B85C] underline" href={words().setup?.link}>
-            {words().setup?.linkText}
-          </a>
-          {words().setup?.after}
-        </p>
-      ) : (
-        <p className="text-sm text-zinc-300">{words().signIn}</p>
-      )}
-      {phase.error && <Problem>{phase.error}</Problem>}
-      <SignInForm label="Sign in" onSubmit={(email, password) => void signInAndOpen(email, password)} />
-    </Panel>
+    <GatePanel
+      kicker="Daily Progress"
+      title="Sign in"
+      sub={
+        setup ? (
+          <>
+            {setup.before}
+            <a href={setup.link}>{setup.linkText}</a>
+            {setup.after}
+          </>
+        ) : (
+          words().signIn
+        )
+      }
+    >
+      {phase.error && <GateProblem>{phase.error}</GateProblem>}
+      <SignInForm look="gate" label="Sign in" onSubmit={(email, password) => void signInAndOpen(email, password)} />
+    </GatePanel>
   );
 }

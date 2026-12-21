@@ -1,0 +1,100 @@
+/* The desktop app's chooser (Shell.tsx › Systems), in the Alpha Premier look of DESIGN.md that APG Onboard and
+   APG Certify use: warm black, gold as the one accent, Poppins with Orbitron for headings. APG Daily Progress, opened
+   every day, leads; Onboard and Certify sit beside it. Every class starts with launcher- so nothing reaches Daily
+   Progress, which this page also shows. Its fonts are in fonts.css. */
+
+.launcher {
+  --launcher-gold: #c6a254;
+  --launcher-gold-bright: #e1c477;
+  --launcher-ink: #f6f2e9;
+  --launcher-muted: #aaa79e;
+  --launcher-edge: rgba(198, 162, 84, .2);
+  --launcher-ease: cubic-bezier(.2, .7, .2, 1);
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  color: var(--launcher-ink);
+  font-family: 'Poppins', 'Segoe UI', sans-serif;
+  font-size: 16px;
+  background: #090a09;
+  color-scheme: dark;
+}
+
+/* The bar: the brand, and who is signed in. */
+.launcher-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 32px; border-bottom: 1px solid #1f1d17; }
+.launcher-brand { display: flex; align-items: center; gap: 12px; font-family: 'Orbitron', sans-serif; font-size: 13px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
+.launcher-brand img { width: 32px; height: 32px; }
+.launcher-account { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 14px; font-weight: 500; }
+.launcher-initials { display: grid; flex: none; place-items: center; width: 32px; height: 32px; color: var(--launcher-gold-bright); font-size: 12px; font-weight: 600; background: #1d1c17; border: 1px solid #3a3426; border-radius: 50%; }
+.launcher-signout { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin-left: 4px; padding: 0 12px; color: var(--launcher-muted); font: 500 13px 'Poppins', 'Segoe UI', sans-serif; background: transparent; border: 1px solid #2a271e; border-radius: 8px; cursor: pointer; transition: color 160ms ease-out, border-color 160ms ease-out; }
+.launcher-signout:hover { color: var(--launcher-ink); border-color: #66532d; }
+.launcher-signout:focus-visible { outline: 2px solid var(--launcher-gold-bright); outline-offset: 2px; }
+.launcher-signout svg { width: 15px; height: 15px; }
+
+/* The heading, centred over the tiles. More room below than above sets the block a little above the middle, where it
+   looks centred (the large Daily Progress tile already weighs the left). */
+.launcher-main { display: flex; flex: 1; align-items: center; justify-content: center; padding: 32px 32px 72px; }
+.launcher-heading { text-align: center; }
+.launcher-content { display: flex; flex-direction: column; gap: 28px; width: 100%; max-width: 1160px; animation: launcher-in 420ms var(--launcher-ease) backwards; }
+.launcher-kicker { color: var(--launcher-gold); font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
+.launcher h1 { margin: 6px 0 0; font-family: 'Orbitron', sans-serif; font-size: 30px; font-weight: 600; line-height: 1.25; letter-spacing: .02em; }
+.launcher-sub { margin: 8px 0 0; color: var(--launcher-muted); font-size: 15px; }
+
+/* The systems: Daily Progress large on the left, Onboard and Certify stacked on the right. Each tile is one link. */
+.launcher-grid { display: flex; flex-wrap: wrap; align-items: stretch; gap: 20px; }
+.launcher-side { display: flex; flex: 2 1 300px; flex-direction: column; gap: 20px; min-width: 0; }
+.launcher-tile { display: flex; flex: 1; flex-direction: column; gap: 14px; box-sizing: border-box; padding: 24px 26px; color: inherit; text-decoration: none; background: linear-gradient(180deg, #171612, #10100d); border: 1px solid var(--launcher-edge); border-radius: 16px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 20px 50px rgba(0, 0, 0, .4); transition: transform 200ms var(--launcher-ease), border-color 200ms ease-out, box-shadow 200ms ease-out; }
+.launcher-tile:is(:hover, :focus-visible) { transform: translateY(-3px); border-color: rgba(198, 162, 84, .7); box-shadow: 0 22px 50px rgba(0, 0, 0, .55), 0 0 0 1px rgba(198, 162, 84, .22), 0 0 60px rgba(198, 162, 84, .08); }
+.launcher-tile:focus-visible { outline: 2px solid var(--launcher-gold-bright); outline-offset: 3px; }
+.launcher-featured { flex: 3 1 480px; gap: 22px; min-width: 0; padding: 34px; background: radial-gradient(90% 110% at 0% 0%, rgba(198, 162, 84, .16), transparent 60%), linear-gradient(180deg, #1b1a15, #10100d); border-color: rgba(198, 162, 84, .3); border-radius: 18px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 28px 70px rgba(0, 0, 0, .5); }
+
+.launcher-head { display: flex; align-items: center; gap: 16px; }
+.launcher-head img { flex: none; width: 52px; height: 52px; border-radius: 13px; box-shadow: 0 8px 22px rgba(0, 0, 0, .45), 0 0 0 1px rgba(198, 162, 84, .18); }
+.launcher-featured .launcher-head { gap: 20px; }
+.launcher-featured .launcher-head img { width: 76px; height: 76px; border-radius: 18px; }
+.launcher-head-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.launcher-date { color: var(--launcher-gold-bright); font-size: 13px; font-weight: 600; }
+.launcher-name { font-family: 'Orbitron', sans-serif; font-size: 18px; font-weight: 700; line-height: 1.15; letter-spacing: .04em; text-transform: uppercase; }
+.launcher-featured .launcher-name { font-size: 28px; }
+.launcher-text { color: var(--launcher-muted); font-size: 14px; line-height: 1.55; }
+.launcher-featured .launcher-text { max-width: 520px; font-size: 15px; line-height: 1.6; }
+
+.launcher-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 20px 0 0; list-style: none; border-top: 1px solid rgba(198, 162, 84, .14); }
+.launcher-points li { display: flex; flex-direction: column; gap: 10px; color: #d6d2c7; font-size: 13px; line-height: 1.45; }
+.launcher-point-icon { display: grid; place-items: center; width: 30px; height: 30px; color: var(--launcher-gold-bright); background: rgba(198, 162, 84, .1); border: 1px solid rgba(198, 162, 84, .22); border-radius: 9px; }
+.launcher-point-icon svg { width: 15px; height: 15px; }
+
+.launcher-cta { display: inline-flex; align-self: flex-start; align-items: center; gap: 10px; min-height: 46px; margin-top: auto; padding: 0 22px; color: #17150f; font-size: 15px; font-weight: 600; background: var(--launcher-gold); border-radius: 10px; transition: background-color 200ms ease-out; }
+.launcher-cta svg { width: 16px; height: 16px; }
+.launcher-featured:is(:hover, :focus-visible) .launcher-cta { background: var(--launcher-gold-bright); }
+.launcher-more { display: inline-flex; align-items: center; gap: 8px; margin-top: auto; color: var(--launcher-gold-bright); font-size: 14px; font-weight: 600; transition: color 200ms ease-out; }
+.launcher-more svg { width: 15px; height: 15px; transition: transform 200ms var(--launcher-ease); }
+.launcher-tile:is(:hover, :focus-visible) .launcher-more { color: var(--launcher-ink); }
+.launcher-tile:is(:hover, :focus-visible) .launcher-more svg { transform: translateX(3px); }
+
+@keyframes launcher-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* A short window (the app's least is 900 × 600): less air, so the tiles fit without scrolling. */
+@media (max-height: 760px) {
+  .launcher-main { padding: 16px 32px 28px; }
+  .launcher-content { gap: 18px; }
+  .launcher h1 { font-size: 26px; }
+  .launcher-featured { gap: 18px; padding: 26px 28px; }
+  .launcher-featured .launcher-head img { width: 64px; height: 64px; border-radius: 16px; }
+  .launcher-featured .launcher-name { font-size: 24px; }
+  .launcher-side { gap: 16px; }
+  .launcher-side .launcher-tile { gap: 10px; padding: 18px 22px; }
+  .launcher-side .launcher-head img { width: 44px; height: 44px; border-radius: 11px; }
+}
+
+@media (max-width: 720px) {
+  .launcher-bar, .launcher-main { padding-inline: 18px; }
+  .launcher-points { grid-template-columns: minmax(0, 1fr); }
+  .launcher-featured .launcher-name { font-size: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launcher-content { animation: none; }
+  .launcher-tile, .launcher-cta, .launcher-more, .launcher-more svg, .launcher-signout { transition: none; }
+  .launcher-tile:is(:hover, :focus-visible), .launcher-tile:is(:hover, :focus-visible) .launcher-more svg { transform: none; }
+}
