@@ -372,6 +372,32 @@
   font-weight: 600;
 }
 
+/* Change to another intern: the box where the name was, the interns not on the day under it. */
+.dpr-swap {
+  position: relative;
+  display: flex;
+}
+
+.dpr-swap-list {
+  width: max(220px, 100%);
+  max-height: 264px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dpr-swap-list .dpr-mi.on {
+  color: #f6f2e9;
+  background: #26241c;
+}
+
+.dpr-swap-none {
+  margin: 0;
+  padding: 8px 10px;
+  color: #8f8b82;
+  font-size: 12.5px;
+  white-space: normal;
+}
+
 .dpr-bar {
   height: 4px;
   overflow: hidden;

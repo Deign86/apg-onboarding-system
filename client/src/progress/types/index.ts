@@ -9,7 +9,8 @@ export interface InternProfile {
   role: string;
   status: InternStatus;
   user_id?: string;
-  source?: 'apbackup' | 'legacy' | 'custom';
+  /** 'onboard': APG Onboard lists them, so their full name, role and APG ID follow Onboard (roster.ts › mergeRoster). */
+  source?: 'apbackup' | 'legacy' | 'custom' | 'onboard';
 }
 
 export interface TaskRecord {

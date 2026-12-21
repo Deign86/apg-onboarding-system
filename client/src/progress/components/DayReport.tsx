@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowLeftRight,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -33,15 +34,18 @@ import {
   groupCount,
   groupId,
   initialOf,
+  isListedGroup,
   joinNames,
   loadDayView,
   matchesFilter,
   matchesSearch,
+  personKey,
   progressFlag,
   progressMeta,
   saveDayView,
   statusOf,
   stepTarget,
+  swapChoices,
   tally,
   totalTarget,
 } from '../utils/dayReport';
@@ -78,6 +82,13 @@ export interface DayReportProps {
   /** Manage interns and Add intern present, at the toolbar's end. */
   toolbarEnd: React.ReactNode;
   onAddIntern: () => void;
+  /** The active interns' names, as tasks carry them: what "Change to another intern" offers. */
+  internChoices: string[];
+  /**
+   * The employee numbers on the intern list. An intern whose tasks carry one has their name from the list (APG
+   * Onboard's), so they change to another intern instead of being renamed.
+   */
+  listedEmployeeNos: ReadonlySet<string>;
   /** A day picked from the month's sheet (its intern opens in One intern). */
   onPickDay: (day: number) => void;
   editingId: string | null;
@@ -264,6 +275,83 @@ const Menu: React.FC<{
   );
 };
 
+/**
+ * Who a day's tasks belong to, changed to another intern on the list: typed to narrow the list, then picked with the
+ * arrows and Enter, or clicked. Escape, or leaving the box, keeps them as they were.
+ */
+const InternSwap: React.FC<{
+  name: string;
+  choices: string[];
+  onPick: (person: string) => void;
+  onCancel: () => void;
+}> = ({ name, choices, onPick, onCancel }) => {
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const listId = useId();
+  const q = query.trim().toLowerCase();
+  const matches = choices.filter((p) => !q || displayName(p).toLowerCase().includes(q));
+  const at = Math.min(active, Math.max(0, matches.length - 1));
+
+  return (
+    <div className="dpr-swap">
+      <input
+        className="dpr-rename"
+        autoFocus
+        value={query}
+        role="combobox"
+        aria-expanded="true"
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={matches.length > 0 ? `${listId}-${at}` : undefined}
+        aria-label={`Change ${name} to another intern`}
+        placeholder="Change to…"
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setActive(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (matches.length === 0) return;
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            setActive((at + step + matches.length) % matches.length);
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (matches[at]) onPick(matches[at]);
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            onCancel();
+          }
+        }}
+        onBlur={onCancel}
+      />
+      <div className="dpr-menu dpr-menu--start dpr-swap-list" id={listId} role="listbox" aria-label="Interns">
+        {matches.length === 0 ? (
+          <p className="dpr-swap-none">
+            {choices.length === 0 ? 'Every other intern is already on this day.' : `No intern matches “${query.trim()}”.`}
+          </p>
+        ) : (
+          matches.map((p, i) => (
+            <div
+              key={p}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === at}
+              className={`dpr-mi${i === at ? ' on' : ''}`}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => onPick(p)}
+            >
+              {displayName(p)}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+};
+
 /** What the rows, headers and add boxes share: the editing in progress and the page's handlers. */
 interface DayCtx {
   props: DayReportProps;
@@ -283,6 +371,13 @@ interface DayCtx {
   renamingKey: string | null;
   setRenamingKey: (key: string | null) => void;
   commitRename: (group: PersonTaskGroup, value: string) => void;
+  /** Whether the intern list names this intern (their tasks carry an employee number it has). */
+  isListed: (group: PersonTaskGroup) => boolean;
+  changingKey: string | null;
+  setChangingKey: (key: string | null) => void;
+  /** The active interns not on the group's day yet. */
+  swapChoices: (group: PersonTaskGroup) => string[];
+  commitSwap: (group: PersonTaskGroup, person: string) => void;
   stepCount: (group: PersonTaskGroup, field: CountField, delta: number) => void;
   setCount: (group: PersonTaskGroup, field: CountField, total: number) => void;
 }
@@ -342,9 +437,20 @@ const InternHeader: React.FC<{
   const name = displayName(group.person);
   const flag = progressFlag(t);
   const renaming = c.renamingKey === group.groupKey;
+  const changing = c.changingKey === group.groupKey;
+  const listed = c.isListed(group);
 
   let title: React.ReactNode;
-  if (renaming) {
+  if (changing) {
+    title = (
+      <InternSwap
+        name={name}
+        choices={c.swapChoices(group)}
+        onPick={(person) => c.commitSwap(group, person)}
+        onCancel={() => c.setChangingKey(null)}
+      />
+    );
+  } else if (renaming) {
     title = (
       <input
         className="dpr-rename"
@@ -402,16 +508,28 @@ const InternHeader: React.FC<{
         content={<MoreHorizontal aria-hidden />}
         align="end"
         items={[
-          {
-            key: 'rename',
-            label: (
-              <>
-                <Pencil aria-hidden />
-                Rename
-              </>
-            ),
-            onSelect: () => c.setRenamingKey(group.groupKey),
-          },
+          // A name from the intern list follows the list, so a rename would not hold: they change intern instead.
+          listed
+            ? {
+                key: 'change',
+                label: (
+                  <>
+                    <ArrowLeftRight aria-hidden />
+                    Change to another intern
+                  </>
+                ),
+                onSelect: () => c.setChangingKey(group.groupKey),
+              }
+            : {
+                key: 'rename',
+                label: (
+                  <>
+                    <Pencil aria-hidden />
+                    Rename
+                  </>
+                ),
+                onSelect: () => c.setRenamingKey(group.groupKey),
+              },
           {
             key: 'remove',
             tone: 'danger',
@@ -803,6 +921,7 @@ export const DayReport: React.FC<DayReportProps> = (props) => {
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [focusId, setFocusId] = useState<string | null>(null);
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
+  const [changingKey, setChangingKey] = useState<string | null>(null);
   const [itemKey, setItemKey] = useState<string | null>(null);
   const [itemTextValue, setItemText] = useState('');
   const [pendingGroup, setPendingGroup] = useState<PersonTaskGroup | null>(null);
@@ -834,10 +953,12 @@ export const DayReport: React.FC<DayReportProps> = (props) => {
   );
 
   const rail = shown.filter((s) => s.searchHit);
-  // The intern chosen (by groupId, so a rename keeps them); else the one shown last; else the first.
+  // The intern chosen (by groupId, so a rename keeps them, or by the name they were just renamed or changed to); else
+  // the one shown last; else the first.
   const lastShown = useRef<string | null>(null);
   const current =
     rail.find((s) => groupId(s.group) === focusId) ??
+    rail.find((s) => `name:${s.group.person}` === focusId) ??
     rail.find((s) => groupId(s.group) === lastShown.current) ??
     rail[0] ??
     null;
@@ -986,8 +1107,19 @@ export const DayReport: React.FC<DayReportProps> = (props) => {
       const nextName = value.trim().toUpperCase();
       if (!nextName || nextName === group.person) return;
       props.onRename(group.person, nextName, group.day);
-      // Known by name only: follow the new name.
-      if (current?.group === group && groupId(group).startsWith('name:')) setFocusId(`name:${nextName}`);
+      // Follow them under the new name.
+      if (current?.group === group) setFocusId(`name:${nextName}`);
+    },
+    isListed: (group) => isListedGroup(group, props.listedEmployeeNos),
+    changingKey,
+    setChangingKey,
+    swapChoices: (group) => swapChoices(group, groups, props.internChoices),
+    commitSwap: (group, person) => {
+      setChangingKey(null);
+      const nextName = personKey(person);
+      if (!nextName || nextName === group.person) return;
+      props.onRename(group.person, nextName, group.day);
+      if (current?.group === group) setFocusId(`name:${nextName}`);
     },
     stepCount: (group, field, delta) => {
       const id = stepTarget(group, field, delta);
