@@ -3,14 +3,13 @@ import {
   Bold,
   Check,
   ChevronDown,
-  ClipboardCheck,
   Download,
   FileText,
   Plus,
   RotateCcw,
   Save,
+  Search,
   Trash2,
-  X,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -40,6 +39,7 @@ import {
   parseInternApgId,
 } from '../data/internDirectory';
 import { compileInternTurnover } from '../utils/turnoverCompiler';
+import { ConfirmDialog, Dialog } from './Dialog';
 import {
   loadInternTurnovers,
   queryTasksByInternHistory,
@@ -296,7 +296,7 @@ const RichJobTaskEditor: React.FC<RichJobTaskEditorProps> = ({
       {isEmpty && placeholder && (
         <div
           aria-hidden="true"
-          className="pointer-events-none select-none absolute inset-0 px-1.5 py-1 text-[13px] sm:text-sm leading-relaxed text-zinc-500"
+          className="pointer-events-none select-none absolute inset-0 px-1.5 py-1 text-[13px] sm:text-sm leading-relaxed text-[#8f8b82]"
         >
           {placeholder}
         </div>
@@ -311,10 +311,10 @@ const RichJobTaskEditor: React.FC<RichJobTaskEditorProps> = ({
           }}
           title="Bold selected text (Ctrl+B)"
           aria-label="Toggle bold text"
-          className={`absolute -top-2.5 -right-1 z-10 inline-flex items-center justify-center w-6 h-6 rounded-md border text-[11px] font-bold shadow-xs transition-colors cursor-pointer ${
+          className={`absolute -top-2.5 -right-1 z-10 inline-flex items-center justify-center w-6 h-6 rounded-md border text-xs font-bold shadow-xs transition-colors cursor-pointer ${
             isBoldActive
-              ? 'bg-[#E5B85C] text-zinc-950 border-[#E5B85C]'
-              : 'bg-[#1B1C20] text-zinc-200 border-[#2A2B30] hover:bg-[#25262C] hover:border-[#E5B85C]'
+              ? 'bg-[#c6a254] text-[#11100c] border-[#c6a254]'
+              : 'bg-[#151613] text-[#e8e4da] border-[#2c2920] hover:bg-[#221f18] hover:border-[#c6a254]'
           }`}
         >
           <Bold className="w-3 h-3 stroke-[2.5]" />
@@ -348,7 +348,7 @@ const RichJobTaskEditor: React.FC<RichJobTaskEditorProps> = ({
         onMouseUp={refreshBoldState}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
-        className="w-full min-h-[28px] px-1.5 py-1 -mx-1.5 rounded-md text-[13px] sm:text-sm leading-relaxed text-zinc-100 text-justify whitespace-pre-wrap break-words hover:bg-[#1B1C20] focus:bg-[#1B1C20] focus:outline-hidden focus:ring-1 focus:ring-[#E5B85C] transition-colors"
+        className="w-full min-h-[28px] px-1.5 py-1 -mx-1.5 rounded-md text-[13px] sm:text-sm leading-relaxed text-[#f6f2e9] text-justify whitespace-pre-wrap break-words hover:bg-[#151613] focus:bg-[#151613] focus:outline-hidden focus:ring-1 focus:ring-[#c6a254] transition-colors"
       />
     </div>
   );
@@ -395,7 +395,7 @@ const CenteredAutoGrow: React.FC<CenteredAutoGrowProps> = ({
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
       onInput={syncHeight}
-      className="w-full overflow-hidden resize-none bg-transparent text-center text-[13px] sm:text-sm font-medium leading-relaxed text-zinc-100 rounded-md px-2 py-1 hover:bg-[#1B1C20] focus:bg-[#1B1C20] focus:outline-hidden focus:ring-1 focus:ring-[#E5B85C] placeholder:text-zinc-500 print:placeholder:text-transparent transition-colors"
+      className="w-full overflow-hidden resize-none bg-transparent text-center text-[13px] sm:text-sm font-medium leading-relaxed text-[#f6f2e9] rounded-md px-2 py-1 hover:bg-[#151613] focus:bg-[#151613] focus:outline-hidden focus:ring-1 focus:ring-[#c6a254] placeholder:text-[#8f8b82] print:placeholder:text-transparent transition-colors"
     />
   );
 };
@@ -600,6 +600,7 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
   const [isTypingInternSearch, setIsTypingInternSearch] = useState<boolean>(false);
   const internDropdownRef = useRef<HTMLDivElement | null>(null);
   const internInputRef = useRef<HTMLInputElement | null>(null);
+  const internToggleRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!isInternDropdownOpen) return;
@@ -691,18 +692,9 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const [confirmRecompile, setConfirmRecompile] = useState<boolean>(false);
+  const [confirmDiscard, setConfirmDiscard] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<'docx' | 'pdf' | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
 
   const compiledMeta = useMemo(() => {
     if (!isOpen || !selectedIntern) return null;
@@ -1266,520 +1258,401 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
 
   if (!isOpen) return null;
 
+  // Closing drops what isn't saved: ask first, as APG Onboard's forms do.
+  const requestClose = () => {
+    if (hasUnsavedChanges) setConfirmDiscard(true);
+    else onClose();
+  };
+
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm overscroll-contain flex items-center justify-center p-1.5 sm:p-2.5"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="intern-turnover-modal-title"
+    <Dialog
+      title="Intern turnover"
+      description="The work an intern hands over, built from the tasks they logged. Change it, save it, then download it."
+      size="full"
+      onClose={requestClose}
+      bodyClassName="is-split"
+      initialFocus={selectedIntern ? '#turnover-full-name' : undefined}
+      escapeBlocked={isInternDropdownOpen}
+      footerStart={
+        <span className="truncate">
+          <strong>{selectedIntern || '—'}</strong> · {compiledMeta?.dateRangeLabel || 'No logs'} · {rows.length} task
+          {rows.length === 1 ? '' : 's'}
+        </span>
+      }
+      footer={
+        <>
+          <button type="button" className="dpr-btn dpr-btn-outline" onClick={requestClose}>
+            Close
+          </button>
+          <button
+            type="button"
+            className="dpr-btn dpr-btn-outline"
+            onClick={handleSaveTurnover}
+            disabled={!selectedIntern}
+          >
+            {saveFeedback === 'Turnover saved' ? <Check aria-hidden /> : <Save aria-hidden />}
+            {saveFeedback === 'Turnover saved' ? 'Saved' : 'Save turnover'}
+          </button>
+          <button
+            type="button"
+            className="dpr-btn dpr-btn-outline"
+            onClick={handleDownloadDocx}
+            disabled={!selectedIntern || isExporting !== null}
+          >
+            <FileText aria-hidden />
+            {isExporting === 'docx' ? 'Making the file…' : 'Download Word'}
+          </button>
+          <button
+            type="button"
+            className="dpr-btn dpr-btn-primary"
+            onClick={handleDownloadPdf}
+            disabled={!selectedIntern || isExporting !== null}
+          >
+            <Download aria-hidden />
+            {isExporting === 'pdf' ? 'Making the file…' : 'Download PDF'}
+          </button>
+        </>
+      }
     >
-      <div className="rounded-[16px] border border-[#E5B85C]/45 bg-[#1B1C20] p-[3px] shadow-[0_24px_64px_rgba(0,0,0,0.75)] max-w-5xl w-full text-zinc-100">
-        <div className="bg-[#141416] rounded-[13px] overflow-hidden flex flex-col max-h-[96dvh] sm:max-h-[94vh]">
-          <div className="h-[3px] w-full bg-gradient-to-r from-[#8A640D] via-[#E5B85C] to-[#8A640D] shrink-0" />
-
-          <div className="px-3 sm:px-4 py-2 bg-[#0F1013] border-b border-[#E5B85C]/45 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-6 h-6 rounded-md bg-gradient-to-br from-[#F7E192] to-[#C29720] text-zinc-950 flex items-center justify-center shrink-0">
-                <ClipboardCheck className="w-3.5 h-3.5 stroke-[2.25]" />
-              </div>
-              <span
-                id="intern-turnover-modal-title"
-                className="font-tech font-bold text-[11px] sm:text-xs tracking-wider text-[#E5B85C] uppercase truncate"
+      <div className="dpr-panel">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] gap-3 items-end">
+          <div ref={internDropdownRef} className="dpr-f relative">
+            <label htmlFor="modal-turnover-intern" className="dpr-f-l">
+              Intern
+            </label>
+            <div className="dpr-in dpr-combo" data-open={isInternDropdownOpen || undefined}>
+              <Search aria-hidden />
+              <input
+                ref={internInputRef}
+                id="modal-turnover-intern"
+                type="text"
+                role="combobox"
+                aria-expanded={isInternDropdownOpen}
+                aria-controls="modal-turnover-intern-list"
+                autoComplete="off"
+                value={isTypingInternSearch ? internSearchQuery : selectedIntern}
+                onFocus={(e) => {
+                  setIsInternDropdownOpen(true);
+                  e.currentTarget.select();
+                }}
+                onClick={(e) => {
+                  setIsInternDropdownOpen(true);
+                  e.currentTarget.select();
+                }}
+                onChange={(e) => {
+                  setIsTypingInternSearch(true);
+                  setInternSearchQuery(e.target.value);
+                  setIsInternDropdownOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (filteredActiveInterns.length > 0) {
+                      const chosen = filteredActiveInterns[0];
+                      setSelectedIntern(chosen);
+                      setIsInternDropdownOpen(false);
+                      setIsTypingInternSearch(false);
+                      setInternSearchQuery('');
+                    }
+                  }
+                }}
+                placeholder="Pick an intern, or type a name or Emp. No."
+              />
+              <button
+                ref={internToggleRef}
+                type="button"
+                className="dpr-icon-btn"
+                onClick={() => {
+                  setIsInternDropdownOpen((prev) => {
+                    const next = !prev;
+                    if (!next) {
+                      setIsTypingInternSearch(false);
+                      setInternSearchQuery('');
+                    }
+                    return next;
+                  });
+                }}
+                title="Show the active interns"
+                aria-label="Show the active interns"
               >
-                INTERN TURNOVER DOCUMENT
-              </span>
+                <ChevronDown
+                  aria-hidden
+                  className={`transition-transform duration-150 ${isInternDropdownOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-zinc-400 hover:text-white cursor-pointer transition-colors shrink-0 ml-2"
-              title="Close"
-              aria-label="Close Intern Turnover Document modal"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
 
-          <div className="px-2.5 sm:px-4 py-2 flex flex-col gap-1.5 text-xs overflow-hidden flex-1">
-            <div className="relative z-20 bg-[#1B1C20] border border-[#2A2B30] rounded-xl px-2.5 py-2 space-y-1.5 shrink-0">
-              <div className="flex flex-col md:flex-row md:flex-wrap items-stretch md:items-end justify-between gap-1.5 sm:gap-2">
-                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-end gap-1.5 sm:gap-2 flex-1 min-w-0">
-                  <div
-                    ref={internDropdownRef}
-                    className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-xs space-y-0.5"
-                  >
-                    <label
-                      htmlFor="modal-turnover-intern"
-                      className="block font-tech text-[9px] leading-tight font-bold uppercase tracking-wider text-zinc-400"
-                    >
-                      Intern Name
-                    </label>
-                    <div
-                      className={`flex items-stretch h-7 rounded-md border bg-[#141416] overflow-hidden transition-colors ${
-                        isInternDropdownOpen
-                          ? 'border-[#E5B85C] ring-2 ring-[#E5B85C]/20'
-                          : 'border-[#2A2B30] hover:border-[#E5B85C]'
-                      }`}
-                    >
-                      <input
-                        ref={internInputRef}
-                        id="modal-turnover-intern"
-                        type="text"
-                        autoComplete="off"
-                        value={isTypingInternSearch ? internSearchQuery : selectedIntern}
-                        onFocus={(e) => {
-                          setIsInternDropdownOpen(true);
-                          e.currentTarget.select();
-                        }}
-                        onClick={(e) => {
-                          setIsInternDropdownOpen(true);
-                          e.currentTarget.select();
-                        }}
-                        onChange={(e) => {
-                          setIsTypingInternSearch(true);
-                          setInternSearchQuery(e.target.value);
-                          setIsInternDropdownOpen(true);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            if (filteredActiveInterns.length > 0) {
-                              const chosen = filteredActiveInterns[0];
-                              setSelectedIntern(chosen);
-                              setIsInternDropdownOpen(false);
-                              setIsTypingInternSearch(false);
-                              setInternSearchQuery('');
-                              internInputRef.current?.blur();
-                            }
-                          }
-                        }}
-                        placeholder="Select intern or type name / Emp. No...."
-                        className="flex-1 min-w-0 px-2.5 py-1 bg-transparent text-xs font-bold uppercase text-zinc-100 placeholder:normal-case placeholder:font-medium placeholder:text-zinc-500 focus:outline-hidden"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsInternDropdownOpen((prev) => {
-                            const next = !prev;
-                            if (!next) {
-                              setIsTypingInternSearch(false);
-                              setInternSearchQuery('');
-                            }
-                            return next;
-                          });
-                        }}
-                        className="px-2 flex items-center justify-center border-l border-[#2A2B30] bg-[#18191D] hover:bg-[#232429] text-zinc-400 hover:text-[#E5B85C] transition-colors cursor-pointer shrink-0"
-                        title="Browse active interns"
-                        aria-label="Toggle active interns dropdown"
-                      >
-                        <ChevronDown
-                          className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                            isInternDropdownOpen ? 'rotate-180 text-[#E5B85C]' : ''
-                          }`}
-                        />
-                      </button>
-                    </div>
-
-                    {isInternDropdownOpen && (
-                      <div className="absolute left-0 right-0 top-full mt-1 z-40 rounded-xl border border-[#E5B85C]/45 bg-[#141416] shadow-[0_18px_46px_rgba(0,0,0,0.75)] overflow-hidden">
-                        <div className="px-3 py-1.5 bg-[#1A1B1F] border-b border-[#2A2B30] flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                          <span>Active Interns ({filteredActiveInterns.length})</span>
-                          <span>Click or press Enter</span>
-                        </div>
-                        <div className="max-h-56 overflow-y-auto p-1.5 space-y-1">
-                          {filteredActiveInterns.length > 0 ? (
-                            filteredActiveInterns.map((name) => {
-                              const profile = findInternProfile(internDirectory, name);
-                              const empNo = (
-                                profile?.employee_no ||
-                                employeeNumbers[name] ||
-                                ''
-                              ).trim();
-                              const formattedEmp = empNo
-                                ? formatInternApgId(parseInternApgId(profile).year, empNo)
-                                : '';
-                              const isSaved = Boolean(
-                                findSavedTurnoverForIntern(savedTurnovers, name)
-                              );
-                              const isCurrent = name === selectedIntern;
-
-                              return (
-                                <button
-                                  key={name}
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedIntern(name);
-                                    setIsInternDropdownOpen(false);
-                                    setIsTypingInternSearch(false);
-                                    setInternSearchQuery('');
-                                  }}
-                                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${
-                                    isCurrent
-                                      ? 'bg-[#E5B85C]/15 border border-[#E5B85C]/50 text-[#F5DC86] font-bold'
-                                      : 'hover:bg-[#1E1F25] text-zinc-200 border border-transparent'
-                                  }`}
-                                >
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-1.5">
-                                      <span className="font-bold uppercase text-zinc-100 truncate">
-                                        {name}
-                                      </span>
-                                      {isSaved && (
-                                        <span className="px-1.5 py-0.2 rounded bg-emerald-950/60 border border-emerald-500/40 text-[9px] font-bold text-emerald-300 uppercase shrink-0">
-                                          Saved
-                                        </span>
-                                      )}
-                                    </div>
-                                    {profile?.full_name && (
-                                      <div className="text-[10px] text-zinc-400 font-normal truncate">
-                                        {profile.full_name}
-                                      </div>
-                                    )}
-                                  </div>
-                                  {formattedEmp && (
-                                    <span className="px-1.5 py-0.5 rounded bg-[#1B1C20] border border-[#2A2B30] font-mono font-bold text-[10px] text-[#E5B85C] shrink-0">
-                                      {formattedEmp}
-                                    </span>
-                                  )}
-                                </button>
-                              );
-                            })
-                          ) : (
-                            <div className="py-6 px-3 text-center text-xs text-zinc-500">
-                              No active intern matches &ldquo;{internSearchQuery}&rdquo;.
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {confirmRecompile ? (
-                      <div className="w-full sm:w-auto h-7 flex flex-wrap items-center justify-between sm:justify-start gap-2 px-2 py-0.5 rounded-md bg-[#141416] border border-[#E5B85C]/45">
-                        <span className="text-[11px] text-zinc-200 font-semibold">
-                          Reset edits from logs?
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={handleRecompileFromLogs}
-                            className="px-2 py-0.5 text-[10px] font-bold text-zinc-950 bg-[#E5B85C] hover:brightness-105 rounded cursor-pointer transition-colors"
-                          >
-                            Confirm
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmRecompile(false)}
-                            className="px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400 hover:text-white cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (activeSavedDoc || hasUnsavedChanges) {
-                            setConfirmRecompile(true);
-                          } else {
-                            handleRecompileFromLogs();
-                          }
-                        }}
-                        disabled={!selectedIntern}
-                        className="w-full sm:w-auto h-7 inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-[11px] font-bold bg-gradient-to-b from-[#E5B85C] via-[#CCA43B] to-[#B5891C] hover:brightness-105 disabled:opacity-45 text-zinc-950 rounded-md transition-all shadow-xs ring-1 ring-[#E5B85C]/40 whitespace-nowrap cursor-pointer"
-                        title="Re-scan all daily progress logs and rebuild major handover responsibilities"
-                      >
-                        <RotateCcw className="w-3 h-3 text-zinc-950 shrink-0 stroke-[2.25]" />
-                        <span>Re-compile from Logs</span>
-                      </button>
-                    )}
-                  </div>
+            {isInternDropdownOpen && (
+              <div className="dpr-pop dpr-pop--fill" id="modal-turnover-intern-list" role="listbox" aria-label="Active interns">
+                <div className="dpr-pop-h">
+                  <span>
+                    Active interns <span className="tabular-nums">{filteredActiveInterns.length}</span>
+                  </span>
+                  <span>Enter picks the first</span>
                 </div>
+                <div className="dpr-opts">
+                  {filteredActiveInterns.length > 0 ? (
+                    filteredActiveInterns.map((name) => {
+                      const profile = findInternProfile(internDirectory, name);
+                      const empNo = (profile?.employee_no || employeeNumbers[name] || '').trim();
+                      const formattedEmp = empNo ? formatInternApgId(parseInternApgId(profile).year, empNo) : '';
+                      const isSaved = Boolean(findSavedTurnoverForIntern(savedTurnovers, name));
+                      const isCurrent = name === selectedIntern;
 
-                {compiledMeta && (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-400 tabular-nums pb-0.5">
-                    <span className="font-semibold text-zinc-200">{compiledMeta.dateRangeLabel}</span>
-                    <span className="text-zinc-600" aria-hidden="true">
-                      •
-                    </span>
-                    <span>{compiledMeta.totalLogsScanned} logs scanned</span>
-                    <span className="text-zinc-600" aria-hidden="true">
-                      •
-                    </span>
-                    {hasUnsavedChanges ? (
-                      <span className="font-bold text-[#E5B85C]">Unsaved changes</span>
-                    ) : activeSavedDoc ? (
-                      <span className="font-semibold text-emerald-400">
-                        Saved {formatSavedTimestamp(activeSavedDoc.updatedAt)}
-                      </span>
-                    ) : (
-                      <span className="text-zinc-400">Auto-compiled</span>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {selectedIntern && (
-                <div className="pt-1.5 border-t border-[#2A2B30]/90 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]">
-                  <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
-                    <span className="font-tech text-[9px] font-bold uppercase tracking-wider text-zinc-400 shrink-0">
-                      Full Name:
-                    </span>
-                    <input
-                      type="text"
-                      value={fullName}
-                      onChange={(e) => {
-                        setFullName(e.target.value);
-                        markDirty();
-                      }}
-                      placeholder="Intern's Full Name"
-                      aria-label="Intern's Full Name"
-                      className="min-w-[160px] sm:min-w-[210px] font-display text-xs font-bold text-zinc-100 bg-[#141416]/70 hover:bg-[#141416] focus:bg-[#141416] border border-transparent hover:border-[#2A2B30] focus:border-[#E5B85C] rounded px-1.5 py-0.5 focus:outline-hidden transition-colors"
-                    />
-                    <input
-                      type="text"
-                      value={role}
-                      onChange={(e) => {
-                        setRole(e.target.value);
-                        markDirty();
-                      }}
-                      placeholder="Role / Position"
-                      aria-label="Intern's Role or Position"
-                      className="min-w-[140px] sm:min-w-[175px] text-[10px] font-semibold text-[#E5B85C] bg-[#141416] border border-[#E5B85C]/40 hover:border-[#E5B85C] focus:border-[#E5B85C] rounded-full px-2.5 py-0.5 focus:outline-hidden transition-colors"
-                    />
-                  </div>
-                  {selectedFormattedEmpNo && (
-                    <div className="flex items-center gap-1 shrink-0">
-                      <span className="font-tech text-[9px] font-bold uppercase tracking-wider text-zinc-400">
-                        Emp. No.:
-                      </span>
-                      <span className="px-1.5 py-0.2 rounded bg-[#141416] border border-[#E5B85C]/45 text-[#E5B85C] font-mono font-bold text-[10px]">
-                        {selectedFormattedEmpNo}
-                      </span>
-                    </div>
+                      return (
+                        <button
+                          key={name}
+                          type="button"
+                          role="option"
+                          aria-selected={isCurrent}
+                          className={`dpr-opt${isCurrent ? ' on' : ''}`}
+                          onClick={() => {
+                            setSelectedIntern(name);
+                            setIsInternDropdownOpen(false);
+                            setIsTypingInternSearch(false);
+                            setInternSearchQuery('');
+                            internToggleRef.current?.focus();
+                          }}
+                        >
+                          <span className="min-w-0">
+                            <span className="dpr-opt-t">
+                              {name}
+                              {isSaved && <span className="dpr-saved">Saved</span>}
+                            </span>
+                            {profile?.full_name && <span className="dpr-opt-s">{profile.full_name}</span>}
+                          </span>
+                          {formattedEmp && <span className="dpr-opt-n">{formattedEmp}</span>}
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <p className="dpr-opts-none">No active intern matches “{internSearchQuery}”.</p>
                   )}
                 </div>
+              </div>
+            )}
+          </div>
+
+          {selectedIntern && (
+            <>
+              <label className="dpr-f">
+                <span className="dpr-f-l">Full name</span>
+                <input
+                  id="turnover-full-name"
+                  type="text"
+                  className="dpr-in"
+                  value={fullName}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    markDirty();
+                  }}
+                  placeholder="The intern's full name"
+                />
+              </label>
+              <label className="dpr-f">
+                <span className="dpr-f-l">Role</span>
+                <input
+                  type="text"
+                  className="dpr-in"
+                  value={role}
+                  onChange={(e) => {
+                    setRole(e.target.value);
+                    markDirty();
+                  }}
+                  placeholder="Intern Associate"
+                />
+              </label>
+            </>
+          )}
+
+          <button
+            type="button"
+            className="dpr-btn dpr-btn-outline"
+            onClick={() => {
+              if (activeSavedDoc || hasUnsavedChanges) {
+                setConfirmRecompile(true);
+              } else {
+                handleRecompileFromLogs();
+              }
+            }}
+            disabled={!selectedIntern}
+            title="Read the intern's logged tasks again and rebuild the list of what they hand over"
+          >
+            <RotateCcw aria-hidden />
+            Rebuild from logs
+          </button>
+        </div>
+
+        {(selectedFormattedEmpNo || compiledMeta) && (
+          <div className="dpr-panel-f">
+            <div className="dpr-who">
+              {selectedFormattedEmpNo && <span className="dpr-who-n">{selectedFormattedEmpNo}</span>}
+              {compiledMeta && (
+                <>
+                  <span className={selectedFormattedEmpNo ? 'dpr-who-q' : ''}>{compiledMeta.dateRangeLabel}</span>
+                  <span className="dpr-who-q">
+                    {compiledMeta.totalLogsScanned} log{compiledMeta.totalLogsScanned === 1 ? '' : 's'} read
+                  </span>
+                </>
+              )}
+            </div>
+            {hasUnsavedChanges ? (
+              <span className="dpr-state is-dirty">Not saved yet</span>
+            ) : activeSavedDoc ? (
+              <span className="dpr-state is-saved">
+                <Check aria-hidden />
+                Saved {formatSavedTimestamp(activeSavedDoc.updatedAt)}
+              </span>
+            ) : (
+              <span className="dpr-state">Built from the logs</span>
+            )}
+          </div>
+        )}
+      </div>
+
+      {saveFeedback && (
+        <p className="dpr-ok" role="status">
+          <Check aria-hidden />
+          {saveFeedback}
+        </p>
+      )}
+
+      <div className="dpr-sheet dpr-sheet--doc">
+        {selectedIntern ? (
+          <>
+            <div className="sm:hidden">
+              {rows.length > 0 ? (
+                rows.map((row, rowIndex) => (
+                  <div key={`m-tr-${row.id}`} className="dpr-sheet-card">
+                    <div className="dpr-sheet-card-h">
+                      <strong>Task {rowIndex + 1}</strong>
+                      <button
+                        type="button"
+                        className="dpr-icon-btn danger"
+                        onClick={() => handleDeleteRow(row.id)}
+                        title="Remove this task"
+                        aria-label={`Remove task ${rowIndex + 1}`}
+                      >
+                        <Trash2 aria-hidden />
+                      </button>
+                    </div>
+                    <RichJobTaskEditor
+                      value={row.jobTask}
+                      onChange={(val) => handleUpdateJobTask(row.id, val)}
+                      placeholder="What they did. Enter adds a line for links or notes…"
+                      ariaLabel={`Job task ${rowIndex + 1}`}
+                    />
+                    <label className="dpr-f">
+                      <span className="dpr-f-l">Handed over to</span>
+                      <CenteredAutoGrow
+                        value={row.turnoverTo}
+                        onChange={(val) => handleUpdateTurnoverTo(row.id, val)}
+                        placeholder="A name…"
+                        ariaLabel={`Who task ${rowIndex + 1} is handed over to`}
+                      />
+                    </label>
+                  </div>
+                ))
+              ) : (
+                <p className="dpr-sheet-none">No tasks yet. Add one below.</p>
               )}
             </div>
 
-            {saveFeedback && (
-              <div className="bg-emerald-950/60 text-emerald-300 border border-emerald-500/40 px-3 py-1 rounded-lg text-center font-semibold shrink-0">
-                ✓ {saveFeedback}
-              </div>
-            )}
-
-            <div className="border border-[#2A2B30] rounded-xl overflow-hidden flex-1 flex flex-col min-h-[180px] bg-[#101114]">
-              <div className="overflow-y-auto overflow-x-auto flex-1 p-2 sm:p-3.5">
-                {selectedIntern ? (
-                  <div className="space-y-2.5">
-                    <div>
-
-                      <div className="sm:hidden border border-[#2A2B30] divide-y divide-[#2A2B30] bg-[#141416]">
-                        {rows.length > 0 ? (
-                          rows.map((row, rowIndex) => (
-                            <div key={`m-tr-${row.id}`} className="bg-[#141416]">
-                              <div className="px-3 py-1.5 bg-[#0F1013] border-b border-[#2A2B30] flex items-center justify-between gap-2">
-                                <span className="font-tech text-[10px] font-bold tracking-wider uppercase text-[#E5B85C]">
-                                  JOB TASK #{rowIndex + 1}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteRow(row.id)}
-                                  className="print:hidden p-1 rounded-md text-zinc-500 hover:text-rose-400 hover:bg-rose-950/50 transition-colors cursor-pointer"
-                                  title="Delete row"
-                                  aria-label={`Delete row ${rowIndex + 1}`}
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                              <div className="px-3.5 py-3">
-                                <RichJobTaskEditor
-                                  value={row.jobTask}
-                                  onChange={(val) => handleUpdateJobTask(row.id, val)}
-                                  placeholder="Describe responsibility, or press Enter to add links or notes..."
-                                  ariaLabel={`Job task ${rowIndex + 1}`}
-                                />
-                              </div>
-                              <div className="px-3.5 py-2 bg-[#18191D] border-t border-[#2A2B30] flex items-center gap-2">
-                                <span className="font-tech text-[10px] font-bold tracking-wider uppercase text-zinc-400 shrink-0">
-                                  TURNOVER:
-                                </span>
-                                <div className="flex-1 min-w-0">
-                                  <CenteredAutoGrow
-                                    value={row.turnoverTo}
-                                    onChange={(val) => handleUpdateTurnoverTo(row.id, val)}
-                                    placeholder="Enter name..."
-                                    ariaLabel={`Turnover recipient for task ${rowIndex + 1}`}
-                                  />
-                                </div>
-                              </div>
-                            </div>
-                          ))
-                        ) : (
-                          <div className="px-4 py-8 text-center text-xs text-zinc-400">
-                            No handover rows yet. Tap{' '}
-                            <span className="font-semibold text-[#E5B85C]">+ Add Task Row</span>{' '}
-                            below to add a responsibility.
-                          </div>
-                        )}
-                      </div>
-
-                      <table className="hidden sm:table w-full border-collapse border border-[#2A2B30] table-fixed">
-                        <colgroup>
-                          <col className="w-1/2" />
-                          <col className="w-1/2" />
-                        </colgroup>
-                        <thead>
-                          <tr>
-                            <th className="w-1/2 border border-[#2A2B30] bg-[#0F1013] px-4 py-2.5 text-center font-tech text-xs font-bold tracking-wider uppercase text-[#E5B85C]">
-                              JOB TASKS
-                            </th>
-                            <th className="w-1/2 border border-[#2A2B30] bg-[#0F1013] px-4 py-2.5 text-center font-tech text-xs font-bold tracking-wider uppercase text-[#E5B85C]">
-                              TURNOVER
-                            </th>
-                          </tr>
-                        </thead>
-
-                        <tbody>
-                          {rows.map((row, rowIndex) => (
-                            <tr
-                              key={row.id}
-                              className="group break-inside-avoid [page-break-inside:avoid]"
-                            >
-                              <td className="border border-[#2A2B30] px-4 py-3.5 sm:px-5 sm:py-4 align-top bg-[#141416]">
-                                <RichJobTaskEditor
-                                  value={row.jobTask}
-                                  onChange={(val) => handleUpdateJobTask(row.id, val)}
-                                  placeholder="Describe responsibility, or press Enter to add links or notes..."
-                                  ariaLabel={`Job task ${rowIndex + 1}`}
-                                />
-                              </td>
-
-                              <td className="border border-[#2A2B30] px-5 py-3.5 sm:px-6 sm:py-4 align-middle text-center bg-[#141416] relative">
-                                <CenteredAutoGrow
-                                  value={row.turnoverTo}
-                                  onChange={(val) => handleUpdateTurnoverTo(row.id, val)}
-                                  placeholder="Enter name..."
-                                  ariaLabel={`Turnover recipient for task ${rowIndex + 1}`}
-                                />
-
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteRow(row.id)}
-                                  className="print:hidden absolute top-2 right-2 p-1 rounded-md text-zinc-500 hover:text-rose-400 hover:bg-rose-950/50 opacity-70 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 transition-all cursor-pointer"
-                                  title="Delete row"
-                                  aria-label={`Delete row ${rowIndex + 1}`}
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-
-                          {rows.length === 0 && (
-                            <tr>
-                              <td
-                                colSpan={2}
-                                className="border border-[#2A2B30] px-4 py-8 text-center text-xs text-zinc-400 bg-[#141416]"
-                              >
-                                No handover rows yet. Click{' '}
-                                <span className="font-semibold text-[#E5B85C]">+ Add Task Row</span>{' '}
-                                below to add a responsibility.
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <table className="dpr-doc hidden sm:table">
+              <colgroup>
+                <col className="w-1/2" />
+                <col className="w-1/2" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>Job tasks</th>
+                  <th>Turnover</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, rowIndex) => (
+                  <tr key={row.id} className="group">
+                    <td>
+                      <RichJobTaskEditor
+                        value={row.jobTask}
+                        onChange={(val) => handleUpdateJobTask(row.id, val)}
+                        placeholder="What they did. Enter adds a line for links or notes…"
+                        ariaLabel={`Job task ${rowIndex + 1}`}
+                      />
+                    </td>
+                    <td className="dpr-doc-to">
+                      <CenteredAutoGrow
+                        value={row.turnoverTo}
+                        onChange={(val) => handleUpdateTurnoverTo(row.id, val)}
+                        placeholder="A name…"
+                        ariaLabel={`Who task ${rowIndex + 1} is handed over to`}
+                      />
                       <button
                         type="button"
-                        onClick={handleAddRow}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-[#E5B85C] bg-[#1B1C20] hover:bg-[#25262C] border border-dashed border-[#E5B85C]/50 rounded-lg transition-colors cursor-pointer"
+                        className="dpr-icon-btn danger dpr-doc-x"
+                        onClick={() => handleDeleteRow(row.id)}
+                        title="Remove this task"
+                        aria-label={`Remove task ${rowIndex + 1}`}
                       >
-                        <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                        <span>Add Task Row</span>
+                        <Trash2 aria-hidden />
                       </button>
-
-                      <span className="text-[11px] text-zinc-400">
-                        Press Enter inside a task to add links or notes · Ctrl+B to bold selected text
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="py-12 text-center space-y-1.5">
-                    <p className="text-sm font-semibold text-zinc-200">No interns available</p>
-                    <p className="text-xs text-zinc-400">
-                      Add interns in the Daily Progress Report to compile and manage handover
-                      documents.
-                    </p>
-                  </div>
+                    </td>
+                  </tr>
+                ))}
+                {rows.length === 0 && (
+                  <tr>
+                    <td colSpan={2} className="dpr-sheet-none">
+                      No tasks yet. Add one below.
+                    </td>
+                  </tr>
                 )}
-              </div>
+              </tbody>
+            </table>
+
+            <div className="dpr-doc-f">
+              <button type="button" className="dpr-btn dpr-btn-text" onClick={handleAddRow}>
+                <Plus aria-hidden />
+                Add a task
+              </button>
+              <span>Enter inside a task adds a line for links or notes · Ctrl+B makes text bold</span>
             </div>
-
-            <div className="pt-2 border-t border-[#2A2B30] flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 shrink-0">
-              <span className="text-[11px] text-zinc-400 truncate">
-                <strong className="text-zinc-100">{selectedIntern || '—'}</strong> •{' '}
-                {compiledMeta?.dateRangeLabel || 'No logs'} • {rows.length} major task
-                {rows.length === 1 ? '' : 's'} compiled
-              </span>
-
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:ml-auto">
-                <button
-                  type="button"
-                  onClick={handleSaveTurnover}
-                  disabled={!selectedIntern}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] sm:text-xs font-bold bg-[#1B1C20] hover:bg-[#25262C] disabled:opacity-45 text-[#E5B85C] border border-[#E5B85C]/45 rounded-lg transition-all cursor-pointer shadow-xs"
-                >
-                  {saveFeedback === 'Turnover saved' ? (
-                    <Check className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
-                  ) : (
-                    <Save className="w-3.5 h-3.5 stroke-[2.25] shrink-0" />
-                  )}
-                  <span className="truncate">{saveFeedback === 'Turnover saved' ? 'Saved' : 'Save Turnover'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDownloadDocx}
-                  disabled={!selectedIntern || isExporting !== null}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] sm:text-xs font-bold bg-[#1B1C20] hover:bg-[#25262C] disabled:opacity-45 text-[#E5B85C] border border-[#E5B85C]/45 rounded-lg transition-all cursor-pointer shadow-xs"
-                >
-                  <FileText className="w-3.5 h-3.5 text-[#E5B85C] shrink-0" />
-                  <span className="truncate">
-                    {isExporting === 'docx' ? 'Generating...' : 'Download Word (.docx)'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDownloadPdf}
-                  disabled={!selectedIntern || isExporting !== null}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] sm:text-xs font-bold bg-gradient-to-r from-[#F7E192] via-[#E5B85C] to-[#C29720] hover:brightness-105 disabled:opacity-45 text-zinc-950 rounded-lg transition-all cursor-pointer shadow-xs ring-1 ring-[#E5B85C]/45"
-                >
-                  <Download className="w-3.5 h-3.5 text-zinc-950 stroke-[2.25] shrink-0" />
-                  <span className="truncate">{isExporting === 'pdf' ? 'Generating...' : 'Download PDF'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#1B1C20] hover:bg-[#25262C] text-zinc-200 border border-[#2A2B30] font-semibold text-xs cursor-pointer transition-colors"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
+          </>
+        ) : (
+          <div className="dpr-sheet-none">
+            <p className="text-[#d6d2c7] font-semibold">No interns yet</p>
+            <p>Add interns in the Daily Report to build their turnover.</p>
           </div>
-        </div>
+        )}
       </div>
-    </div>
+
+      {confirmRecompile && (
+        <ConfirmDialog
+          title="Rebuild from the logs?"
+          confirmLabel="Rebuild from logs"
+          onClose={() => setConfirmRecompile(false)}
+          onConfirm={handleRecompileFromLogs}
+        >
+          <p>
+            The tasks, name and role are read again from <strong>{selectedIntern}</strong>&apos;s logs. What you changed
+            here is replaced.
+          </p>
+        </ConfirmDialog>
+      )}
+
+      {confirmDiscard && (
+        <ConfirmDialog
+          title="Close without saving?"
+          confirmLabel="Close without saving"
+          cancelLabel="Keep editing"
+          onClose={() => setConfirmDiscard(false)}
+          onConfirm={() => {
+            setConfirmDiscard(false);
+            onClose();
+          }}
+        >
+          <p>You changed this turnover without saving it. If you close it now, your changes are lost.</p>
+        </ConfirmDialog>
+      )}
+    </Dialog>
   );
 };

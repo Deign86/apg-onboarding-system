@@ -199,6 +199,40 @@
     background: #f4bda9;
   }
 
+  /* Quiet actions (Onboard's .btn-text and .btn-danger-text): gold, or coral for what removes. */
+  .apg-dpr-root .dpr-btn-text {
+    height: 30px;
+    padding: 0 8px;
+    color: #e1c477;
+    background: none;
+  }
+
+  .apg-dpr-root .dpr-btn-text:hover:not(:disabled) {
+    color: #f6f2e9;
+    background: rgba(198, 162, 84, 0.1);
+  }
+
+  .apg-dpr-root .dpr-btn-danger-text {
+    height: 30px;
+    padding: 0 8px;
+    color: #efaa92;
+    background: none;
+  }
+
+  .apg-dpr-root .dpr-btn-danger-text:hover:not(:disabled) {
+    background: rgba(239, 170, 146, 0.1);
+  }
+
+  .apg-dpr-root .dpr-btn-sm {
+    height: 28px;
+    padding: 0 10px;
+  }
+
+  .apg-dpr-root .dpr-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
   /* A field-shaped control: the year (a select inside) and the date (a button). */
   .apg-dpr-root .dpr-field {
     display: inline-flex;
