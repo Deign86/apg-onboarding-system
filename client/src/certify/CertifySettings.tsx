@@ -5,7 +5,7 @@ import { ApiError, api, errorMessage } from '../api.ts';
 import { appUrl } from '../apps.ts';
 import { HelpTip } from '../components/HelpTip.tsx';
 import { BackupPanel } from '../pages/BackupPanel.tsx';
-import { backFromSettings, LargerTextSetting, LoadFailed, Shell, useLoad } from '../components/ui.tsx';
+import { backFromSettings, LargerTextSetting, LoadFailed, Shell, ThemeSetting, useLoad } from '../components/ui.tsx';
 import { useSession } from '../session.tsx';
 import { useToast } from '../toasts.tsx';
 import { useLocalUrl } from '../localUrl.ts';
@@ -352,6 +352,7 @@ export function CertifySettingsPage() {
               </a>
             </div>
           </section>
+          <ThemeSetting />
           <LargerTextSetting />
         </div>
       </div>

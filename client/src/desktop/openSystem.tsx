@@ -4,6 +4,7 @@ import { Splash } from '../components/Splash.tsx';
 import { applySavedTextSize } from '../components/ui.tsx';
 import { useDesktopPlace } from '../place.ts';
 import { RouterProvider } from '../router.tsx';
+import { applySavedTheme } from '../theme.ts';
 import { ToastProvider } from '../toasts.tsx';
 import '../styles.css';
 import { signedIn } from './cloud.ts';
@@ -16,6 +17,7 @@ import { type SystemKey, answerRequestsInThePage, system } from './systems.ts';
 export function openSystem(key: SystemKey, App: ComponentType): void {
   useDesktopPlace(`/${key}`);
   answerRequestsInThePage(key);
+  applySavedTheme();
   applySavedTextSize();
 
   const root = createRoot(document.getElementById('root')!);

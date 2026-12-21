@@ -72,6 +72,19 @@ Colour messages by meaning: success in gold with a tick, information in grey, er
 
 Set body text in ink on black. Use muted or quiet for secondary text.
 
+### Light theme
+
+Settings → Theme offers Dark (the default), Light and Match computer. The choice is kept per computer and shared by APG Onboard, APG Certify and APG Daily Progress (`client/src/theme.ts`; the colours of both themes are in `client/src/theme.css`). Light is the same system on warm paper:
+
+- The page is `#f2eee5`. Panels are `#fbf9f4`; raised panels, fields and pop-ups are white.
+- Ink is `#1f1c16`, muted `#5d584d` and quiet `#6b665a`.
+- Gold used as text, icons, borders or focus rings darkens to `#8a6820` (gold) and `#735513` (gold-bright), so it keeps 4.5:1 on paper. Success, danger and amber text darken the same way (`#2e7a46`, `#b0432a`, `#8f5f0a`).
+- Gold as a filled shape (the primary button, badges, the chosen day, a switch that is on) stays the bright gold with dark text in both themes. Those use the `--fill-*` tokens.
+- Lines are a shade darker than the paper (`#ddd3bf`). Shadows are warm brown, at about a quarter of the dark theme's strength.
+- Artwork and paper keep their own colours in either theme: the ID card, the certificate canvas and the print sheet.
+
+Write a palette colour as its theme token (`var(--ink)`, or `text-(--ink)` in Tailwind), never as a literal, so both themes follow it.
+
 ## Typography
 
 Use Poppins for all interface text. Use Orbitron only for the brand name, the clock, the kiosk greeting, headings and large times.

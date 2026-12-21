@@ -1,5 +1,5 @@
-import { LayoutGrid, type LucideIcon, LogOut, RefreshCw, Settings, Type } from 'lucide-react';
-import { type ReactNode, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LayoutGrid, type LucideIcon, LogOut, RefreshCw, Settings, SunMoon, Type } from 'lucide-react';
+import { type ReactNode, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import {
   type CertificateStatus,
@@ -24,6 +24,7 @@ import { BackLink } from './BackLink.tsx';
 import { MoreMenu } from './MoreMenu.tsx';
 import { Link, currentPath, useRouter } from '../router.tsx';
 import { useSession } from '../session.tsx';
+import { THEME_CHOICES, setTheme, subscribeTheme, themeChoice } from '../theme.ts';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Page shell
@@ -176,6 +177,25 @@ export function LargerTextSetting() {
         </span>
         <span className="switch-label">{large ? 'On' : 'Off'}</span>
       </button>
+    </section>
+  );
+}
+
+/** Settings → Theme: dark, light or the computer's own setting, remembered on this computer for all three systems. */
+export function ThemeSetting() {
+  const choice = useSyncExternalStore(subscribeTheme, themeChoice);
+  return (
+    <section className="panel panel-row" aria-labelledby="theme-heading">
+      <div>
+        <h2 id="theme-heading">
+          <SunMoon aria-hidden className="panel-row-icon" />
+          Theme
+        </h2>
+        <p className="panel-text">
+          Dark or light in APG Onboard, APG Certify and APG Daily Progress, on this computer only. Match computer follows the computer&apos;s own setting.
+        </p>
+      </div>
+      <Segmented value={choice} options={THEME_CHOICES} onChange={setTheme} label="Theme" />
     </section>
   );
 }

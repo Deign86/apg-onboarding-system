@@ -14,7 +14,7 @@
   place-items: center;
   padding: 20px;
   overscroll-behavior: contain;
-  background: rgba(4, 4, 3, 0.66);
+  background: var(--backdrop);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   animation: dpr-dlg-fade 160ms ease-out;
@@ -25,17 +25,17 @@
   flex-direction: column;
   width: min(520px, 100%);
   max-height: calc(100dvh - 40px);
-  color: #f6f2e9;
+  color: var(--ink);
   font-family: 'Poppins', 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
   font-size: 13px;
   line-height: 1.45;
   text-align: left;
   background:
     linear-gradient(90deg, transparent 10%, rgba(225, 196, 119, 0.6) 50%, transparent 90%) top / 100% 1px no-repeat,
-    linear-gradient(180deg, rgba(33, 30, 23, 0.98), rgba(13, 12, 10, 0.99));
+    var(--glass-dialog);
   border: 1px solid rgba(198, 162, 84, 0.3);
   border-radius: 14px;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 30px 80px rgb(var(--shade) / calc(var(--shade-k) * 0.6));
   outline: none;
   animation: dpr-dlg-up 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
@@ -46,7 +46,7 @@
 
 /* Buttons and links; fields show focus in their own border. */
 .dpr-dlg :where(button, a, [tabindex]:not(input, textarea, select, [contenteditable])):focus-visible {
-  outline: 2px solid #e1c477;
+  outline: 2px solid var(--gold-bright);
   outline-offset: 2px;
 }
 
@@ -63,7 +63,7 @@
   border-color: rgba(239, 170, 146, 0.5);
   background:
     linear-gradient(90deg, transparent 10%, rgba(239, 170, 146, 0.6) 50%, transparent 90%) top / 100% 1px no-repeat,
-    linear-gradient(180deg, rgba(36, 26, 21, 0.98), rgba(14, 11, 10, 0.99));
+    var(--glass-dialog-danger);
 }
 
 .dpr-dlg-h {
@@ -80,7 +80,7 @@
 
 .apg-dpr-root .dpr-dlg-h h2 {
   margin: 0;
-  color: #f6f2e9;
+  color: var(--ink);
   font-family: 'Orbitron', sans-serif;
   font-size: 16px;
   font-weight: 600;
@@ -90,12 +90,12 @@
 }
 
 .apg-dpr-root .dpr-dlg.is-danger .dpr-dlg-h h2 {
-  color: #efaa92;
+  color: var(--danger);
 }
 
 .dpr-dlg-h p {
   margin: 3px 0 0;
-  color: #aaa79e;
+  color: var(--muted);
   font-size: 12.5px;
   overflow-wrap: anywhere;
 }
@@ -108,7 +108,7 @@
   height: 30px;
   margin: -4px -6px 0 0;
   padding: 0;
-  color: #aaa79e;
+  color: var(--muted);
   background: none;
   border: 0;
   border-radius: 6px;
@@ -122,7 +122,7 @@
 }
 
 .dpr-dlg-x:hover {
-  color: #f6f2e9;
+  color: var(--ink);
   background: rgba(198, 162, 84, 0.1);
 }
 
@@ -150,22 +150,22 @@
   gap: 6px;
   min-width: 0;
   margin-right: auto;
-  color: #8f8b82;
+  color: var(--quiet-dim);
   font-size: 12.5px;
 }
 
 .dpr-dlg-fs strong {
-  color: #d6d2c7;
+  color: var(--ink-soft);
   font-weight: 600;
 }
 
 .dpr-dlg-msg {
-  color: #d6d2c7;
+  color: var(--ink-soft);
   font-size: 13px;
 }
 
 .dpr-dlg-msg strong {
-  color: #f6f2e9;
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -185,7 +185,7 @@
 }
 
 .dpr-f-l {
-  color: #aaa79e;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 500;
 }
@@ -195,9 +195,9 @@
   min-width: 0;
   height: 36px;
   padding: 0 11px;
-  color: #f6f2e9;
-  background-color: #0f100e;
-  border: 1px solid #2c2920;
+  color: var(--ink);
+  background-color: var(--surface-input);
+  border: 1px solid var(--line-soft);
   border-radius: 9px;
   font-size: 13px;
   outline: none;
@@ -205,17 +205,17 @@
 }
 
 .dpr-in::placeholder {
-  color: #8a867c;
+  color: var(--quiet-dim);
 }
 
 .dpr-in:hover:not(:disabled):not([readonly]) {
-  border-color: #3a3426;
+  border-color: var(--line);
 }
 
 .dpr-dlg .dpr-in:focus-visible,
 .dpr-in:focus {
   outline: none;
-  border-color: #c6a254;
+  border-color: var(--gold);
   box-shadow: 0 0 0 3px rgba(198, 162, 84, 0.18);
 }
 
@@ -230,7 +230,7 @@ select.dpr-in {
   appearance: none;
   padding-right: 30px;
   background-image:
-    linear-gradient(45deg, transparent 50%, #c6a254 50%), linear-gradient(135deg, #c6a254 50%, transparent 50%);
+    linear-gradient(45deg, transparent 50%, var(--fill-gold) 50%), linear-gradient(135deg, var(--fill-gold) 50%, transparent 50%);
   background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
   background-size: 5px 5px;
   background-repeat: no-repeat;
@@ -238,8 +238,8 @@ select.dpr-in {
 }
 
 select.dpr-in option {
-  color: #f6f2e9;
-  background: #151613;
+  color: var(--ink);
+  background: var(--surface);
 }
 
 /* A field that opens something (a calendar, a list): the field's look on a button. */
@@ -266,26 +266,26 @@ select.dpr-in option {
   flex: none;
   width: 15px;
   height: 15px;
-  color: #e1c477;
+  color: var(--gold-bright);
 }
 
 .dpr-in-btn[aria-expanded='true'] {
-  border-color: #c6a254;
+  border-color: var(--gold);
   box-shadow: 0 0 0 3px rgba(198, 162, 84, 0.18);
 }
 
 /* A quiet box of facts or guidance inside a pop-up. */
 .dpr-box {
   padding: 10px 12px;
-  color: #d6d2c7;
-  background: rgba(0, 0, 0, 0.22);
+  color: var(--ink-soft);
+  background: rgb(var(--shade) / calc(var(--shade-k) * 0.22));
   border: 1px solid rgba(198, 162, 84, 0.16);
   border-radius: 10px;
   font-size: 12.5px;
 }
 
 .dpr-box strong {
-  color: #f6f2e9;
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -294,7 +294,7 @@ select.dpr-in option {
   display: grid;
   gap: 0;
   padding: 2px 12px;
-  background: rgba(0, 0, 0, 0.22);
+  background: rgb(var(--shade) / calc(var(--shade-k) * 0.22));
   border: 1px solid rgba(198, 162, 84, 0.16);
   border-radius: 10px;
 }
@@ -309,17 +309,17 @@ select.dpr-in option {
 }
 
 .dpr-facts > div + div {
-  border-top: 1px solid #24221b;
+  border-top: 1px solid var(--line-faint);
 }
 
 .dpr-facts dt {
-  color: #aaa79e;
+  color: var(--muted);
 }
 
 .dpr-facts dd {
   margin: 0;
   overflow: hidden;
-  color: #f6f2e9;
+  color: var(--ink);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -337,11 +337,11 @@ select.dpr-in option {
 }
 
 .dpr-ok {
-  color: #e1c477;
+  color: var(--gold-bright);
 }
 
 .dpr-err {
-  color: #efaa92;
+  color: var(--danger);
 }
 
 .dpr-ok svg,
@@ -361,13 +361,13 @@ select.dpr-in option {
   width: 316px;
   max-width: calc(100vw - 32px);
   padding: 12px;
-  color: #f6f2e9;
+  color: var(--ink);
   font-family: 'Poppins', 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
   font-size: 13px;
-  background: #151613;
-  border: 1px solid #3a3426;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 14px;
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 20px 48px rgb(var(--shade) / calc(var(--shade-k) * 0.6));
   animation: dpr-dlg-up 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -384,7 +384,7 @@ select.dpr-in option {
 }
 
 .dpr-pop :where(button):focus-visible {
-  outline: 2px solid #e1c477;
+  outline: 2px solid var(--gold-bright);
   outline-offset: 2px;
 }
 
@@ -397,7 +397,7 @@ select.dpr-in option {
 }
 
 .dpr-cal-t {
-  color: #f6f2e9;
+  color: var(--ink);
   font-size: 14px;
   font-weight: 600;
 }
@@ -408,7 +408,7 @@ select.dpr-in option {
   width: 30px;
   height: 30px;
   padding: 0;
-  color: #aaa79e;
+  color: var(--muted);
   background: none;
   border: 0;
   border-radius: 8px;
@@ -421,8 +421,8 @@ select.dpr-in option {
 }
 
 .dpr-cal-nav:hover:not(:disabled) {
-  color: #f6f2e9;
-  background: #1d1c17;
+  color: var(--ink);
+  background: var(--surface-raised);
 }
 
 .dpr-cal-nav:disabled {
@@ -438,14 +438,14 @@ select.dpr-in option {
 
 .dpr-cal-wd {
   padding: 4px 0;
-  color: #8f8b82;
+  color: var(--quiet-dim);
   font-size: 12px;
   font-weight: 500;
   text-align: center;
 }
 
 .dpr-cal-wd.we {
-  color: #5f5b53;
+  color: var(--faint-dim);
 }
 
 .dpr-cal-d {
@@ -454,7 +454,7 @@ select.dpr-in option {
   place-items: center;
   height: 36px;
   padding: 0;
-  color: #d6d2c7;
+  color: var(--ink-soft);
   background: transparent;
   border: 1px solid transparent;
   border-radius: 9px;
@@ -465,8 +465,8 @@ select.dpr-in option {
 }
 
 .dpr-cal-d:hover:not(:disabled) {
-  color: #f6f2e9;
-  background: #1d1c17;
+  color: var(--ink);
+  background: var(--surface-raised);
 }
 
 /* A day with tasks logged: a small gold dot under the number. */
@@ -478,7 +478,7 @@ select.dpr-in option {
   width: 4px;
   height: 4px;
   margin-left: -2px;
-  background: #c6a254;
+  background: var(--fill-gold);
   border-radius: 999px;
 }
 
@@ -488,7 +488,7 @@ select.dpr-in option {
 
 .dpr-cal-d.we,
 .dpr-cal-d:disabled {
-  color: #5f5b53;
+  color: var(--faint-dim);
 }
 
 .dpr-cal-d:disabled {
@@ -497,14 +497,14 @@ select.dpr-in option {
 
 /* A week being picked: its days share a soft gold band. */
 .dpr-cal-d.inweek {
-  color: #f6f2e9;
+  color: var(--ink);
   background: rgba(198, 162, 84, 0.14);
 }
 
 .dpr-cal-d.on,
 .dpr-cal-d.on:hover:not(:disabled) {
   color: #17150f;
-  background: #c6a254;
+  background: var(--fill-gold);
   font-weight: 600;
 }
 
@@ -520,21 +520,21 @@ select.dpr-in option {
   gap: 8px;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid #24221b;
+  border-top: 1px solid var(--line-faint);
 }
 
 .dpr-cal-key {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #8f8b82;
+  color: var(--quiet-dim);
   font-size: 12px;
 }
 
 .dpr-cal-key i {
   width: 6px;
   height: 6px;
-  background: #c6a254;
+  background: var(--fill-gold);
   border-radius: 999px;
 }
 
@@ -651,7 +651,7 @@ select.dpr-in option {
 }
 
 .dpr-empno > span {
-  color: #8f8b82;
+  color: var(--quiet-dim);
   user-select: none;
 }
 
@@ -669,23 +669,23 @@ select.dpr-in option {
 }
 
 .dpr-empno input.no {
-  color: #e1c477;
+  color: var(--gold-bright);
 }
 
 .dpr-empno input::placeholder {
-  color: #6f6b62;
+  color: var(--faint);
 }
 
 .dpr-empno input:focus,
 .dpr-dlg .dpr-empno input:focus-visible {
   outline: none;
   text-decoration: underline;
-  text-decoration-color: #c6a254;
+  text-decoration-color: var(--gold);
   text-underline-offset: 4px;
 }
 
 .dpr-empno:not(.is-text):focus-within {
-  border-color: #c6a254;
+  border-color: var(--gold);
   box-shadow: 0 0 0 3px rgba(198, 162, 84, 0.18);
 }
 
@@ -708,7 +708,7 @@ select.dpr-in option {
   left: 11px;
   width: 15px;
   height: 15px;
-  color: #8f8b82;
+  color: var(--quiet-dim);
   transform: translateY(-50%);
   pointer-events: none;
 }
@@ -736,7 +736,7 @@ select.dpr-in option {
   width: 30px;
   height: 30px;
   padding: 0;
-  color: #aaa79e;
+  color: var(--muted);
   background: none;
   border: 0;
   border-radius: 7px;
@@ -750,12 +750,12 @@ select.dpr-in option {
 }
 
 .dpr-icon-btn:hover:not(:disabled) {
-  color: #f6f2e9;
+  color: var(--ink);
   background: rgba(198, 162, 84, 0.1);
 }
 
 .dpr-icon-btn.danger {
-  color: #efaa92;
+  color: var(--danger);
 }
 
 .dpr-icon-btn.danger:hover:not(:disabled) {
@@ -767,36 +767,36 @@ select.dpr-in option {
 .dpr-list-h {
   gap: 8px;
   padding: 0 11px 6px;
-  color: #8f8b82;
+  color: var(--quiet-dim);
   font-size: 12px;
   font-weight: 500;
 }
 
-.dpr-row {
+:where(.dpr-dlg) .dpr-row {
   gap: 8px;
   align-items: center;
   padding: 7px 10px;
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid #24221b;
+  background: rgb(var(--shade) / calc(var(--shade-k) * 0.2));
+  border: 1px solid var(--line-faint);
   border-radius: 10px;
   transition: border-color 140ms ease-out;
 }
 
-.dpr-row + .dpr-row {
+:where(.dpr-dlg) .dpr-row + .dpr-row {
   margin-top: 6px;
 }
 
-.dpr-row:hover {
-  border-color: #3a3426;
+:where(.dpr-dlg) .dpr-row:hover {
+  border-color: var(--line);
 }
 
-.dpr-row.is-archived {
-  color: #aaa79e;
+:where(.dpr-dlg) .dpr-row.is-archived {
+  color: var(--muted);
   background: transparent;
 }
 
-.dpr-row.is-archived .dpr-in {
-  color: #aaa79e;
+:where(.dpr-dlg) .dpr-row.is-archived .dpr-in {
+  color: var(--muted);
 }
 
 .dpr-pill {
@@ -804,33 +804,33 @@ select.dpr-in option {
   align-items: center;
   height: 26px;
   padding: 0 10px;
-  color: #aaa79e;
-  border: 1px solid #2c2920;
+  color: var(--muted);
+  border: 1px solid var(--line-soft);
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
 }
 
-.dpr-empty {
+:where(.dpr-dlg) .dpr-empty {
   padding: 28px 12px;
-  color: #8f8b82;
+  color: var(--quiet-dim);
   font-size: 13px;
   text-align: center;
-  border: 1px dashed #2c2920;
+  border: 1px dashed var(--line-soft);
   border-radius: 10px;
 }
 
 /* ---- The report pop-ups (Weekly School Report, Intern Turnover) ---- */
 
 /* The choices above a report: a quiet box, the facts about who it's for along its foot. */
-.dpr-panel {
+:where(.dpr-dlg) .dpr-panel {
   position: relative;
   z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 12px;
-  background: rgba(0, 0, 0, 0.2);
+  background: rgb(var(--shade) / calc(var(--shade-k) * 0.2));
   border: 1px solid rgba(198, 162, 84, 0.16);
   border-radius: 12px;
 }
@@ -842,7 +842,7 @@ select.dpr-in option {
   justify-content: space-between;
   gap: 8px 12px;
   padding-top: 12px;
-  border-top: 1px solid #24221b;
+  border-top: 1px solid var(--line-faint);
 }
 
 .dpr-who {
@@ -851,30 +851,30 @@ select.dpr-in option {
   align-items: center;
   gap: 6px 10px;
   min-width: 0;
-  color: #aaa79e;
+  color: var(--muted);
   font-size: 12.5px;
 }
 
 .dpr-who > strong {
-  color: #f6f2e9;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 600;
 }
 
 .dpr-who-n {
-  color: #e1c477;
+  color: var(--gold-bright);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .dpr-who-q {
-  color: #aaa79e;
+  color: var(--muted);
 }
 
 .dpr-who-q::before {
   content: '·';
   margin-right: 10px;
-  color: #5f5b53;
+  color: var(--faint-dim);
 }
 
 /* A field you type into to find, with a button that shows the whole list. */
@@ -889,7 +889,7 @@ select.dpr-in option {
   flex: none;
   width: 15px;
   height: 15px;
-  color: #8f8b82;
+  color: var(--quiet-dim);
 }
 
 .dpr-combo input {
@@ -897,7 +897,7 @@ select.dpr-in option {
   min-width: 0;
   height: 100%;
   padding: 0;
-  color: #f6f2e9;
+  color: var(--ink);
   background: transparent;
   border: 0;
   outline: none;
@@ -906,7 +906,7 @@ select.dpr-in option {
 }
 
 .dpr-combo input::placeholder {
-  color: #8a867c;
+  color: var(--quiet-dim);
   font-weight: 400;
 }
 
@@ -916,7 +916,7 @@ select.dpr-in option {
 
 .dpr-combo:focus-within,
 .dpr-combo[data-open] {
-  border-color: #c6a254;
+  border-color: var(--gold);
   box-shadow: 0 0 0 3px rgba(198, 162, 84, 0.18);
 }
 
@@ -934,7 +934,7 @@ select.dpr-in option {
   justify-content: space-between;
   gap: 8px;
   padding: 4px 6px 8px;
-  color: #8f8b82;
+  color: var(--quiet-dim);
   font-size: 12px;
 }
 
@@ -952,7 +952,7 @@ select.dpr-in option {
   gap: 10px;
   width: 100%;
   padding: 7px 8px;
-  color: #d6d2c7;
+  color: var(--ink-soft);
   text-align: left;
   background: transparent;
   border: 0;
@@ -962,7 +962,7 @@ select.dpr-in option {
 }
 
 .dpr-opt:hover {
-  background: #1d1c17;
+  background: var(--surface-raised);
 }
 
 .dpr-opt.on {
@@ -972,7 +972,7 @@ select.dpr-in option {
 .dpr-opt-t {
   display: block;
   overflow: hidden;
-  color: #f6f2e9;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
@@ -980,13 +980,13 @@ select.dpr-in option {
 }
 
 .dpr-opt.on .dpr-opt-t {
-  color: #e1c477;
+  color: var(--gold-bright);
 }
 
 .dpr-opt-s {
   display: block;
   overflow: hidden;
-  color: #8f8b82;
+  color: var(--quiet-dim);
   font-size: 12px;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -994,7 +994,7 @@ select.dpr-in option {
 
 .dpr-opt-n {
   flex: none;
-  color: #e1c477;
+  color: var(--gold-bright);
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1002,16 +1002,16 @@ select.dpr-in option {
 
 .dpr-opts-none {
   padding: 20px 10px;
-  color: #8f8b82;
+  color: var(--quiet-dim);
   font-size: 12.5px;
   text-align: center;
 }
 
 /* The report itself: a framed sheet that scrolls under the choices. */
-.dpr-sheet {
+:where(.dpr-dlg) .dpr-sheet {
   overflow: auto;
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid #24221b;
+  background: rgb(var(--shade) / calc(var(--shade-k) * 0.2));
+  border: 1px solid var(--line-faint);
   border-radius: 12px;
 }
 
@@ -1023,7 +1023,7 @@ select.dpr-in option {
 
 .dpr-sheet-none {
   padding: 36px 16px;
-  color: #8f8b82;
+  color: var(--quiet-dim);
   font-size: 13px;
   text-align: center;
 }
@@ -1036,7 +1036,7 @@ select.dpr-in option {
 }
 
 .dpr-sheet-card + .dpr-sheet-card {
-  border-top: 1px solid #24221b;
+  border-top: 1px solid var(--line-faint);
 }
 
 .dpr-sheet-card-h {
@@ -1048,12 +1048,12 @@ select.dpr-in option {
 }
 
 .dpr-sheet-card-h strong {
-  color: #f6f2e9;
+  color: var(--ink);
   font-weight: 600;
 }
 
 .dpr-sheet-card-h span {
-  color: #8f8b82;
+  color: var(--quiet-dim);
 }
 
 .dpr-table {
@@ -1069,9 +1069,9 @@ select.dpr-in option {
   top: 0;
   z-index: 1;
   padding: 10px 14px;
-  color: #8f8b82;
-  background: #151613;
-  border-bottom: 1px solid #2c2920;
+  color: var(--quiet-dim);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line-soft);
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
@@ -1080,7 +1080,7 @@ select.dpr-in option {
 .dpr-table td {
   padding: 10px 14px;
   vertical-align: top;
-  border-bottom: 1px solid #1f1d17;
+  border-bottom: 1px solid var(--line-ghost);
 }
 
 .dpr-table tbody tr:last-child td {
@@ -1089,21 +1089,21 @@ select.dpr-in option {
 
 .dpr-table .dpr-table-k {
   padding-top: 18px;
-  color: #f6f2e9;
+  color: var(--ink);
   font-weight: 600;
   white-space: nowrap;
 }
 
 .dpr-table .dpr-table-q {
   padding-top: 18px;
-  color: #aaa79e;
+  color: var(--muted);
   white-space: nowrap;
 }
 
 .dpr-table-s {
   display: block;
   margin-top: 6px;
-  color: #8f8b82;
+  color: var(--quiet-dim);
   font-size: 12px;
   font-weight: 400;
   white-space: normal;
@@ -1152,7 +1152,7 @@ select.dpr-in option {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #8f8b82;
+  color: var(--quiet-dim);
   font-size: 12.5px;
 }
 
@@ -1162,19 +1162,19 @@ select.dpr-in option {
 }
 
 .dpr-state.is-dirty {
-  color: #e1c477;
+  color: var(--gold-bright);
   font-weight: 500;
 }
 
 .dpr-state.is-saved {
-  color: #98d2a8;
+  color: var(--success);
 }
 
 .dpr-saved {
   display: inline-block;
   margin-left: 8px;
   padding: 0 7px;
-  color: #98d2a8;
+  color: var(--success);
   background: rgba(152, 210, 168, 0.1);
   border-radius: 999px;
   font-size: 12px;
@@ -1184,7 +1184,7 @@ select.dpr-in option {
 }
 
 /* The turnover as the document it downloads as: two bordered columns, what they did and who takes it on. */
-.dpr-sheet.dpr-sheet--doc {
+:where(.dpr-dlg) .dpr-sheet.dpr-sheet--doc {
   padding: 14px;
 }
 
@@ -1197,9 +1197,9 @@ select.dpr-in option {
 
 .dpr-doc th {
   padding: 10px 16px;
-  color: #aaa79e;
-  background: #151613;
-  border: 1px solid #2c2920;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
   font-size: 12px;
   font-weight: 600;
   text-align: center;
@@ -1209,8 +1209,8 @@ select.dpr-in option {
   position: relative;
   padding: 14px 18px;
   vertical-align: top;
-  background: rgba(0, 0, 0, 0.18);
-  border: 1px solid #2c2920;
+  background: rgb(var(--shade) / calc(var(--shade-k) * 0.18));
+  border: 1px solid var(--line-soft);
 }
 
 .dpr-doc .dpr-doc-to {
@@ -1244,7 +1244,7 @@ select.dpr-in option {
   justify-content: space-between;
   gap: 8px;
   margin-top: 10px;
-  color: #8f8b82;
+  color: var(--quiet-dim);
   font-size: 12px;
 }
 

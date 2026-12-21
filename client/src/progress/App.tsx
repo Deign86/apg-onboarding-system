@@ -1676,7 +1676,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
 
   return (
     <div
-      className={`apg-dpr-root min-h-screen bg-[#0f100e] text-[#f6f2e9] font-sans antialiased flex flex-col relative overflow-x-hidden ${className}`.trim()}
+      className={`apg-dpr-root min-h-screen bg-(--surface-input) text-(--ink) font-sans antialiased flex flex-col relative overflow-x-hidden ${className}`.trim()}
     >
       <div
         aria-hidden="true"
@@ -1695,7 +1695,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
           <span className="flex items-center gap-[13px]">
             <img src={progressIcon} alt="" className="h-[34px] w-[34px] shrink-0 object-contain" />
             <span className="dpr-wordmark">
-              <span className="text-[#e1c477]">APG</span> Daily Progress
+              <span className="text-(--gold-bright)">APG</span> Daily Progress
             </span>
           </span>
           <HeaderLinks />
@@ -1706,7 +1706,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
             <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 min-w-0">
               <h1 className="dpr-title mr-1.5 sm:mr-2.5">Daily Report</h1>
               <label className="dpr-field shrink-0">
-                <span className="text-xs font-medium text-[#9a968c] shrink-0">
+                <span className="text-xs font-medium text-(--quiet) shrink-0">
                   Year
                 </span>
                 <select
@@ -1723,10 +1723,10 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                       }
                     }
                   }}
-                  className="bg-transparent font-semibold tabular-nums text-[#f6f2e9] cursor-pointer focus:outline-hidden pr-1"
+                  className="bg-transparent font-semibold tabular-nums text-(--ink) cursor-pointer focus:outline-hidden pr-1"
                 >
                   {availableYears.map((yr) => (
-                    <option key={yr} value={yr} className="bg-[#11110e] text-[#f6f2e9]">
+                    <option key={yr} value={yr} className="bg-(--surface-well) text-(--ink)">
                       {yr}
                     </option>
                   ))}
@@ -1757,12 +1757,12 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                   className="dpr-field w-full sm:w-auto justify-between"
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">
-                    <Calendar className="w-3.5 h-3.5 text-[#c6a254] shrink-0" />
-                    <span className="font-semibold text-[#f6f2e9] truncate">
+                    <Calendar className="w-3.5 h-3.5 text-(--gold) shrink-0" />
+                    <span className="font-semibold text-(--ink) truncate">
                       {selectedDay === 'all' ? (
                         <>
                           {MONTH_NAMES[selectedMonth - 1]}{' '}
-                          <span className="text-[#e1c477]">— All Days</span>
+                          <span className="text-(--gold-bright)">— All Days</span>
                         </>
                       ) : (
                         <>
@@ -1774,7 +1774,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                     {isViewingToday && <span className="dpr-today">Today</span>}
                   </span>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 text-[#c6a254] shrink-0 transition-transform duration-150 ${
+                    className={`w-3.5 h-3.5 text-(--gold) shrink-0 transition-transform duration-150 ${
                       isCalendarOpen ? 'rotate-180' : ''
                     }`}
                   />

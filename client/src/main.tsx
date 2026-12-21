@@ -3,9 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import { applySavedTextSize } from './components/ui.tsx';
 import { RouterProvider } from './router.tsx';
+import { applySavedTheme } from './theme.ts';
 import { ToastProvider } from './toasts.tsx';
 import './styles.css';
 
+applySavedTheme();
 applySavedTextSize();
 
 createRoot(document.getElementById('root')!).render(

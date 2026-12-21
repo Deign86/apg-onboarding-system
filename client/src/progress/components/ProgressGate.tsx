@@ -26,16 +26,16 @@ const byWhom = (savedBy?: string, savedAt?: string): string =>
   [savedBy ? `by ${savedBy}` : '', savedAt ? `on ${savedWhen(savedAt)}` : ''].filter(Boolean).join(' ');
 
 const goldButton =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#E5B85C] px-4 text-sm font-semibold text-zinc-950 hover:bg-[#F5DC86] cursor-pointer disabled:opacity-60';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-(--fill-gold) px-4 text-sm font-semibold text-(--on-fill) hover:bg-(--fill-gold-bright) cursor-pointer disabled:opacity-60';
 const plainButton =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#2A2B30] px-4 text-sm font-semibold text-zinc-200 hover:border-[#E5B85C] cursor-pointer';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-(--line) px-4 text-sm font-semibold text-(--ink-soft) hover:border-(--gold) cursor-pointer';
 const field =
-  'w-full min-h-11 rounded-lg border border-[#2A2B30] bg-[#0F1013] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-hidden focus:border-[#E5B85C]';
+  'w-full min-h-11 rounded-lg border border-(--line) bg-(--surface-input) px-3 text-sm text-(--ink) placeholder:text-(--faint) focus:outline-hidden focus:border-(--gold)';
 
 /** The classes of the sign-in form: in a gate card (gate.css), or in the small bar over the app (SyncBar). */
 const FORM_LOOK = {
   gate: { form: 'gate-form', label: 'gate-label', input: 'gate-input', button: 'gate-button', actions: 'gate-actions' },
-  bar: { form: 'space-y-3', label: 'block space-y-1 text-sm text-zinc-300', input: field, button: goldButton, actions: '' },
+  bar: { form: 'space-y-3', label: 'block space-y-1 text-sm text-(--ink-soft)', input: field, button: goldButton, actions: '' },
 };
 
 /** Email and password of the HR account, the same one APG Onboard and APG Certify use. */
@@ -81,7 +81,7 @@ function SyncBar() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-3 left-3 z-[60] flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-2 rounded-xl border border-[#2A2B30] bg-[#141416]/95 px-3 py-2 text-xs text-zinc-200 shadow-lg"
+      className="fixed bottom-3 left-3 z-[60] flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-2 rounded-xl border border-(--line) bg-(--surface-raised)/95 px-3 py-2 text-xs text-(--ink-soft) shadow-lg"
     >
       {save.kind === 'sign-in' && (
         <div className="w-72 space-y-2">
@@ -92,7 +92,7 @@ function SyncBar() {
       {save.kind === 'failed' && (
         <>
           <span className="inline-flex items-center gap-1.5">
-            <TriangleAlert className="h-4 w-4 text-red-300" aria-hidden />
+            <TriangleAlert className="h-4 w-4 text-(--danger)" aria-hidden />
             Not saved: {save.error}
           </span>
           <button type="button" className={plainButton} onClick={() => void saveNow()}>
@@ -103,7 +103,7 @@ function SyncBar() {
       {save.kind === 'conflict' && (
         <>
           <span className="inline-flex items-center gap-1.5">
-            <TriangleAlert className="h-4 w-4 text-[#E5B85C]" aria-hidden />
+            <TriangleAlert className="h-4 w-4 text-(--gold)" aria-hidden />
             Not saved: the records were changed {byWhom(save.savedBy, save.savedAt) || 'elsewhere'} since this page opened them.
           </span>
           <button type="button" className={goldButton} onClick={reloadSaved}>
@@ -115,7 +115,7 @@ function SyncBar() {
         </>
       )}
       {s.interns.kind === 'unavailable' && (
-        <span className="inline-flex min-h-11 items-center gap-1.5 text-zinc-400" title={s.interns.error}>
+        <span className="inline-flex min-h-11 items-center gap-1.5 text-(--muted)" title={s.interns.error}>
           <Users className="h-4 w-4" aria-hidden />
           The interns from {words().internsFrom} did not load; type names for now.
         </span>

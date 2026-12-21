@@ -7,7 +7,7 @@ import { ConfirmDialog, Dialog } from '../components/Dialog.tsx';
 import { inDesktopApp, internLinkPage } from '../place.ts';
 import { HelpTip } from '../components/HelpTip.tsx';
 import { Pager, usePaging } from '../components/Pager.tsx';
-import { backFromSettings, formatTimestamp, LargerTextSetting, LoadFailed, Shell, useLoad } from '../components/ui.tsx';
+import { backFromSettings, formatTimestamp, LargerTextSetting, LoadFailed, Shell, ThemeSetting, useLoad } from '../components/ui.tsx';
 import { Link } from '../router.tsx';
 import { useLeaveGuard } from '../components/LeaveGuard.tsx';
 import { useSession } from '../session.tsx';
@@ -436,6 +436,7 @@ export function SettingsPage() {
             </a>
           </section>
           {/* Display: for everyone, admins or not, since it only changes this computer. */}
+          <ThemeSetting />
           <LargerTextSetting />
         </div>
 
