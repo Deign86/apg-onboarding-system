@@ -3,9 +3,10 @@
  * (utils/googleDocImport.ts) and shows what it will add (each tab's date, who each name is) before adding anything.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CircleCheck, FileText, FileUp, Info, LoaderCircle, TriangleAlert, Undo2, X } from 'lucide-react';
+import { CircleCheck, FileText, FileUp, Info, LoaderCircle, TriangleAlert, Undo2 } from 'lucide-react';
 import type { InternProfile, TaskRecord } from '../types';
 import { getHistoricalAliases } from '../data/internDirectory';
+import { Dialog } from './Dialog';
 import { batchDeleteTaskRows, batchUpsertTaskRows, loadTasks } from '../services/storage';
 import { NOT_A_DOCX, readDocxBlocks } from '../utils/docxBlocks';
 import {
@@ -141,8 +142,7 @@ const choiceValue = (choice: NameChoice): string =>
 const choiceFrom = (value: string): NameChoice =>
   value.startsWith('intern:') ? { kind: 'intern', employeeNo: value.slice(7) } : value === 'skip' ? { kind: 'skip' } : { kind: 'as-written' };
 
-const fieldClass =
-  'rounded-md border border-[#383A44] bg-[#1B1C20] px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5B85C]/60';
+const fieldClass = 'dpr-in dpr-in--sm';
 
 export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
   isOpen,
@@ -162,12 +162,9 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
   const [undone, setUndone] = useState<ImportBatch | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const dialog = useRef<HTMLDivElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
-    opener.current = document.activeElement as HTMLElement | null;
     setStage('pick');
     setError(null);
     setLoaded(null);
@@ -175,18 +172,7 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
     setDone(null);
     setUndone(null);
     setLast(lastImport(loadTasks().tasks));
-    window.setTimeout(() => dialog.current?.focus(), 0);
-    return () => opener.current?.focus?.();
   }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
 
   const byEmp = useMemo(
     () => new Map(internDirectory.map((p) => [p.employee_no.trim().toUpperCase(), p])),
@@ -291,11 +277,11 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
     return (
       <li
         key={entry.name}
-        className="grid gap-2 py-2.5 border-t border-[#2A2B30] first:border-t-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,260px)] sm:items-center"
+        className="grid gap-2 py-2.5 border-t border-[#2c2920] first:border-t-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,260px)] sm:items-center"
       >
         <div className="min-w-0">
-          <div className="font-semibold text-zinc-100 break-words">{entry.name}</div>
-          <div className="text-zinc-400">
+          <div className="font-semibold text-[#f6f2e9] break-words">{entry.name}</div>
+          <div className="text-[#aaa79e]">
             {count(entry.rows, 'task')} on {count(entry.days, 'day')} · {reasonText(entry)}
           </div>
         </div>
@@ -303,7 +289,7 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
           aria-label={`Who ${entry.name} is`}
           value={choiceValue(choice)}
           onChange={(e) => setChoices((prev) => ({ ...prev, [entry.name]: choiceFrom(e.target.value) }))}
-          className={`${fieldClass} w-full`}
+          className={fieldClass}
         >
           <option value="as-written">Keep the name as written</option>
           <option value="skip">Skip their tasks</option>
@@ -330,62 +316,99 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
     );
   };
 
-  const sectionTitle = 'font-tech text-xs font-bold uppercase tracking-wider text-zinc-300';
+  const sectionTitle = 'text-[13px] font-semibold text-[#f6f2e9]';
+
+  const footer = (
+    <>
+      {stage === 'preview' && plan && (
+        <>
+          <button type="button" onClick={onClose} className="dpr-btn dpr-btn-outline">
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={runImport}
+            disabled={plan.tasks.length === 0}
+            className="dpr-btn dpr-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <FileUp aria-hidden />
+            <span>Import {count(plan.tasks.length, 'task')}</span>
+          </button>
+        </>
+      )}
+      {stage === 'done' && done && (
+        <>
+          <button type="button" onClick={onClose} className="dpr-btn dpr-btn-outline">
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const [year, month] = partsOf(done.first);
+              onShowMonth(year, month);
+              onClose();
+            }}
+            className="dpr-btn dpr-btn-primary"
+          >
+            Show {new Date(partsOf(done.first)[0], partsOf(done.first)[1] - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+          </button>
+        </>
+      )}
+      {(stage === 'pick' || stage === 'reading') && (
+        <button type="button" onClick={onClose} className="dpr-btn dpr-btn-outline">
+          Cancel
+        </button>
+      )}
+      {stage === 'undo' && last && (
+        <>
+          <button type="button" autoFocus onClick={() => setStage('pick')} className="dpr-btn dpr-btn-outline">
+            Cancel
+          </button>
+          <button type="button" onClick={runUndo} className="dpr-btn dpr-btn-danger">
+            <Undo2 aria-hidden />
+            <span>Remove {count(last.ids.length, 'task')}</span>
+          </button>
+        </>
+      )}
+      {stage === 'undone' && (
+        <>
+          <button type="button" onClick={onClose} className="dpr-btn dpr-btn-outline">
+            Close
+          </button>
+          <button type="button" onClick={() => setStage('pick')} className="dpr-btn dpr-btn-primary">
+            <FileUp aria-hidden />
+            <span>Import again</span>
+          </button>
+        </>
+      )}
+    </>
+  );
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm overscroll-contain flex items-center justify-center p-2.5 sm:p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <Dialog
+      title="Import from Google Doc"
+      description="Brings in the days from the office's Daily Progress Report Google Doc, one tab per day."
+      size="wide"
+      tone={stage === 'undo' ? 'danger' : 'normal'}
+      onClose={onClose}
+      footerStart={stage === 'preview' && plan ? 'Only adds; changes nothing already in the app.' : undefined}
+      footer={footer}
     >
-      <div
-        ref={dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="doc-import-title"
-        tabIndex={-1}
-        className="rounded-[18px] border border-[#E5B85C]/45 bg-[#1B1C20] p-[3px] shadow-[0_24px_64px_rgba(0,0,0,0.75)] w-full max-w-3xl max-h-[calc(100dvh-20px)] sm:max-h-[calc(100dvh-32px)] flex text-zinc-100 focus:outline-none"
-      >
-        <div className="bg-[#141416] rounded-[14px] flex flex-col min-h-0 w-full">
-          <div className="rounded-t-[14px] overflow-hidden shrink-0">
-            <div className="h-[3px] w-full bg-gradient-to-r from-[#8A640D] via-[#E5B85C] to-[#8A640D]" />
-            <div className="px-4 sm:px-5 py-3 sm:py-3.5 bg-[#0F1013] border-b border-[#E5B85C]/45 flex items-center justify-between">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#F7E192] to-[#C29720] text-zinc-950 flex items-center justify-center shrink-0">
-                  <FileUp className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden />
-                </div>
-                <h2 id="doc-import-title" className="font-tech font-bold text-xs tracking-wider text-[#E5B85C] uppercase truncate">
-                  Import from Google Doc
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close"
-                className="text-zinc-400 hover:text-white cursor-pointer transition-colors shrink-0 ml-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5B85C]/60"
-              >
-                <X className="w-4 h-4" aria-hidden />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4 text-xs leading-relaxed">
+      <div className="space-y-4 leading-relaxed">
             {(stage === 'pick' || stage === 'reading') && (
               <>
-                <p className="text-zinc-300">
-                  Brings in the days from the office's Daily Progress Report Google Doc, one tab per day. You check the
-                  dates and names first; nothing is added until you choose Import.
+                <p className="text-[#d6d2c7]">
+                  You check the dates and names first; nothing is added until you choose Import.
                 </p>
-                <ol className="list-decimal pl-5 space-y-1 text-zinc-300 marker:text-[#E5B85C]">
+                <ol className="list-decimal pl-5 space-y-1 text-[#d6d2c7] marker:text-[#e1c477]">
                   <li>Open the Google Doc.</li>
                   <li>
-                    Choose <span className="text-zinc-100 font-semibold">File → Download → Microsoft Word (.docx)</span>.
+                    Choose <span className="text-[#f6f2e9] font-semibold">File → Download → Microsoft Word (.docx)</span>.
                   </li>
                   <li>
-                    In the box that opens, set <span className="text-zinc-100 font-semibold">Tab</span> to{' '}
-                    <span className="text-zinc-100 font-semibold">All tabs</span>, then choose{' '}
-                    <span className="text-zinc-100 font-semibold">Export</span>. Google downloads only the open tab
+                    In the box that opens, set <span className="text-[#f6f2e9] font-semibold">Tab</span> to{' '}
+                    <span className="text-[#f6f2e9] font-semibold">All tabs</span>, then choose{' '}
+                    <span className="text-[#f6f2e9] font-semibold">Export</span>. Google downloads only the open tab
                     otherwise, which brings in just that day.
                   </li>
                   <li>Choose that file below.</li>
@@ -403,17 +426,17 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                     if (file && stage === 'pick') readFile(file);
                   }}
                   className={`rounded-xl border border-dashed px-4 py-7 flex flex-col items-center gap-3 text-center transition-colors ${
-                    dragging ? 'border-[#E5B85C] bg-[#E5B85C]/8' : 'border-[#383A44] bg-[#1B1C20]/60'
+                    dragging ? 'border-[#c6a254] bg-[#c6a254]/8' : 'border-[#3a3426] bg-[#151613]/60'
                   }`}
                 >
                   {stage === 'reading' ? (
-                    <div role="status" className="flex items-center gap-2 text-zinc-300">
-                      <LoaderCircle className="w-4 h-4 animate-spin text-[#E5B85C]" aria-hidden />
+                    <div role="status" className="flex items-center gap-2 text-[#d6d2c7]">
+                      <LoaderCircle className="w-4 h-4 animate-spin text-[#e1c477]" aria-hidden />
                       Reading {readingName}…
                     </div>
                   ) : (
                     <>
-                      <span className="text-zinc-400">Drop the .docx file here, or</span>
+                      <span className="text-[#aaa79e]">Drop the .docx file here, or</span>
                       <button type="button" onClick={() => fileInput.current?.click()} className="dpr-btn dpr-btn-primary">
                         <FileText aria-hidden />
                         <span>Choose the Word file</span>
@@ -439,10 +462,10 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                   </p>
                 )}
                 {last && stage === 'pick' && (
-                  <div className="rounded-xl border border-[#2A2B30] bg-[#1B1C20] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="rounded-xl border border-[#2c2920] bg-[#151613] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="font-semibold text-zinc-100">Last import</div>
-                      <div className="text-zinc-400">
+                      <div className="font-semibold text-[#f6f2e9]">Last import</div>
+                      <div className="text-[#aaa79e]">
                         {count(last.ids.length, 'task')} for {formatRange(last.first, last.last)} · imported {formatWhen(last.at)}
                       </div>
                     </div>
@@ -460,22 +483,22 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                 <TriangleAlert className="w-5 h-5 shrink-0 text-[#efaa92]" aria-hidden />
                 <div className="space-y-2">
                   <p className="text-sm font-semibold text-[#efaa92]">Remove the last import?</p>
-                  <p className="text-zinc-300">
+                  <p className="text-[#d6d2c7]">
                     This removes the {count(last.ids.length, 'task')} it added on {formatWhen(last.at)}, for{' '}
                     {formatRange(last.first, last.last)}. Any change made to those tasks since goes with them. Tasks typed
                     in the app are not touched.
                   </p>
-                  <p className="text-zinc-400">It cannot be taken back, but you can import the doc again afterwards.</p>
+                  <p className="text-[#aaa79e]">It cannot be taken back, but you can import the doc again afterwards.</p>
                 </div>
               </div>
             )}
 
             {stage === 'undone' && undone && (
               <div role="status" className="flex items-start gap-3 py-2">
-                <CircleCheck className="w-5 h-5 shrink-0 text-[#E5B85C]" aria-hidden />
+                <CircleCheck className="w-5 h-5 shrink-0 text-[#e1c477]" aria-hidden />
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold text-zinc-100">Removed {count(undone.ids.length, 'task')}.</p>
-                  <p className="text-zinc-400">
+                  <p className="text-sm font-semibold text-[#f6f2e9]">Removed {count(undone.ids.length, 'task')}.</p>
+                  <p className="text-[#aaa79e]">
                     The import of {formatRange(undone.first, undone.last)} is undone. Import the doc again to bring the days
                     back with the dates and names set the way you want.
                   </p>
@@ -485,16 +508,16 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
 
             {stage === 'preview' && loaded && plan && (
               <>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-400">
-                  <span className="inline-flex items-center gap-1.5 min-w-0 text-zinc-200">
-                    <FileText className="w-4 h-4 shrink-0 text-[#E5B85C]" aria-hidden />
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#aaa79e]">
+                  <span className="inline-flex items-center gap-1.5 min-w-0 text-[#e8e4da]">
+                    <FileText className="w-4 h-4 shrink-0 text-[#e1c477]" aria-hidden />
                     <span className="truncate">{loaded.fileName}</span>
                   </span>
                   <span>{count(loaded.days.length, 'tab')}</span>
                   <button
                     type="button"
                     onClick={() => fileInput.current?.click()}
-                    className="text-[#E5B85C] hover:text-[#F7E192] underline underline-offset-2 cursor-pointer rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5B85C]/60"
+                    className="text-[#e1c477] hover:text-[#e1c477] underline underline-offset-2 cursor-pointer rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c6a254]/60"
                   >
                     Choose another file
                   </button>
@@ -520,26 +543,26 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                       ['Listings', plan.listings],
                       ['Inquiries', plan.inquiries],
                     ].map(([label, value]) => (
-                      <div key={label} className="rounded-lg border border-[#2A2B30] bg-[#1B1C20] px-3 py-2">
-                        <div className="text-zinc-400">{label}</div>
-                        <div className="font-tech text-base font-bold text-zinc-100 tabular-nums">
+                      <div key={label} className="rounded-lg border border-[#2c2920] bg-[#151613] px-3 py-2">
+                        <div className="text-[#aaa79e]">{label}</div>
+                        <div className="text-base font-bold text-[#f6f2e9] tabular-nums">
                           {Number(value).toLocaleString('en-US')}
                         </div>
                       </div>
                     ))}
                   </div>
                   {addedDays.length > 0 && (
-                    <p className="mt-2 text-zinc-400">
+                    <p className="mt-2 text-[#aaa79e]">
                       {formatRange(addedDays[0].date, addedDays[addedDays.length - 1].date)}
                     </p>
                   )}
                 </div>
 
                 {(oneTab || plan.alreadyLogged > 0 || plan.unclearCounts > 0 || plan.skippedLines > 0) && (
-                  <ul className="space-y-1.5 text-zinc-300">
+                  <ul className="space-y-1.5 text-[#d6d2c7]">
                     {oneTab && (
                       <li className="flex items-start gap-2">
-                        <Info className="w-4 h-4 shrink-0 mt-px text-[#E5B85C]" aria-hidden />
+                        <Info className="w-4 h-4 shrink-0 mt-px text-[#e1c477]" aria-hidden />
                         <span>
                           This file has one tab, so only that day comes in. To bring in the whole doc, download it again
                           with Tab set to All tabs.
@@ -548,7 +571,7 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                     )}
                     {plan.alreadyLogged > 0 && (
                       <li className="flex items-start gap-2">
-                        <Info className="w-4 h-4 shrink-0 mt-px text-[#E5B85C]" aria-hidden />
+                        <Info className="w-4 h-4 shrink-0 mt-px text-[#e1c477]" aria-hidden />
                         <span>
                           {count(plan.alreadyLogged, 'person-day')} already {plan.alreadyLogged === 1 ? 'has' : 'have'} tasks
                           in the app, so {plan.alreadyLogged === 1 ? 'it is' : 'they are'} left out and nothing is added twice.
@@ -557,7 +580,7 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                     )}
                     {plan.unclearCounts > 0 && (
                       <li className="flex items-start gap-2">
-                        <Info className="w-4 h-4 shrink-0 mt-px text-[#E5B85C]" aria-hidden />
+                        <Info className="w-4 h-4 shrink-0 mt-px text-[#e1c477]" aria-hidden />
                         <span>
                           {count(plan.unclearCounts, 'TIME entry', 'TIME entries')} {plan.unclearCounts === 1 ? 'is' : 'are'} just
                           a number (like “3”): kept in Time as written, not counted as listings or inquiries.
@@ -566,7 +589,7 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                     )}
                     {plan.skippedLines > 0 && (
                       <li className="flex items-start gap-2">
-                        <Info className="w-4 h-4 shrink-0 mt-px text-[#E5B85C]" aria-hidden />
+                        <Info className="w-4 h-4 shrink-0 mt-px text-[#e1c477]" aria-hidden />
                         <span>{count(plan.skippedLines, 'task')} left out: their names are set to Skip.</span>
                       </li>
                     )}
@@ -585,15 +608,15 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                         return (
                           <li
                             key={day.tab}
-                            className="grid gap-2 py-2.5 border-t border-[#2A2B30] first:border-t-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                            className="grid gap-2 py-2.5 border-t border-[#2c2920] first:border-t-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                           >
                             <div className="min-w-0">
-                              <div className="font-semibold text-zinc-100">
+                              <div className="font-semibold text-[#f6f2e9]">
                                 Tab {day.tab} · {day.statedText ? `“${day.statedText}”` : 'no date'}
                               </div>
-                              <div className="text-zinc-400">{noteText(day.note!, day)}</div>
+                              <div className="text-[#aaa79e]">{noteText(day.note!, day)}</div>
                               {names && (
-                                <div className="text-zinc-500 truncate">
+                                <div className="text-[#8f8b82] truncate">
                                   {count(day.rows.reduce((n, r) => n + r.tasks.length, 0), 'task')} · {names}
                                   {day.rows.length > 4 ? '…' : ''}
                                 </div>
@@ -606,12 +629,12 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                               )}
                             </div>
                             <div className="flex items-center gap-3">
-                              <label className="inline-flex items-center gap-1.5 text-zinc-300 cursor-pointer">
+                              <label className="inline-flex items-center gap-1.5 text-[#d6d2c7] cursor-pointer">
                                 <input
                                   type="checkbox"
                                   checked={day.include}
                                   onChange={(e) => updateDay(day.tab, { include: e.target.checked })}
-                                  className="accent-[#E5B85C] w-3.5 h-3.5"
+                                  className="accent-[#e1c477] w-3.5 h-3.5"
                                 />
                                 Bring in
                               </label>
@@ -626,10 +649,10 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                                     include: e.target.value ? true : day.include,
                                   })
                                 }
-                                className={`${fieldClass} [color-scheme:dark]`}
+                                className={`${fieldClass} dpr-in--auto [color-scheme:dark]`}
                               />
                               {day.date && (
-                                <span className="hidden md:inline text-zinc-400 w-8">{formatDate(day.date, true).slice(0, 3)}</span>
+                                <span className="hidden md:inline text-[#aaa79e] w-8">{formatDate(day.date, true).slice(0, 3)}</span>
                               )}
                             </div>
                           </li>
@@ -644,7 +667,7 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                     <h3 id="doc-import-names" className={sectionTitle}>
                       Names to check ({toCheck.length})
                     </h3>
-                    <p className="text-zinc-400">
+                    <p className="text-[#aaa79e]">
                       Pick who each one is. A name kept as written shows in the report but is not linked to an intern;
                       choose Skip for staff or anything that is not a person.
                     </p>
@@ -654,7 +677,7 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
 
                 {matched.length > 0 && (
                   <details className="group">
-                    <summary className={`${sectionTitle} cursor-pointer select-none rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5B85C]/60`}>
+                    <summary className={`${sectionTitle} cursor-pointer select-none rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c6a254]/60`}>
                       Matched names ({matched.length})
                     </summary>
                     <ul className="mt-1">{matched.map(nameRow)}</ul>
@@ -663,12 +686,12 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
 
                 {plan.days.length > 0 && (
                   <details>
-                    <summary className={`${sectionTitle} cursor-pointer select-none rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5B85C]/60`}>
+                    <summary className={`${sectionTitle} cursor-pointer select-none rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c6a254]/60`}>
                       By day ({plan.days.length})
                     </summary>
                     <div className="mt-2 overflow-x-auto">
                       <table className="w-full text-left tabular-nums">
-                        <thead className="text-zinc-400">
+                        <thead className="text-[#aaa79e]">
                           <tr>
                             <th className="py-1.5 pr-3 font-semibold">Date</th>
                             <th className="py-1.5 pr-3 font-semibold">Tab</th>
@@ -681,14 +704,14 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                         </thead>
                         <tbody>
                           {plan.days.map((d) => (
-                            <tr key={d.tab} className="border-t border-[#2A2B30] text-zinc-200">
+                            <tr key={d.tab} className="border-t border-[#2c2920] text-[#e8e4da]">
                               <td className="py-1.5 pr-3 whitespace-nowrap">{formatDate(d.date, true)}</td>
-                              <td className="py-1.5 pr-3 text-zinc-400">{d.tab}</td>
+                              <td className="py-1.5 pr-3 text-[#aaa79e]">{d.tab}</td>
                               <td className="py-1.5 pr-3 text-right">{d.people}</td>
                               <td className="py-1.5 pr-3 text-right">{d.add}</td>
                               <td className="py-1.5 pr-3 text-right">{d.listings}</td>
                               <td className="py-1.5 pr-3 text-right">{d.inquiries}</td>
-                              <td className="py-1.5 text-zinc-400">{d.alreadyLogged.join(', ')}</td>
+                              <td className="py-1.5 text-[#aaa79e]">{d.alreadyLogged.join(', ')}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -708,86 +731,19 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
 
             {stage === 'done' && done && (
               <div role="status" className="flex items-start gap-3 py-2">
-                <CircleCheck className="w-5 h-5 shrink-0 text-[#E5B85C]" aria-hidden />
+                <CircleCheck className="w-5 h-5 shrink-0 text-[#e1c477]" aria-hidden />
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold text-zinc-100">
+                  <p className="text-sm font-semibold text-[#f6f2e9]">
                     Added {count(done.tasks, 'task')} for {count(done.days, 'day')}.
                   </p>
-                  <p className="text-zinc-400">
+                  <p className="text-[#aaa79e]">
                     {formatRange(done.first, done.last)}. They save like any other change you make here; to take them
                     back out, open Import Google Doc again and choose Undo import.
                   </p>
                 </div>
               </div>
             )}
-          </div>
-
-          <div className="shrink-0 border-t border-[#2A2B30] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-end gap-2">
-            {stage === 'preview' && plan && (
-              <>
-                <span className="mr-auto text-zinc-400 text-xs">Only adds; changes nothing already in the app.</span>
-                <button type="button" onClick={onClose} className="dpr-btn dpr-btn-outline">
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={runImport}
-                  disabled={plan.tasks.length === 0}
-                  className="dpr-btn dpr-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <FileUp aria-hidden />
-                  <span>Import {count(plan.tasks.length, 'task')}</span>
-                </button>
-              </>
-            )}
-            {stage === 'done' && done && (
-              <>
-                <button type="button" onClick={onClose} className="dpr-btn dpr-btn-outline">
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const [year, month] = partsOf(done.first);
-                    onShowMonth(year, month);
-                    onClose();
-                  }}
-                  className="dpr-btn dpr-btn-primary"
-                >
-                  Show {new Date(partsOf(done.first)[0], partsOf(done.first)[1] - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-                </button>
-              </>
-            )}
-            {(stage === 'pick' || stage === 'reading') && (
-              <button type="button" onClick={onClose} className="dpr-btn dpr-btn-outline">
-                Cancel
-              </button>
-            )}
-            {stage === 'undo' && last && (
-              <>
-                <button type="button" autoFocus onClick={() => setStage('pick')} className="dpr-btn dpr-btn-outline">
-                  Cancel
-                </button>
-                <button type="button" onClick={runUndo} className="dpr-btn dpr-btn-danger">
-                  <Undo2 aria-hidden />
-                  <span>Remove {count(last.ids.length, 'task')}</span>
-                </button>
-              </>
-            )}
-            {stage === 'undone' && (
-              <>
-                <button type="button" onClick={onClose} className="dpr-btn dpr-btn-outline">
-                  Close
-                </button>
-                <button type="button" onClick={() => setStage('pick')} className="dpr-btn dpr-btn-primary">
-                  <FileUp aria-hidden />
-                  <span>Import again</span>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

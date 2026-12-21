@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { createPortal } from 'react-dom';
 import {
   ArrowLeftRight,
   Check,
@@ -49,6 +48,7 @@ import {
   tally,
   totalTarget,
 } from '../utils/dayReport';
+import { ConfirmDialog } from './Dialog';
 import '../../fonts.css';
 import './dayReport.css';
 
@@ -834,78 +834,18 @@ const AddTask: React.FC<{ group: PersonTaskGroup; compact?: boolean }> = ({ grou
   );
 };
 
-/** A gold-framed question before something is deleted. */
+/** A coral question before something is deleted: Dialog.tsx's, the same as every other pop-up. */
 const Confirm: React.FC<{
   title: string;
   children: React.ReactNode;
   action: string;
   onCancel: () => void;
   onConfirm: () => void;
-}> = ({ title, children, action, onCancel, onConfirm }) => {
-  const cancel = useRef<HTMLButtonElement | null>(null);
-  const onCancelRef = useRef(onCancel);
-  onCancelRef.current = onCancel;
-  useEffect(() => {
-    const prevBody = document.body.style.overflow;
-    const prevHtml = document.documentElement.style.overflow;
-    const returnTo = document.activeElement as HTMLElement | null;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-    cancel.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onCancelRef.current();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prevBody;
-      document.documentElement.style.overflow = prevHtml;
-      window.removeEventListener('keydown', onKey);
-      if (returnTo?.isConnected) returnTo.focus();
-    };
-  }, []);
-
-  // At the page's root, so the backdrop covers the header too (the board sits in a lower layer than the header).
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm overscroll-contain flex items-center justify-center p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="dpr-confirm-title"
-    >
-      <div className="rounded-[18px] border border-[#E5B85C]/55 bg-[#1B1C20] p-[3px] shadow-[0_24px_64px_rgba(0,0,0,0.75)] max-w-md w-full text-zinc-100">
-        <div className="bg-[#141416] rounded-[14px] border border-[#32343E] overflow-hidden">
-          <div className="h-[3px] w-full bg-gradient-to-r from-[#8A640D] via-[#E5B85C] to-[#8A640D]" />
-          <div className="p-4 sm:p-5 space-y-3 text-xs">
-            <div id="dpr-confirm-title" className="font-display font-bold text-sm sm:text-base text-white">
-              {title}
-            </div>
-            <p className="text-zinc-300 leading-relaxed">{children}</p>
-            <div className="pt-2 flex items-center justify-end gap-2">
-              <button
-                ref={cancel}
-                type="button"
-                onClick={onCancel}
-                className="px-4 py-1.5 rounded-lg bg-[#1B1C20] hover:bg-[#25262C] text-zinc-200 border border-[#383A44] focus:outline-hidden focus:ring-2 focus:ring-[#E5B85C]/50 font-semibold cursor-pointer transition-colors"
-              >
-                Cancel
-              </button>
-              <button type="button" onClick={onConfirm} className="dpr-btn dpr-btn-danger">
-                {action}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>,
-    document.querySelector('.apg-dpr-root') ?? document.body
-  );
-};
+}> = ({ title, children, action, onCancel, onConfirm }) => (
+  <ConfirmDialog title={title} confirmLabel={action} onClose={onCancel} onConfirm={onConfirm}>
+    <p>{children}</p>
+  </ConfirmDialog>
+);
 
 export const DayReport: React.FC<DayReportProps> = (props) => {
   const { year, month, day, isToday, groups, rosterCount, monthTotals, searchQuery, onSearch } = props;
@@ -1445,14 +1385,14 @@ export const DayReport: React.FC<DayReportProps> = (props) => {
       {pendingGroup && (
         <Confirm
           title="Remove from this day?"
-          action="Remove"
+          action="Remove from day"
           onCancel={() => setPendingGroup(null)}
           onConfirm={() => {
             props.onRemovePerson(pendingGroup.person, pendingGroup.year, pendingGroup.month, pendingGroup.day);
             setPendingGroup(null);
           }}
         >
-          Remove <strong className="text-[#E5B85C]">{displayName(pendingGroup.person)}</strong> from{' '}
+          Remove <strong>{displayName(pendingGroup.person)}</strong> from{' '}
           {weekdayOf(pendingGroup.year, pendingGroup.month, pendingGroup.day)}, {MONTH_NAMES[pendingGroup.month - 1]}{' '}
           {pendingGroup.day}? All of their tasks that day are deleted with them.
         </Confirm>
@@ -1461,15 +1401,15 @@ export const DayReport: React.FC<DayReportProps> = (props) => {
       {pendingTask && (
         <Confirm
           title="Remove this task?"
-          action="Remove"
+          action="Remove task"
           onCancel={() => setPendingTask(null)}
           onConfirm={() => {
             props.onRemoveTask(pendingTask.id);
             setPendingTask(null);
           }}
         >
-          Remove <strong className="text-[#E5B85C] whitespace-pre-line">{pendingTask.task}</strong> from{' '}
-          <strong className="text-[#E5B85C]">{displayName(pendingTask.person)}</strong>'s list? What was logged on it
+          Remove <strong className="whitespace-pre-line">{pendingTask.task}</strong> from{' '}
+          <strong>{displayName(pendingTask.person)}</strong>'s list? What was logged on it
           (listings, inquiries, time, checklist and status) is deleted with it.
         </Confirm>
       )}

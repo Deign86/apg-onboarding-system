@@ -7,11 +7,9 @@ import {
   ChevronRight,
   Download,
   FileText,
-  GraduationCap,
   RotateCcw,
   Search,
   Sparkles,
-  X,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -30,6 +28,7 @@ import {
 } from 'docx';
 import { InternProfile, TaskRecord } from '../types';
 import { MONTH_NAMES } from '../data/defaultTasks';
+import { Dialog } from './Dialog';
 import {
   findInternProfile,
   formatInternApgId,
@@ -142,6 +141,7 @@ const WeekdayDatePicker: React.FC<WeekdayDatePickerProps> = ({
   align = 'left',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const initialDate = value ? parseIsoDate(value) : new Date();
   const [viewYear, setViewYear] = useState<number>(initialDate.getFullYear());
   const [viewMonth, setViewMonth] = useState<number>(initialDate.getMonth());
@@ -172,7 +172,9 @@ const WeekdayDatePicker: React.FC<WeekdayDatePickerProps> = ({
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      onClose();
+      triggerRef.current?.focus();
     };
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
@@ -206,161 +208,129 @@ const WeekdayDatePicker: React.FC<WeekdayDatePickerProps> = ({
   };
 
   return (
-    <div ref={containerRef} className="relative w-full sm:w-[154px] shrink-0 space-y-0.5 min-w-0">
-      <label
-        htmlFor={id}
-        className="block font-tech text-[9px] leading-tight font-bold uppercase tracking-wider text-zinc-400 truncate"
-      >
+    <div ref={containerRef} className="dpr-f relative min-w-0">
+      <label htmlFor={id} className="dpr-f-l truncate">
         {label}
       </label>
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         onClick={onToggle}
-        className={`w-full h-7 inline-flex items-center justify-between gap-1.5 px-2 py-1 rounded-md border bg-[#141416] text-[11px] font-semibold text-zinc-100 cursor-pointer transition-colors ${
-          isOpen
-            ? 'border-[#E5B85C] ring-2 ring-[#E5B85C]/20'
-            : 'border-[#2A2B30] hover:border-[#E5B85C]'
-        }`}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        className="dpr-in dpr-in-btn"
       >
-        <span className="truncate font-mono text-[11px]">{formatPickerTriggerDate(value)}</span>
-        <Calendar className="w-3 h-3 text-[#E5B85C] shrink-0" />
+        <span>
+          <Calendar aria-hidden />
+          <span className="truncate tabular-nums">{formatPickerTriggerDate(value)}</span>
+        </span>
       </button>
 
       {isOpen && (
-        <div
-          className={`absolute top-full mt-1.5 z-30 w-[268px] max-w-[calc(100vw-2.5rem)] rounded-xl bg-[#141416] border border-[#E5B85C]/45 shadow-[0_18px_46px_rgba(0,0,0,0.75)] p-3 text-zinc-100 ${
-            align === 'right' ? 'right-0' : 'left-0'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-1 mb-2 pb-2 border-b border-[#2A2B30]">
+        <div className={`dpr-pop ${align === 'right' ? 'dpr-pop--end' : 'dpr-pop--start'}`} role="dialog" aria-label={label}>
+          <div className="dpr-cal-h">
             <button
               type="button"
+              className="dpr-cal-nav"
               onClick={handlePrevMonth}
-              className="p-1 rounded-md hover:bg-[#232429] text-zinc-400 hover:text-zinc-100 cursor-pointer transition-colors shrink-0"
+              disabled={viewYear <= 2025 && viewMonth === 0}
               aria-label="Previous month"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft aria-hidden />
             </button>
-            <div className="flex items-center gap-1 min-w-0">
+            <span className="flex items-center gap-1 min-w-0">
               <select
-                aria-label="Select Month"
+                aria-label="Month"
                 value={viewMonth}
                 onChange={(e) => setViewMonth(Number(e.target.value))}
-                className="bg-[#1B1C20] border border-[#2A2B30] hover:border-[#E5B85C] rounded-md px-1.5 py-0.5 font-tech font-bold text-[10px] uppercase tracking-wider text-zinc-100 cursor-pointer focus:outline-hidden focus:border-[#E5B85C]"
+                className="dpr-in dpr-in--xs"
               >
                 {MONTH_NAMES.map((mName, mIdx) => (
-                  <option key={mName} value={mIdx} className="bg-[#141416] text-zinc-100">
+                  <option key={mName} value={mIdx}>
                     {mName}
                   </option>
                 ))}
               </select>
               <select
-                aria-label="Select Year"
+                aria-label="Year"
                 value={viewYear}
                 onChange={(e) => setViewYear(Number(e.target.value))}
-                className="bg-[#1B1C20] border border-[#2A2B30] hover:border-[#E5B85C] rounded-md px-1.5 py-0.5 font-mono font-bold text-[11px] text-[#E5B85C] cursor-pointer focus:outline-hidden focus:border-[#E5B85C]"
+                className="dpr-in dpr-in--xs tabular-nums"
               >
                 {pickerYearOptions.map((yr) => (
-                  <option key={yr} value={yr} className="bg-[#141416] text-zinc-100">
+                  <option key={yr} value={yr}>
                     {yr}
                   </option>
                 ))}
               </select>
-            </div>
-            <button
-              type="button"
-              onClick={handleNextMonth}
-              className="p-1 rounded-md hover:bg-[#232429] text-zinc-400 hover:text-zinc-100 cursor-pointer transition-colors shrink-0"
-              aria-label="Next month"
-            >
-              <ChevronRight className="w-4 h-4" />
+            </span>
+            <button type="button" className="dpr-cal-nav" onClick={handleNextMonth} aria-label="Next month">
+              <ChevronRight aria-hidden />
             </button>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 mb-1 text-center">
-            {CALENDAR_HEADER_LABELS.map((dayLbl, idx) => {
-              const isWknd = idx === 0 || idx === 6;
-              return (
-                <div
-                  key={dayLbl}
-                  className={`text-[10px] font-bold uppercase py-0.5 ${
-                    isWknd ? 'text-zinc-600' : 'text-zinc-400'
-                  }`}
-                >
-                  {dayLbl}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-7 gap-1">
+          <div className="dpr-cal-grid">
+            {CALENDAR_HEADER_LABELS.map((dayLbl, idx) => (
+              <span key={dayLbl} className={`dpr-cal-wd${idx === 0 || idx === 6 ? ' we' : ''}`} aria-hidden>
+                {dayLbl}
+              </span>
+            ))}
             {Array.from({ length: firstDayOfMonth }).map((_, idx) => (
-              <div key={`empty-${idx}`} className="h-7" />
+              <span key={`empty-${idx}`} aria-hidden />
             ))}
             {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((dayNum) => {
               const dateObj = new Date(viewYear, viewMonth, dayNum);
               const dow = dateObj.getDay();
               const isWeekend = dow === 0 || dow === 6;
               const iso = toIsoDate(dateObj);
-              const todayIso = toIsoDate(new Date());
-              const isRealToday = iso === todayIso;
+              const isRealToday = iso === toIsoDate(new Date());
               const isBeforeMin = Boolean(minDate && iso < minDate);
               const isDisabled = isWeekend || isBeforeMin;
               const isSelected = iso === value;
-              const isInRange = Boolean(
-                !isWeekend && rangeStart && rangeEnd && iso >= rangeStart && iso <= rangeEnd
-              );
+              const isInRange = Boolean(!isWeekend && rangeStart && rangeEnd && iso >= rangeStart && iso <= rangeEnd);
               const hasTasks = !isWeekend && taskDateSet.has(iso);
+              const dayLabel = `${WEEKDAY_SHORT_LABELS[dow]}, ${MONTH_NAMES[viewMonth]} ${dayNum}, ${viewYear}${
+                isRealToday ? ' (today)' : ''
+              }${isWeekend ? ': not an office day' : isBeforeMin ? ': before the start date' : hasTasks ? ': tasks logged' : ''}`;
 
               return (
                 <button
                   key={iso}
                   type="button"
                   disabled={isDisabled}
+                  aria-pressed={isSelected}
+                  aria-label={dayLabel}
+                  title={dayLabel}
                   onClick={() => {
                     if (isDisabled) return;
                     onSelect(iso);
                     onClose();
+                    triggerRef.current?.focus();
                   }}
-                  title={
-                    isWeekend
-                      ? 'Weekend — No office hours (not selectable)'
-                      : isBeforeMin
-                      ? 'Before Start Date'
-                      : isRealToday
-                      ? `Today · ${MONTH_NAMES[viewMonth]} ${dayNum}, ${viewYear}`
-                      : `${MONTH_NAMES[viewMonth]} ${dayNum}, ${viewYear}`
-                  }
-                  className={`relative h-7 rounded-md text-[11px] font-mono flex items-center justify-center transition-all ${
-                    isWeekend
-                      ? 'text-zinc-600 bg-[#18191D] cursor-not-allowed line-through decoration-zinc-600'
-                      : isBeforeMin
-                      ? 'text-zinc-600 cursor-not-allowed'
-                      : isRealToday
-                      ? `bg-gradient-to-b from-[#E5B85C] to-[#B5891C] text-zinc-950 font-bold shadow-xs cursor-pointer ${
-                          isSelected ? 'ring-2 ring-white' : ''
-                        }`
-                      : isSelected
-                      ? `${
-                          hasTasks || isInRange ? 'bg-[#E5B85C]/25' : 'bg-[#232429]'
-                        } text-[#F5DC86] font-bold ring-2 ring-[#E5B85C] border border-[#E5B85C] cursor-pointer`
-                      : hasTasks
-                      ? 'bg-[#E5B85C]/15 text-[#F5DC86] font-semibold border border-[#E5B85C]/40 hover:bg-[#E5B85C]/25 cursor-pointer'
-                      : isInRange
-                      ? 'bg-[#E5B85C]/10 text-[#E5B85C] font-medium hover:bg-[#E5B85C]/20 cursor-pointer'
-                      : 'text-zinc-300 hover:bg-[#232429] hover:text-white cursor-pointer'
-                  }`}
+                  className={[
+                    'dpr-cal-d',
+                    isWeekend ? 'we' : '',
+                    hasTasks ? 'logged' : '',
+                    isRealToday ? 'today' : '',
+                    isInRange && !isSelected ? 'inweek' : '',
+                    isSelected ? 'on' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                 >
-                  <span>{dayNum}</span>
+                  {dayNum}
                 </button>
               );
             })}
           </div>
 
-          <div className="mt-2 pt-2 border-t border-[#2A2B30] flex items-center justify-between text-[10px] text-zinc-400">
-            <span>Mon – Fri office days only</span>
-            <span className="text-zinc-500">Sat &amp; Sun disabled</span>
+          <div className="dpr-cal-f">
+            <span className="dpr-cal-key">
+              <i aria-hidden />
+              Tasks logged
+            </span>
+            <span className="dpr-cal-key">Mon–Fri only</span>
           </div>
         </div>
       )}
@@ -463,6 +433,7 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
   const [isTypingInternSearch, setIsTypingInternSearch] = useState<boolean>(false);
   const internDropdownRef = useRef<HTMLDivElement | null>(null);
   const internInputRef = useRef<HTMLInputElement | null>(null);
+  const internToggleRef = useRef<HTMLButtonElement | null>(null);
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
   const [reportMode, setReportMode] = useState<'daily' | 'weekly'>('daily');
@@ -1339,537 +1310,388 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm overscroll-contain flex items-center justify-center p-1.5 sm:p-2.5"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <Dialog
+      title="Weekly school report"
+      description="What an intern did each office day, for their school. Change any day before you download it."
+      size="full"
+      onClose={onClose}
+      bodyClassName="is-split"
+      initialFocus="#modal-school-start"
+      escapeBlocked={isInternDropdownOpen || openPicker !== null}
+      footerStart={
+        <span className="truncate">
+          <strong>{selectedIntern || '—'}</strong>
+          {formattedPeriodRange ? ` · ${formattedPeriodRange}` : ''} ·{' '}
+          {reportMode === 'weekly'
+            ? 'whole-week summary'
+            : `${filledDaysCount} of ${reportRows.length} day${reportRows.length === 1 ? '' : 's'} filled in`}
+        </span>
+      }
+      footer={
+        <>
+          <button type="button" className="dpr-btn dpr-btn-outline" onClick={onClose}>
+            Close
+          </button>
+          <button
+            type="button"
+            className="dpr-btn dpr-btn-outline"
+            onClick={handleDownloadDocx}
+            disabled={reportRows.length === 0 || isExportingDocx}
+          >
+            <FileText aria-hidden />
+            {isExportingDocx ? 'Making the file…' : 'Download Word'}
+          </button>
+          <button
+            type="button"
+            className="dpr-btn dpr-btn-primary"
+            onClick={handleDownloadPdf}
+            disabled={reportRows.length === 0}
+          >
+            <Download aria-hidden />
+            Download PDF
+          </button>
+        </>
+      }
     >
-      <div className="rounded-[16px] border border-[#E5B85C]/45 bg-[#1B1C20] p-[3px] shadow-[0_24px_64px_rgba(0,0,0,0.75)] max-w-5xl w-full text-zinc-100">
-        <div className="bg-[#141416] rounded-[13px] overflow-hidden flex flex-col max-h-[96dvh] sm:max-h-[94vh]">
-          <div className="h-[3px] w-full bg-gradient-to-r from-[#8A640D] via-[#E5B85C] to-[#8A640D] shrink-0" />
-
-          <div className="px-3 sm:px-4 py-2 bg-[#0F1013] border-b border-[#E5B85C]/45 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-6 h-6 rounded-md bg-gradient-to-br from-[#F7E192] to-[#C29720] text-zinc-950 flex items-center justify-center shrink-0">
-                <GraduationCap className="w-3.5 h-3.5 stroke-[2.25]" />
-              </div>
-              <span className="font-tech font-bold text-[11px] sm:text-xs tracking-wider text-[#E5B85C] uppercase truncate">
-                WEEKLY SCHOOL REPORT
-              </span>
+      <div className="dpr-panel">
+        <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end">
+          <div ref={internDropdownRef} className="dpr-f relative col-span-2 sm:col-span-1">
+            <label htmlFor="modal-school-intern" className="dpr-f-l">
+              Intern
+            </label>
+            <div className="dpr-in dpr-combo" data-open={isInternDropdownOpen || undefined}>
+              <Search aria-hidden />
+              <input
+                ref={internInputRef}
+                id="modal-school-intern"
+                type="text"
+                role="combobox"
+                aria-expanded={isInternDropdownOpen}
+                aria-controls="modal-school-intern-list"
+                autoComplete="off"
+                value={isTypingInternSearch ? internSearchQuery : selectedIntern}
+                onFocus={(e) => {
+                  setIsInternDropdownOpen(true);
+                  setOpenPicker(null);
+                  e.currentTarget.select();
+                }}
+                onClick={(e) => {
+                  setIsInternDropdownOpen(true);
+                  setOpenPicker(null);
+                  e.currentTarget.select();
+                }}
+                onChange={(e) => {
+                  setIsTypingInternSearch(true);
+                  setInternSearchQuery(e.target.value);
+                  setIsInternDropdownOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (filteredActiveInterns.length > 0) {
+                      const chosen = filteredActiveInterns[0];
+                      setSelectedIntern(chosen);
+                      setIsInternDropdownOpen(false);
+                      setIsTypingInternSearch(false);
+                      setInternSearchQuery('');
+                      setFeedback(null);
+                    }
+                  }
+                }}
+                placeholder="Pick an intern, or type a name or Emp. No."
+              />
+              <button
+                ref={internToggleRef}
+                type="button"
+                className="dpr-icon-btn"
+                onClick={() => {
+                  setIsInternDropdownOpen((prev) => {
+                    const next = !prev;
+                    if (!next) {
+                      setIsTypingInternSearch(false);
+                      setInternSearchQuery('');
+                    }
+                    return next;
+                  });
+                  setOpenPicker(null);
+                }}
+                title="Show the active interns"
+                aria-label="Show the active interns"
+              >
+                <ChevronDown
+                  aria-hidden
+                  className={`transition-transform duration-150 ${isInternDropdownOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-zinc-400 hover:text-white cursor-pointer transition-colors shrink-0 ml-2"
-              title="Close"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
 
-          <div className="px-2.5 sm:px-4 py-2 flex flex-col gap-1.5 text-xs overflow-hidden flex-1">
-            <div className="relative z-20 bg-[#1B1C20] border border-[#2A2B30] rounded-xl px-2.5 py-2 space-y-1.5 shrink-0">
-              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-end gap-1.5 sm:gap-2">
-                <div
-                  ref={internDropdownRef}
-                  className="relative w-full sm:flex-1 sm:min-w-[190px] space-y-0.5"
-                >
-                  <label
-                    htmlFor="modal-school-intern"
-                    className="block font-tech text-[9px] leading-tight font-bold uppercase tracking-wider text-zinc-400"
-                  >
-                    Intern Name
-                  </label>
-                  <div
-                    className={`flex items-stretch h-7 rounded-md border bg-[#141416] overflow-hidden transition-colors ${
-                      isInternDropdownOpen
-                        ? 'border-[#E5B85C] ring-2 ring-[#E5B85C]/20'
-                        : 'border-[#2A2B30] hover:border-[#E5B85C]'
-                    }`}
-                  >
-                    <input
-                      ref={internInputRef}
-                      id="modal-school-intern"
-                      type="text"
-                      autoComplete="off"
-                      value={isTypingInternSearch ? internSearchQuery : selectedIntern}
-                      onFocus={(e) => {
-                        setIsInternDropdownOpen(true);
-                        setOpenPicker(null);
-                        e.currentTarget.select();
-                      }}
-                      onClick={(e) => {
-                        setIsInternDropdownOpen(true);
-                        setOpenPicker(null);
-                        e.currentTarget.select();
-                      }}
-                      onChange={(e) => {
-                        setIsTypingInternSearch(true);
-                        setInternSearchQuery(e.target.value);
-                        setIsInternDropdownOpen(true);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          if (filteredActiveInterns.length > 0) {
-                            const chosen = filteredActiveInterns[0];
-                            setSelectedIntern(chosen);
+            {isInternDropdownOpen && (
+              <div className="dpr-pop dpr-pop--fill" id="modal-school-intern-list" role="listbox" aria-label="Active interns">
+                <div className="dpr-pop-h">
+                  <span>
+                    Active interns <span className="tabular-nums">{filteredActiveInterns.length}</span>
+                  </span>
+                  <span>Enter picks the first</span>
+                </div>
+                <div className="dpr-opts">
+                  {filteredActiveInterns.length > 0 ? (
+                    filteredActiveInterns.map((name) => {
+                      const profile = findInternProfile(internDirectory, name);
+                      const empNo = (profile?.employee_no || employeeNumbers[name] || '').trim();
+                      const formattedEmp = empNo ? formatInternApgId(parseInternApgId(profile).year, empNo) : '';
+                      const isCurrent = name === selectedIntern;
+
+                      return (
+                        <button
+                          key={name}
+                          type="button"
+                          role="option"
+                          aria-selected={isCurrent}
+                          className={`dpr-opt${isCurrent ? ' on' : ''}`}
+                          onClick={() => {
+                            setSelectedIntern(name);
                             setIsInternDropdownOpen(false);
                             setIsTypingInternSearch(false);
                             setInternSearchQuery('');
                             setFeedback(null);
-                            internInputRef.current?.blur();
-                          }
-                        }
-                      }}
-                      placeholder="Select intern or type name / Emp. No...."
-                      className="flex-1 min-w-0 px-2.5 py-1 bg-transparent text-xs font-bold uppercase text-zinc-100 placeholder:normal-case placeholder:font-medium placeholder:text-zinc-500 focus:outline-hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsInternDropdownOpen((prev) => {
-                          const next = !prev;
-                          if (!next) {
-                            setIsTypingInternSearch(false);
-                            setInternSearchQuery('');
-                          }
-                          return next;
-                        });
-                        setOpenPicker(null);
-                      }}
-                      className="px-2 flex items-center justify-center border-l border-[#2A2B30] bg-[#18191D] hover:bg-[#232429] text-zinc-400 hover:text-[#E5B85C] transition-colors cursor-pointer shrink-0"
-                      title="Browse active interns"
-                      aria-label="Toggle active interns dropdown"
-                    >
-                      <ChevronDown
-                        className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                          isInternDropdownOpen ? 'rotate-180 text-[#E5B85C]' : ''
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  {isInternDropdownOpen && (
-                    <div className="absolute left-0 right-0 top-full mt-1 z-40 rounded-xl border border-[#E5B85C]/45 bg-[#141416] shadow-[0_18px_46px_rgba(0,0,0,0.75)] overflow-hidden">
-                      <div className="px-3 py-1.5 bg-[#1A1B1F] border-b border-[#2A2B30] flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                        <span>Active Interns ({filteredActiveInterns.length})</span>
-                        <span>Click or press Enter</span>
-                      </div>
-                      <div className="max-h-56 overflow-y-auto p-1.5 space-y-1">
-                        {filteredActiveInterns.length > 0 ? (
-                          filteredActiveInterns.map((name) => {
-                            const profile = findInternProfile(internDirectory, name);
-                            const empNo = (
-                              profile?.employee_no ||
-                              employeeNumbers[name] ||
-                              ''
-                            ).trim();
-                            const formattedEmp = empNo
-                              ? formatInternApgId(parseInternApgId(profile).year, empNo)
-                              : '';
-                            const isCurrent = name === selectedIntern;
-
-                            return (
-                              <button
-                                key={name}
-                                type="button"
-                                onClick={() => {
-                                  setSelectedIntern(name);
-                                  setIsInternDropdownOpen(false);
-                                  setIsTypingInternSearch(false);
-                                  setInternSearchQuery('');
-                                  setFeedback(null);
-                                }}
-                                className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${
-                                  isCurrent
-                                    ? 'bg-[#E5B85C]/15 border border-[#E5B85C]/50 text-[#F5DC86] font-bold'
-                                    : 'hover:bg-[#1E1F25] text-zinc-200 border border-transparent'
-                                }`}
-                              >
-                                <div className="min-w-0">
-                                  <div className="font-bold uppercase text-zinc-100 truncate">
-                                    {name}
-                                  </div>
-                                  {profile?.full_name && (
-                                    <div className="text-[10px] text-zinc-400 font-normal truncate">
-                                      {profile.full_name}
-                                    </div>
-                                  )}
-                                </div>
-                                {formattedEmp && (
-                                  <span className="px-1.5 py-0.5 rounded bg-[#1B1C20] border border-[#2A2B30] font-mono font-bold text-[10px] text-[#E5B85C] shrink-0">
-                                    {formattedEmp}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })
-                        ) : (
-                          <div className="py-6 px-3 text-center text-xs text-zinc-500">
-                            No active intern matches &ldquo;{internSearchQuery}&rdquo;.
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5 sm:contents">
-                  <WeekdayDatePicker
-                    id="modal-school-start"
-                    label="Start Date (Mon–Fri)"
-                    value={startDate}
-                    rangeStart={startDate}
-                    rangeEnd={endDate}
-                    taskDateSet={internTaskDateSet}
-                    availableYears={availablePickerYears}
-                    isOpen={openPicker === 'start'}
-                    onToggle={() => setOpenPicker((prev) => (prev === 'start' ? null : 'start'))}
-                    onClose={() => setOpenPicker((prev) => (prev === 'start' ? null : prev))}
-                    onSelect={(val) => {
-                      setStartDate(val);
-                      if (val && endDate && val > endDate) {
-                        const parsed = parseIsoDate(val);
-                        const daysUntilFri = 5 - parsed.getDay();
-                        const friday = new Date(
-                          parsed.getFullYear(),
-                          parsed.getMonth(),
-                          parsed.getDate() + Math.max(0, daysUntilFri)
-                        );
-                        setEndDate(toIsoDate(friday));
-                      }
-                      setFeedback(null);
-                    }}
-                    align="left"
-                  />
-
-                  <WeekdayDatePicker
-                    id="modal-school-end"
-                    label="End Date (Mon–Fri)"
-                    value={endDate}
-                    minDate={startDate}
-                    rangeStart={startDate}
-                    rangeEnd={endDate}
-                    taskDateSet={internTaskDateSet}
-                    availableYears={availablePickerYears}
-                    isOpen={openPicker === 'end'}
-                    onToggle={() => setOpenPicker((prev) => (prev === 'end' ? null : 'end'))}
-                    onClose={() => setOpenPicker((prev) => (prev === 'end' ? null : prev))}
-                    onSelect={(val) => {
-                      setEndDate(val);
-                      setFeedback(null);
-                    }}
-                    align="right"
-                  />
-                </div>
-
-                <div className="flex items-center gap-1 shrink-0 w-full sm:w-auto sm:ml-auto">
-                  {reportMode === 'daily' ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleConvertAllToParagraph}
-                        disabled={filledDaysCount === 0}
-                        className="flex-1 sm:flex-initial h-7 inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-[11px] font-bold bg-gradient-to-b from-[#E5B85C] via-[#CCA43B] to-[#B5891C] hover:brightness-105 disabled:opacity-45 text-zinc-950 rounded-md transition-all shadow-xs ring-1 ring-[#E5B85C]/40 whitespace-nowrap cursor-pointer"
-                      >
-                        <Sparkles className="w-3 h-3 text-zinc-950 shrink-0" />
-                        <span className="truncate">Convert Bullets to Paragraph</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleResetToBullets}
-                        className="h-7 w-7 inline-flex items-center justify-center rounded-md bg-[#141416] hover:bg-[#232429] text-zinc-400 hover:text-zinc-100 border border-[#2A2B30] transition-colors cursor-pointer shrink-0"
-                        title="Reset back to original daily bullets"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleRegenerateWeeklySummary}
-                      disabled={allWeekTasks.length === 0}
-                      className="w-full sm:w-auto h-7 inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-[11px] font-bold bg-gradient-to-b from-[#E5B85C] via-[#CCA43B] to-[#B5891C] hover:brightness-105 disabled:opacity-45 text-zinc-950 rounded-md transition-all shadow-xs ring-1 ring-[#E5B85C]/40 whitespace-nowrap cursor-pointer"
-                    >
-                      <Sparkles className="w-3 h-3 text-zinc-950 shrink-0" />
-                      <span>Regenerate Weekly Summary</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="pt-1.5 border-t border-[#2A2B30]/90 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <div className="flex flex-wrap items-center gap-1.5 min-w-0 text-[11px]">
-                  <span className="font-tech text-[9px] font-bold uppercase tracking-wider text-zinc-400">
-                    Full Name:
-                  </span>
-                  <span className="font-display font-bold text-xs text-zinc-100 truncate">
-                    {selectedFullName}
-                  </span>
-                  {selectedProfile?.role && (
-                    <span className="text-[10px] font-semibold text-[#E5B85C] bg-[#141416] border border-[#E5B85C]/40 px-2 py-0.2 rounded-full">
-                      {selectedProfile.role}
-                    </span>
-                  )}
-                  {selectedFormattedEmpNo && (
-                    <span className="inline-flex items-center gap-1 ml-0.5">
-                      <span className="font-tech text-[9px] font-bold uppercase tracking-wider text-zinc-400">
-                        Emp. No.:
-                      </span>
-                      <span className="px-1.5 py-0.2 rounded bg-[#141416] border border-[#E5B85C]/45 text-[#E5B85C] font-mono font-bold text-[10px]">
-                        {selectedFormattedEmpNo}
-                      </span>
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5 ml-auto">
-                  {(weeklyTotals.listings > 0 || weeklyTotals.inquiries > 0) && (
-                    <span className="px-2 py-0.5 rounded bg-[#141416] border border-[#E5B85C]/40 font-semibold text-[10px] text-[#E5B85C] whitespace-nowrap">
-                      Week Totals: {weeklyTotals.listings} Listing{weeklyTotals.listings === 1 ? '' : 's'} · {weeklyTotals.inquiries} Inquir{weeklyTotals.inquiries === 1 ? 'y' : 'ies'}
-                    </span>
-                  )}
-
-                  <div className="inline-flex items-center p-0.5 rounded-md bg-[#141416] border border-[#2A2B30]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setReportMode('daily');
-                        setFeedback(null);
-                      }}
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                        reportMode === 'daily'
-                          ? 'bg-[#E5B85C] text-zinc-950 shadow-2xs'
-                          : 'text-zinc-400 hover:text-zinc-100'
-                      }`}
-                    >
-                      Daily Breakdown (Mon–Fri)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setReportMode('weekly');
-                        setFeedback(null);
-                      }}
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                        reportMode === 'weekly'
-                          ? 'bg-[#E5B85C] text-zinc-950 shadow-2xs'
-                          : 'text-zinc-400 hover:text-zinc-100'
-                      }`}
-                    >
-                      Whole Week Summary
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {feedback && (
-              <div className="bg-emerald-950/60 text-emerald-300 border border-emerald-500/40 px-3 py-1.5 rounded-lg text-center font-semibold shrink-0">
-                ✓ {feedback}
-              </div>
-            )}
-
-            {reportMode === 'daily' ? (
-              <div className="border border-[#2A2B30] rounded-xl overflow-hidden flex-1 flex flex-col min-h-[180px] bg-[#141416]">
-                <div className="md:hidden overflow-y-auto flex-1 divide-y divide-[#26272C] bg-[#141416]">
-                  {reportRows.length > 0 ? (
-                    reportRows.map((row) => {
-                      const textValue = getActivityText(row);
-                      return (
-                        <div key={`m-sr-${row.dateKey}`} className="bg-[#141416]">
-                          <div className="px-3 py-2 bg-[#18191D] border-b border-[#26272C] shadow-[inset_3px_0_0_#E5B85C] flex items-center justify-between gap-2">
-                            <span className="font-sans font-bold text-zinc-100 text-xs">
-                              {row.formattedDate}
-                            </span>
-                            <span className="text-[11px] font-semibold text-[#E5B85C] bg-[#1B1C20] border border-[#E5B85C]/40 px-2 py-0.5 rounded-full">
-                              {row.dayName}
-                            </span>
-                          </div>
-                          <div className="p-2.5">
-                            <AutoResizeTextarea
-                              value={textValue}
-                              onChange={(val) => handleActivityChange(row.dateKey, val)}
-                              placeholder="No tasks logged. Tap to type activities..."
-                              className="w-full min-h-[44px] text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-500 bg-[#1B1C20] focus:bg-[#1E1F25] border border-[#2A2B30] focus:border-[#E5B85C] focus:ring-2 focus:ring-[#E5B85C]/20 rounded-lg px-2.5 py-2 focus:outline-hidden transition-colors"
-                            />
-                          </div>
-                        </div>
+                            internToggleRef.current?.focus();
+                          }}
+                        >
+                          <span className="min-w-0">
+                            <span className="dpr-opt-t">{name}</span>
+                            {profile?.full_name && <span className="dpr-opt-s">{profile.full_name}</span>}
+                          </span>
+                          {formattedEmp && <span className="dpr-opt-n">{formattedEmp}</span>}
+                        </button>
                       );
                     })
                   ) : (
-                    <div className="py-10 px-4 text-center text-zinc-500 text-xs">
-                      Select a valid Start Date and End Date to preview activities.
-                    </div>
+                    <p className="dpr-opts-none">No active intern matches “{internSearchQuery}”.</p>
                   )}
-                </div>
-
-                <div className="hidden md:block overflow-y-auto overflow-x-auto flex-1">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead className="sticky top-0 z-10">
-                      <tr className="bg-[#0F1013] text-[#E5B85C] font-tech font-bold text-[10px] uppercase tracking-wider border-b-[2px] border-[#E5B85C]/65">
-                        <th className="py-2.5 px-3.5 w-36 min-w-[130px] border-r border-white/10">
-                          DATE
-                        </th>
-                        <th className="py-2.5 px-3 w-28 min-w-[100px] border-r border-white/10">
-                          DAY
-                        </th>
-                        <th className="py-2.5 px-3.5 min-w-[300px]">
-                          ACTIVITIES
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {reportRows.length > 0 ? (
-                        reportRows.map((row) => {
-                          const textValue = getActivityText(row);
-
-                          return (
-                            <tr
-                              key={row.dateKey}
-                              className="bg-[#141416] align-top border-b border-[#24252A] last:border-b-0"
-                            >
-                              <td className="py-3 pl-3.5 pr-2.5 font-sans font-bold text-zinc-100 shadow-[inset_3px_0_0_#E5B85C] border-r border-[#24252A] bg-[#18191D] whitespace-nowrap">
-                                {row.formattedDate}
-                              </td>
-                              <td className="py-3 px-3 font-semibold text-zinc-300 border-r border-[#24252A] bg-[#141416] whitespace-nowrap">
-                                {row.dayName}
-                              </td>
-                              <td className="py-2 px-3 bg-[#141416]">
-                                <AutoResizeTextarea
-                                  value={textValue}
-                                  onChange={(val) => handleActivityChange(row.dateKey, val)}
-                                  placeholder="No tasks logged. Click to type activities..."
-                                  className="w-full min-h-[38px] text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-500 bg-[#1B1C20] hover:bg-[#1F2026] focus:bg-[#1F2026] border border-[#2A2B30] focus:border-[#E5B85C] focus:ring-2 focus:ring-[#E5B85C]/20 rounded-lg px-2.5 py-1.5 focus:outline-hidden transition-colors"
-                                />
-                              </td>
-                            </tr>
-                          );
-                        })
-                      ) : (
-                        <tr>
-                          <td colSpan={3} className="py-10 text-center text-zinc-500 text-xs">
-                            Select a valid Start Date and End Date to preview activities.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ) : (
-              <div className="border border-[#2A2B30] rounded-xl overflow-hidden flex-1 flex flex-col min-h-[180px] bg-[#141416]">
-                <div className="md:hidden overflow-y-auto flex-1 bg-[#141416]">
-                  <div className="px-3.5 py-2.5 bg-[#18191D] border-b border-[#26272C] shadow-[inset_3px_0_0_#E5B85C] space-y-0.5">
-                    <div className="font-tech text-[10px] font-bold uppercase tracking-wider text-[#E5B85C]">
-                      Week Period
-                    </div>
-                    <div className="font-sans font-bold text-zinc-100 text-xs">
-                      {formattedPeriodRange || '—'}
-                    </div>
-                    <div className="text-[11px] text-zinc-400">
-                      {reportRows.length} office day{reportRows.length === 1 ? '' : 's'} (Mon–Fri) · {filledDaysCount} with entries
-                    </div>
-                  </div>
-                  <div className="p-3 space-y-1.5">
-                    <div className="font-tech text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                      Weekly Accomplishment Summary
-                    </div>
-                    <AutoResizeTextarea
-                      value={weeklySummaryText}
-                      onChange={handleWeeklySummaryChange}
-                      placeholder="No tasks logged in this week range. Tap to write a weekly summary paragraph..."
-                      className="w-full min-h-[90px] text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-500 bg-[#1B1C20] border border-[#2A2B30] focus:border-[#E5B85C] focus:ring-2 focus:ring-[#E5B85C]/20 rounded-lg px-3 py-2.5 focus:outline-hidden transition-colors"
-                    />
-                    <p className="text-[11px] text-zinc-400">
-                      You can directly edit this combined weekly narrative paragraph before downloading Word (.docx) or PDF.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="hidden md:block overflow-y-auto overflow-x-auto flex-1">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead className="sticky top-0 z-10">
-                      <tr className="bg-[#0F1013] text-[#E5B85C] font-tech font-bold text-[10px] uppercase tracking-wider border-b-[2px] border-[#E5B85C]/65">
-                        <th className="py-2.5 px-4 w-56 min-w-[200px] border-r border-white/10">
-                          WEEK PERIOD
-                        </th>
-                        <th className="py-2.5 px-4 min-w-[340px]">
-                          WEEKLY ACCOMPLISHMENT SUMMARY
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr className="bg-[#141416] align-top">
-                        <td className="py-4 pl-4 pr-3 shadow-[inset_3px_0_0_#E5B85C] border-r border-[#24252A] bg-[#18191D] space-y-2">
-                          <div className="font-sans font-bold text-zinc-100 leading-snug">
-                            {formattedPeriodRange || '—'}
-                          </div>
-                          <div className="text-[11px] text-zinc-400">
-                            {reportRows.length} office day{reportRows.length === 1 ? '' : 's'} (Mon–Fri) · {filledDaysCount} with entries
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 bg-[#141416]">
-                          <AutoResizeTextarea
-                            value={weeklySummaryText}
-                            onChange={handleWeeklySummaryChange}
-                            placeholder="No tasks logged in this week range. Click to write a weekly summary paragraph..."
-                            className="w-full min-h-[72px] text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-500 bg-[#1B1C20] hover:bg-[#1F2026] focus:bg-[#1F2026] border border-[#2A2B30] focus:border-[#E5B85C] focus:ring-2 focus:ring-[#E5B85C]/20 rounded-lg px-3 py-2.5 focus:outline-hidden transition-colors"
-                          />
-                          <p className="mt-1.5 text-[11px] text-zinc-400">
-                            You can directly edit this combined weekly narrative paragraph before downloading Word (.docx) or PDF.
-                          </p>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
                 </div>
               </div>
             )}
+          </div>
 
-            <div className="pt-2 border-t border-[#2A2B30] flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 shrink-0">
-              <span className="text-[11px] text-zinc-400 truncate">
-                {selectedIntern || '—'} · <strong className="text-zinc-200">{formattedPeriodRange}</strong> ·{' '}
-                {reportMode === 'weekly'
-                  ? 'Whole Week Summary'
-                  : `${filledDaysCount}/${reportRows.length} days with entries`}
-              </span>
+          <WeekdayDatePicker
+            id="modal-school-start"
+            label="Start (Mon–Fri)"
+            value={startDate}
+            rangeStart={startDate}
+            rangeEnd={endDate}
+            taskDateSet={internTaskDateSet}
+            availableYears={availablePickerYears}
+            isOpen={openPicker === 'start'}
+            onToggle={() => setOpenPicker((prev) => (prev === 'start' ? null : 'start'))}
+            onClose={() => setOpenPicker((prev) => (prev === 'start' ? null : prev))}
+            onSelect={(val) => {
+              setStartDate(val);
+              if (val && endDate && val > endDate) {
+                const parsed = parseIsoDate(val);
+                const daysUntilFri = 5 - parsed.getDay();
+                const friday = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate() + Math.max(0, daysUntilFri));
+                setEndDate(toIsoDate(friday));
+              }
+              setFeedback(null);
+            }}
+            align="left"
+          />
 
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:ml-auto">
-                <button
-                  type="button"
-                  onClick={handleDownloadDocx}
-                  disabled={reportRows.length === 0 || isExportingDocx}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] sm:text-xs font-bold bg-[#1B1C20] hover:bg-[#25262C] disabled:opacity-45 text-[#E5B85C] border border-[#E5B85C]/45 rounded-lg transition-all cursor-pointer shadow-xs"
-                >
-                  <FileText className="w-3.5 h-3.5 text-[#E5B85C] shrink-0" />
-                  <span className="truncate">{isExportingDocx ? 'Generating...' : 'Download Word (.docx)'}</span>
-                </button>
+          <WeekdayDatePicker
+            id="modal-school-end"
+            label="End (Mon–Fri)"
+            value={endDate}
+            minDate={startDate}
+            rangeStart={startDate}
+            rangeEnd={endDate}
+            taskDateSet={internTaskDateSet}
+            availableYears={availablePickerYears}
+            isOpen={openPicker === 'end'}
+            onToggle={() => setOpenPicker((prev) => (prev === 'end' ? null : 'end'))}
+            onClose={() => setOpenPicker((prev) => (prev === 'end' ? null : prev))}
+            onSelect={(val) => {
+              setEndDate(val);
+              setFeedback(null);
+            }}
+            align="right"
+          />
 
-                <button
-                  type="button"
-                  onClick={handleDownloadPdf}
-                  disabled={reportRows.length === 0}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] sm:text-xs font-bold bg-gradient-to-r from-[#F7E192] via-[#E5B85C] to-[#C29720] hover:brightness-105 disabled:opacity-45 text-zinc-950 rounded-lg transition-all cursor-pointer shadow-xs ring-1 ring-[#E5B85C]/45"
-                >
-                  <Download className="w-3.5 h-3.5 text-zinc-950 stroke-[2.25] shrink-0" />
-                  <span className="truncate">Download PDF</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="col-span-2 sm:col-span-1 px-3.5 py-1.5 rounded-lg bg-[#1B1C20] hover:bg-[#25262C] text-zinc-200 border border-[#2A2B30] font-semibold text-xs cursor-pointer transition-colors"
-                >
-                  Close
-                </button>
-              </div>
+          <div className="dpr-f col-span-2 sm:col-span-3 lg:col-span-1">
+            <span className="dpr-f-l" id="modal-school-mode">
+              Report as
+            </span>
+            <div className="dpr-seg dpr-seg--view" role="group" aria-labelledby="modal-school-mode">
+              <button
+                type="button"
+                aria-pressed={reportMode === 'daily'}
+                onClick={() => {
+                  setReportMode('daily');
+                  setFeedback(null);
+                }}
+              >
+                Each day
+              </button>
+              <button
+                type="button"
+                aria-pressed={reportMode === 'weekly'}
+                onClick={() => {
+                  setReportMode('weekly');
+                  setFeedback(null);
+                }}
+              >
+                Whole week
+              </button>
             </div>
           </div>
         </div>
+
+        <div className="dpr-panel-f">
+          <div className="dpr-who">
+            <strong>{selectedFullName}</strong>
+            {selectedProfile?.role && <span className="dpr-pill">{selectedProfile.role}</span>}
+            {selectedFormattedEmpNo && <span className="dpr-who-n">{selectedFormattedEmpNo}</span>}
+            {(weeklyTotals.listings > 0 || weeklyTotals.inquiries > 0) && (
+              <span className="dpr-who-q">
+                {weeklyTotals.listings} listing{weeklyTotals.listings === 1 ? '' : 's'} · {weeklyTotals.inquiries}{' '}
+                inquir{weeklyTotals.inquiries === 1 ? 'y' : 'ies'} this period
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {reportMode === 'daily' ? (
+              <>
+                <button
+                  type="button"
+                  className="dpr-btn dpr-btn-outline dpr-btn-sm"
+                  onClick={handleConvertAllToParagraph}
+                  disabled={filledDaysCount === 0}
+                  title="Turn each day's bullet list into a short paragraph"
+                >
+                  <Sparkles aria-hidden />
+                  Bullets to paragraphs
+                </button>
+                <button
+                  type="button"
+                  className="dpr-icon-btn"
+                  onClick={handleResetToBullets}
+                  title="Back to each day's logged bullets"
+                  aria-label="Back to each day's logged bullets"
+                >
+                  <RotateCcw aria-hidden />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="dpr-btn dpr-btn-outline dpr-btn-sm"
+                onClick={handleRegenerateWeeklySummary}
+                disabled={allWeekTasks.length === 0}
+                title="Write the summary again from the week's tasks"
+              >
+                <Sparkles aria-hidden />
+                Write the summary again
+              </button>
+            )}
+          </div>
+        </div>
       </div>
-    </div>
+
+      {feedback && (
+        <p className="dpr-ok" role="status">
+          <Check aria-hidden />
+          {feedback}
+        </p>
+      )}
+
+      {reportMode === 'daily' ? (
+        <div className="dpr-sheet">
+          <div className="md:hidden">
+            {reportRows.length > 0 ? (
+              reportRows.map((row) => (
+                <div key={`m-sr-${row.dateKey}`} className="dpr-sheet-card">
+                  <div className="dpr-sheet-card-h">
+                    <strong>{row.formattedDate}</strong>
+                    <span>{row.dayName}</span>
+                  </div>
+                  <AutoResizeTextarea
+                    value={getActivityText(row)}
+                    onChange={(val) => handleActivityChange(row.dateKey, val)}
+                    placeholder="Nothing logged. Type what they did…"
+                    className="dpr-in dpr-area"
+                  />
+                </div>
+              ))
+            ) : (
+              <p className="dpr-sheet-none">Pick a start and an end day to see what they did.</p>
+            )}
+          </div>
+
+          <table className="dpr-table hidden md:table">
+            <thead>
+              <tr>
+                <th className="w-40">Date</th>
+                <th className="w-28">Day</th>
+                <th>What they did</th>
+              </tr>
+            </thead>
+            <tbody>
+              {reportRows.length > 0 ? (
+                reportRows.map((row) => (
+                  <tr key={row.dateKey}>
+                    <td className="dpr-table-k">{row.formattedDate}</td>
+                    <td className="dpr-table-q">{row.dayName}</td>
+                    <td>
+                      <AutoResizeTextarea
+                        value={getActivityText(row)}
+                        onChange={(val) => handleActivityChange(row.dateKey, val)}
+                        placeholder="Nothing logged. Type what they did…"
+                        className="dpr-in dpr-area"
+                      />
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={3} className="dpr-sheet-none">
+                    Pick a start and an end day to see what they did.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="dpr-sheet">
+          <table className="dpr-table dpr-table--stack">
+            <thead>
+              <tr>
+                <th className="w-56">Week</th>
+                <th>What they did this week</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="dpr-table-k">
+                  {formattedPeriodRange || '—'}
+                  <span className="dpr-table-s">
+                    {reportRows.length} office day{reportRows.length === 1 ? '' : 's'} · {filledDaysCount} filled in
+                  </span>
+                </td>
+                <td>
+                  <AutoResizeTextarea
+                    value={weeklySummaryText}
+                    onChange={handleWeeklySummaryChange}
+                    placeholder="Nothing logged this week. Write a short summary of the week…"
+                    className="dpr-in dpr-area dpr-area--tall"
+                  />
+                  <p className="dpr-table-s">Change the summary as you like before you download it.</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Dialog>
   );
 };
