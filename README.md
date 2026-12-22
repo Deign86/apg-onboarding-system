@@ -30,11 +30,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/systems.png" width="800" alt="Choose a system: APG Onboard and APG Certify after one HR sign-in" />
+  <img src="docs/screenshots/systems.png" width="800" alt="Choose a system: APG Onboard, APG Certify and APG Daily Progress after one HR sign-in" />
 </p>
 
 <p align="center">
-  <em>One HR sign-in opens both apps. Every screenshot in this README uses the made-up demo data from <code>npm run seed</code>.</em>
+  <em>One HR sign-in opens all three apps. Every screenshot in this README uses the made-up demo data from <code>npm run seed</code>.</em>
 </p>
 
 ---
