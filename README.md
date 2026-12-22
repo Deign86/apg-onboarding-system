@@ -500,6 +500,8 @@ data/            Databases and uploaded files (created at runtime, never committ
 | [Alpha Premier Attendance](https://github.com/Deign86/alpha-premier-attendance) | The front desk RFID kiosk, live attendance and intern payroll |
 | [Alpha Premier Branding Studio](https://github.com/Deign86/Alpha_Branding) | Puts the Alpha Premier frame on property photos and videos |
 | **APG Onboard, Certify and Daily Progress** | Intern records, certificates and the daily work log |
+| [Alpha Premier ID Maker](https://github.com/Deign86/apg-id-creator) | Makes and prints the employee and intern ID cards |
+| [Alpha Premier Group website](https://github.com/Deign86/apg-website) | The public website, listings, careers and its admin portal |
 
 ---
 
