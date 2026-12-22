@@ -2,31 +2,35 @@
   <img src="client/src/assets/onboard-icon.png" width="96" alt="APG Onboard icon" />
   &nbsp;&nbsp;&nbsp;
   <img src="client/src/assets/certify-icon.png" width="96" alt="APG Certify icon" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="client/src/progress/daily.png" width="96" alt="APG Daily Progress icon" />
 </p>
 
 <h1 align="center">APG Onboard, APG Certify and APG Daily Progress</h1>
 
 <p align="center">
-  <strong>Intern onboarding records and certificates for Alpha Premier Group HR.</strong><br />
+  <strong>Intern records, certificates and the daily work log for Alpha Premier Group HR.</strong><br />
   Three web apps, one HR sign-in, connected by a private bridge.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/node-%E2%89%A522.13-339933?style=flat-square" alt="Node.js 22.13 or newer" />
-  <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square" alt="React 18" />
-  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square" alt="TypeScript 5" />
-  <img src="https://img.shields.io/badge/server-Express-404040?style=flat-square" alt="Express" />
-  <img src="https://img.shields.io/badge/store-SQLite-003B57?style=flat-square" alt="SQLite" />
+  <a href="https://github.com/Deign86/apg-onboarding-system/releases/latest"><img src="https://img.shields.io/github/v/release/Deign86/apg-onboarding-system?style=flat-square&color=C6A254&labelColor=151613&label=version" alt="Latest release" /></a>
+  <img src="https://img.shields.io/badge/Node.js-22.13+-C6A254?style=flat-square&labelColor=151613" alt="Node.js 22.13+" />
+  <img src="https://img.shields.io/badge/React-18-C6A254?style=flat-square&labelColor=151613" alt="React 18" />
+  <img src="https://img.shields.io/badge/TypeScript-5-C6A254?style=flat-square&labelColor=151613" alt="TypeScript 5" />
+  <img src="https://img.shields.io/badge/server-Express-C6A254?style=flat-square&labelColor=151613" alt="server Express" />
+  <img src="https://img.shields.io/badge/store-SQLite-C6A254?style=flat-square&labelColor=151613" alt="store SQLite" />
 </p>
 
 <p align="center">
+  <a href="#overview">Overview</a> ·
   <a href="#apg-onboard">Onboard</a> ·
   <a href="#apg-certify">Certify</a> ·
-  <a href="#how-the-two-apps-work-together">The bridge</a> ·
+  <a href="#apg-daily-progress">Daily Progress</a> ·
   <a href="#install-and-run">Run it</a> ·
-  <a href="#data-backups-and-privacy">Data and privacy</a> ·
-  <a href="#tech-stack">Stack</a> ·
-  <a href="#development">Development</a>
+  <a href="#tech-stack">Tech stack</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#the-apg-systems">APG systems</a>
 </p>
 
 <p align="center">
@@ -34,12 +38,12 @@
 </p>
 
 <p align="center">
-  <em>One HR sign-in opens all three apps. Every screenshot in this README uses the made-up demo data from <code>npm run seed</code>.</em>
+  <em>One HR sign-in opens all three apps. Every screenshot uses the made-up demo data from <code>npm run seed</code>.</em>
 </p>
 
 ---
 
-## What is it?
+## Overview
 
 APG HR used to keep intern records in a Google Sheet (one tab per batch) with the scanned papers in Drive folders.
 This repository replaces that with small web apps that run side by side on an office PC. The third, APG Daily
@@ -488,6 +492,18 @@ data/            Databases and uploaded files (created at runtime, never committ
 3. Run `npm run typecheck` and `npm test`.
 4. Never commit the `data/` folder, `.env` files or the bridge key.
 
+## The APG systems
+
+| System | What it is for |
+| --- | --- |
+| [Keystone](https://github.com/Deign86/apg-keystone) | The admin app: vouchers, funds, billing, directory and payroll |
+| [Alpha Premier Attendance](https://github.com/Deign86/alpha-premier-attendance) | The front desk RFID kiosk, live attendance and intern payroll |
+| [Alpha Premier Branding Studio](https://github.com/Deign86/Alpha_Branding) | Puts the Alpha Premier frame on property photos and videos |
+| **APG Onboard, Certify and Daily Progress** | Intern records, certificates and the daily work log |
+
+---
+
 <p align="center">
-  <a href="https://github.com/raineer26/apg-onboarding-system">raineer26/apg-onboarding-system</a>
+  <strong>Alpha Premier Group of Companies</strong><br />
+  <a href="https://github.com/Deign86/apg-onboarding-system">Deign86/apg-onboarding-system</a>
 </p>
