@@ -89,6 +89,10 @@ The home page. Interns are recorded by **batch** (HR's intake groups), and archi
 | **Export** | An Excel file (`.xlsx`): chosen batches with one tab each, like HR's sheet, or only the interns shown. |
 | **Intern links** | Makes private links for a whole batch at once (see [Intern links](#intern-links)). |
 
+**Add intern** needs only a name. In the desktop app it also lists the interns who have an ID card from the Alpha Premier
+ID Maker and are not in Onboard yet, matched by APG employee ID: picking one fills in their name, employee ID and role.
+Someone already here without their employee ID is pointed out instead, so they are not added twice.
+
 Statuses come from the dates and hours (**Upcoming**, **Ongoing**, **Hours done**, **No dates yet**) or from how HR
 marked the internship's end (**Completed**, **Incomplete**, **Terminated**). Long lists come in pages of 10, 25 or 50.
 

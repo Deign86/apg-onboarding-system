@@ -7,6 +7,8 @@ import {
   type InternProfile,
   formatHoursMinutes,
   normalizeEmployeeId,
+  tidyRole,
+  titleCase,
   todayIso,
 } from '@apg/shared';
 import type { AppContext } from './context.ts';
@@ -69,10 +71,6 @@ export interface AttendancePerson {
 const SUFFIXES = /^(jr\.?|sr\.?|ii|iii|iv|v)$/i;
 const PARTICLES = /^(de|dela|del|delos|de los|san|santa|sta\.?|sto\.?|van|von|da|di|la|le|mac|mc)$/i;
 
-function titleCase(word: string): string {
-  return word.replace(/[A-Za-zÀ-ÿ]+/g, (part) => (part.length <= 2 && /^[A-Z]+$/.test(part) ? part : part[0].toUpperCase() + part.slice(1).toLowerCase()));
-}
-
 /** "Ma. Beatriz B. Conos" → first "Ma. Beatriz", middle "B.", last "Conos"; particles stay with the last name. */
 export function splitFullName(fullName: string): AttendancePerson['name'] {
   let text = fullName.trim().replace(/\s+/g, ' ');
@@ -89,17 +87,6 @@ export function splitFullName(fullName: string): AttendancePerson['name'] {
   let middleName = '';
   if (tokens.length > 1 && /^[A-Za-z]\.?$/.test(tokens[tokens.length - 1])) middleName = tokens.pop()!;
   return { firstName: tokens.join(' ') || lastName, middleName, lastName, suffix };
-}
-
-/** "IT/ Marketing Associate" → "IT / Marketing Associate"; "HR ASSOCIATE" → "HR Associate". */
-export function tidyRole(role: string): string {
-  return role
-    .trim()
-    .replace(/\s*\/\s*/g, ' / ')
-    .replace(/\s+/g, ' ')
-    .split(' ')
-    .map((word) => (word.length > 3 && word === word.toUpperCase() ? titleCase(word) : word))
-    .join(' ');
 }
 
 const clock = (iso: string): { day: string; minutes: number } | null => {

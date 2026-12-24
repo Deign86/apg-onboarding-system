@@ -15,8 +15,11 @@ import {
 } from '@apg/shared';
 import { ApiError, api, errorMessage } from '../api.ts';
 import { Dialog, useConfirm } from '../components/Dialog.tsx';
+import { IdCardPicker } from '../components/IdCardPicker.tsx';
 import { LockedField } from '../components/LockedField.tsx';
 import { WorkDaysPicker } from '../components/WorkDaysPicker.tsx';
+import { type IdCard, nameKey } from '../idCards.ts';
+import { useRouter } from '../router.tsx';
 import { useToast } from '../toasts.tsx';
 
 type FormValues = Record<ProfileField, string>;
@@ -86,11 +89,8 @@ interface Props {
   onSaved: (record: InternRecord) => void;
 }
 
-/** First and last name as compared for duplicates: small letters, single spaces, no dots or commas. */
-function nameKey(first: string, last: string): string {
-  const tidy = (text: string) => text.toLowerCase().replace(/[.,]/g, '').replace(/\s+/g, ' ').trim();
-  return `${tidy(first)}|${tidy(last)}`;
-}
+/** What an ID card fills in. */
+const fromCard = (card: IdCard): Partial<FormValues> => ({ ...card.name, employeeId: card.employeeId, department: card.role });
 
 /** Interns (current or past) with the same first and last name as the one being added. */
 async function possibleDuplicates(first: string, last: string): Promise<InternSummary[]> {
@@ -106,7 +106,7 @@ async function possibleDuplicates(first: string, last: string): Promise<InternSu
 /** Add or edit an intern's profile. Archive and Delete are in the record's More menu. */
 export function ProfileDialog({ record, onClose, onSaved }: Props) {
   const toast = useToast();
-  const [opened] = useState<FormValues>(() => toForm(record?.profile ?? EMPTY_PROFILE));
+  const [opened, setOpened] = useState<FormValues>(() => toForm(record?.profile ?? EMPTY_PROFILE));
   const [values, setValues] = useState<FormValues>(opened);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -114,6 +114,19 @@ export function ProfileDialog({ record, onClose, onSaved }: Props) {
   const formId = 'profile-form';
   const [schoolNames, setSchoolNames] = useState<string[]>([]);
   const [batches, setBatches] = useState<BatchInfo[]>([]);
+  const { navigate } = useRouter();
+  const [card, setCard] = useState<IdCard | null>(null);
+
+  // Fills in what the card holds and leaves the rest as typed. Clearing takes back only what still reads as on the card.
+  function pick(next: IdCard | null) {
+    setError(null);
+    setValues((current) => {
+      const before = card ? fromCard(card) : {};
+      const cleared = (Object.keys(before) as ProfileField[]).filter((key) => current[key] === before[key]).map((key) => [key, opened[key]]);
+      return { ...current, ...Object.fromEntries(cleared), ...(next ? fromCard(next) : {}) };
+    });
+    setCard(next);
+  }
 
   // Names from the school directory, offered as the school is typed.
   useEffect(() => {
@@ -130,7 +143,11 @@ export function ProfileDialog({ record, onClose, onSaved }: Props) {
     api<BatchInfo[]>('/batches', { signal: controller.signal })
       .then((list) => {
         setBatches(list);
-        if (!record && list.length) setValues((current) => (current.batch ? current : { ...current, batch: String(list[0].number) }));
+        if (record || !list.length) return;
+        // Filled in here, not typed: closing the form then has nothing to ask about.
+        const newest = String(list[0].number);
+        setOpened((current) => ({ ...current, batch: newest }));
+        setValues((current) => (current.batch ? current : { ...current, batch: newest }));
       })
       .catch(() => {});
     return () => controller.abort();
@@ -140,6 +157,8 @@ export function ProfileDialog({ record, onClose, onSaved }: Props) {
   useEffect(() => {
     if (error?.field) document.getElementById(`profile-${error.field}`)?.focus();
   }, [error]);
+
+  const dirty = !busy && JSON.stringify(values) !== JSON.stringify(opened);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -218,8 +237,9 @@ export function ProfileDialog({ record, onClose, onSaved }: Props) {
       title={record ? 'Edit profile' : 'Add intern'}
       description={record ? record.fullName : 'Only the name is needed now. The intern can fill in the rest through their link.'}
       size="wide"
+      initialFocus="#profile-firstName"
       onClose={onClose}
-      dirty={!busy && JSON.stringify(values) !== JSON.stringify(opened)}
+      dirty={dirty}
       footer={
         <>
 
@@ -233,6 +253,17 @@ export function ProfileDialog({ record, onClose, onSaved }: Props) {
       }
     >
       <form id={formId} onSubmit={submit} noValidate>
+        {record ? null : (
+          <IdCardPicker
+            picked={card}
+            onPick={pick}
+            onOpen={async (id) => {
+              if (dirty && !(await confirm({ title: 'Leave without adding?', message: 'What you typed here is not saved.', confirmLabel: 'Open the record', cancelLabel: 'Go back', tone: 'normal' }))) return;
+              onClose();
+              navigate(`/interns/${id}`);
+            }}
+          />
+        )}
         {SECTIONS.map((section) => (
           <fieldset key={section.title} className="profile-section">
             <legend className="section-label">{section.title}</legend>
@@ -323,7 +354,7 @@ export function ProfileDialog({ record, onClose, onSaved }: Props) {
                     ) : (
                       <input
                         id={id}
-                        className="input"
+                        className={`input${card && values[field.key] && fromCard(card)[field.key] === values[field.key] ? ' is-from-card' : ''}`}
                         type={field.type === 'batch' ? 'number' : (field.type ?? 'text')}
                         inputMode={field.type === 'number' ? 'decimal' : field.type === 'batch' ? 'numeric' : undefined}
                         min={field.type === 'number' ? 0 : field.type === 'batch' ? 1 : undefined}

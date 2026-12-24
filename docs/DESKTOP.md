@@ -70,6 +70,11 @@ The desktop app started empty: nothing is copied in from the office computer's S
   asks it with the bridge's key, as Certify does (`askOnboard`, `desktop/systems.ts`). An intern whose internship ended
   in Onboard (hours done, or an outcome HR set) or who was archived there is archived in Daily Progress, which never
   makes them Active again and never adds a finished intern it did not have.
+- **ID cards.** Add intern in Onboard lists the interns who have an ID card and are not in Onboard yet
+  (`components/IdCardPicker.tsx`, `idCards.ts`). The cards are Keystone's list of issued IDs, `keystone/apg/idreg`, which the
+  Alpha Premier ID Maker writes and any member may read (Keystone docs/adr/0025). `desktop/onboard/idCards.ts` reads the
+  cards marked `intern` each time the form opens, and writes nothing there. Employees' cards, and cards from before the ID
+  Maker asked who a card is for, are not listed. A name corrected in the ID Maker later does not change the intern's record.
 - **Who may read and write** is decided by Keystone's `firestore.rules` and `storage.rules` (Keystone docs/adr/0070 and
   0071): any member reads and saves these records; a save names its own member; nobody removes a head; someone who is
   not a member sees nothing.
