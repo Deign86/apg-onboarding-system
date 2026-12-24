@@ -39,7 +39,7 @@ export function onboardTour(path: string): TourDef | null {
         {
           target: '.toolbar-actions .btn-primary',
           title: 'Add an intern',
-          body: 'Only the name is needed to start. Then send them their link to fill in the rest from their phone.',
+          body: 'Only the name and email are needed to start. Then send them their link to fill in the rest from their phone.',
         },
         {
           target: '.header-links',

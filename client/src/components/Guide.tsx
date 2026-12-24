@@ -17,7 +17,7 @@ const ONBOARD_STEPS: GuideStep[] = [
   {
     icon: UserPlus,
     title: 'Add the intern',
-    text: 'Press "Add intern" on the Interns page. Only the name is needed to start.',
+    text: 'Press "Add intern" on the Interns page. Only the name and email are needed to start.',
   },
   {
     icon: Link2,

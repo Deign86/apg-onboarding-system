@@ -47,7 +47,7 @@ const SECTIONS: { title: string; fields: FieldSpec[] }[] = [
       { key: 'middleName', autoComplete: 'off' },
       { key: 'lastName', required: true, autoComplete: 'off' },
       { key: 'suffix', autoComplete: 'off', hint: 'Jr., III' },
-      { key: 'email', type: 'email', autoComplete: 'off' },
+      { key: 'email', type: 'email', required: true, autoComplete: 'off' },
       { key: 'phone', type: 'tel', autoComplete: 'off' },
       { key: 'gender', type: 'gender', hint: 'Sets He or She in certificate wording.' },
       { key: 'address', span: 2, autoComplete: 'off' },
@@ -160,10 +160,14 @@ export function ProfileDialog({ record, onClose, onSaved }: Props) {
 
   const dirty = !busy && JSON.stringify(values) !== JSON.stringify(opened);
 
+  // An intern's link is opened with their email. A record from before it was needed can still be edited without one.
+  const needed = (field: FieldSpec) => Boolean(field.required) && (field.key !== 'email' || !record || Boolean(opened.email.trim()));
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!values.firstName.trim()) return setError({ message: 'Enter the first name.', field: 'firstName' });
     if (!values.lastName.trim()) return setError({ message: 'Enter the last name.', field: 'lastName' });
+    if (!values.email.trim() && (!record || opened.email.trim())) return setError({ message: 'Enter the email. Their intern link needs it.', field: 'email' });
     setError(null);
     // Adding someone who may already be on the list (current or past): ask first, naming who it may be.
     if (!record) {
@@ -235,7 +239,7 @@ export function ProfileDialog({ record, onClose, onSaved }: Props) {
     {confirmElement}
     <Dialog
       title={record ? 'Edit profile' : 'Add intern'}
-      description={record ? record.fullName : 'Only the name is needed now. The intern can fill in the rest through their link.'}
+      description={record ? record.fullName : 'Fields marked * are needed now. The intern can fill in the rest through their link.'}
       size="wide"
       initialFocus="#profile-firstName"
       onClose={onClose}
@@ -313,7 +317,7 @@ export function ProfileDialog({ record, onClose, onSaved }: Props) {
                   <div key={field.key} className={`field${field.span === 2 ? ' span-2' : field.span === 3 ? ' span-3' : ''}`}>
                     <label htmlFor={id}>
                       {PROFILE_FIELD_LABELS[field.key]}
-                      {field.required ? <span className="required-mark"> (needed)</span> : null}
+                      {needed(field) ? <span className="required-mark" aria-hidden> *</span> : null}
                     </label>
                     {field.type === 'outcome' ? (
                       <select
@@ -368,6 +372,7 @@ export function ProfileDialog({ record, onClose, onSaved }: Props) {
                               : undefined
                         }
                         value={values[field.key]}
+                        required={needed(field)}
                         aria-invalid={invalid}
                         aria-describedby={invalid ? 'profile-error' : undefined}
                         onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}
