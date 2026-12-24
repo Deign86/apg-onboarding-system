@@ -844,6 +844,17 @@ describe('intern records and the checklist', () => {
       expect(made.status).toBe(201);
       const roster = async () => (await request(app).get('/api/bridge/roster').set('X-APG-Bridge-Key', key())).body as Record<string, unknown>[];
       expect((await roster()).find((item) => item.employeeId === 'APG-2026-141')).toMatchObject({ fullName: 'Paz Archivo', status: 'Active' });
+      // Past the required hours, and Completed, they still log their days until their last one.
+      const status = async (body: object) => {
+        expect((await agent.patch(`/api/interns/${(made.body as InternRecord).id}`).send(body)).status).toBe(200);
+        return (await roster()).find((item) => item.employeeId === 'APG-2026-141')!.status;
+      };
+      expect(await status({ requiredHours: 400, completedHours: 445 })).toBe('Active');
+      expect(await status({ outcome: 'completed', lastDay: null })).toBe('Active');
+      expect(await status({ lastDay: addDaysIso(todayIso(), 5) })).toBe('Active');
+      expect(await status({ lastDay: addDaysIso(todayIso(), -1) })).toBe('Completed');
+      expect(await status({ outcome: 'terminated', lastDay: null })).toBe('Completed');
+      expect(await status({ outcome: '' })).toBe('Active');
       expect((await agent.patch(`/api/interns/${(made.body as InternRecord).id}`).send({ archived: true })).status).toBe(200);
       expect((await roster()).find((item) => item.employeeId === 'APG-2026-141')).toMatchObject({ fullName: 'Paz Archivo', status: 'Completed' });
     });

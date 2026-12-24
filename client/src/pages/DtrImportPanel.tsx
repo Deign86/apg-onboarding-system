@@ -98,7 +98,7 @@ export function DtrImportPanel() {
           INTERN DTR sheet: hours
           <HelpTip label="About importing the INTERN DTR sheet" align="end">
             The Google Sheet with one tab per intern, named with their name. The hours rendered are the tab&apos;s day rows
-            added up (days after today are left out), at most the required hours; TOTAL HOURS gives the required hours
+            added up (days after today are left out), past the required hours too; TOTAL HOURS gives the required hours
             when the intern has none here. Tabs are matched to interns by name, so check the close spellings. An intern
             at 0 hours gets the sheet&apos;s hours; one with hours gets them only when the sheet is newer and has more.
             The hours are counted as of the last day with hours in the sheet.{inDesktopApp() ? null : ' A backup is saved before importing.'}

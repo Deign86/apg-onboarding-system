@@ -71,6 +71,7 @@ import {
 } from '../components/ui.tsx';
 import { useQueryState, useRouter } from '../router.tsx';
 import { useSession } from '../session.tsx';
+import { HOURS_CAME_IN_EVENT } from '../sheetHours.ts';
 import { useToast } from '../toasts.tsx';
 import { undoAction } from '../undo.ts';
 import { HoursPanel } from './HoursPanel.tsx';
@@ -914,6 +915,11 @@ export function InternRecordPage({ internId }: { internId: number }) {
   const { user } = useSession();
   const toast = useToast();
   const idPictureRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    window.addEventListener(HOURS_CAME_IN_EVENT, reload);
+    return () => window.removeEventListener(HOURS_CAME_IN_EVENT, reload);
+  }, [reload]);
 
   // HR answered one of this intern's link answers from the bell: show the record as it is now.
   useEffect(() => {

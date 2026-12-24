@@ -75,6 +75,14 @@ The desktop app started empty: nothing is copied in from the office computer's S
   Alpha Premier ID Maker writes and any member may read (Keystone docs/adr/0025). `desktop/onboard/idCards.ts` reads the
   cards marked `intern` each time the form opens, and writes nothing there. Employees' cards, and cards from before the ID
   Maker asked who a card is for, are not listed. A name corrected in the ID Maker later does not change the intern's record.
+- **Hours and last days** connect Onboard to the attendance tracker (Keystone docs/adr/0083), by employee ID:
+  - **In:** `desktop/onboard/sheetHours.ts` listens to `keystone/apg/internhours`, which the tracker writes from the INTERN
+    DTR sheet, and sends what it hears through Onboard's own `POST /api/hours/sheet` (`server/src/sheetHours.ts` has the
+    rules). Two computers doing so at once is harmless: the second finds nothing to change and saves nothing.
+  - **Out:** `desktop/onboard/lastDays.ts` keeps `keystone/apg/internended` the same as the last days in each version this
+    computer opens or saves. After one, the tracker turns the intern's card off and Keystone reminds the CEO of their
+    account. Only the day is shared, never how the internship ended.
+  - Until the tracker shares hours, the screens say nothing of either, as in the office version.
 - **Who may read and write** is decided by Keystone's `firestore.rules` and `storage.rules` (Keystone docs/adr/0070 and
   0071): any member reads and saves these records; a save names its own member; nobody removes a head; someone who is
   not a member sees nothing.

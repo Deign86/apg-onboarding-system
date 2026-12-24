@@ -142,12 +142,12 @@ describe('importing the INTERN DTR sheet', () => {
         'Hours rendered: 120 in the sheet, as of Nov 28, 2026, 100 here as of Dec 1, 2026. The hours here are newer, so they are kept.',
       ],
     });
-    // In the archive, and more hours than required: counted as the required hours.
+    // In the archive, and more hours than required: all of them count, since the required hours are a minimum.
     expect(findTab(report, 'Lito Reyes')).toMatchObject({
       status: 'update',
       archived: true,
-      fills: ['Hours rendered: 16, as of Nov 28, 2026'],
-      problems: ['The day rows add up to 24 hours, more than the 16 required: counted as 16.'],
+      fills: ['Hours rendered: 24, as of Nov 28, 2026'],
+      problems: [],
     });
     // Two tabs with hours for one intern: neither is imported.
     expect(findTab(report, 'Carlo Santos')).toMatchObject({ status: 'review', internId: null, problems: ['The tab "Carlo M. Santos" is for the same intern. Keep one tab and import again.'] });
@@ -176,7 +176,7 @@ describe('importing the INTERN DTR sheet', () => {
     expect(await hours(ids.rosa)).toEqual({ requiredHours: 300, completedHours: 24, hoursAsOf: '2026-11-28' });
     expect(await hours(ids.ana)).toEqual({ requiredHours: 200, completedHours: 64, hoursAsOf: '2026-11-28' });
     expect(await hours(ids.ben)).toEqual({ requiredHours: 300, completedHours: 100, hoursAsOf: '2026-12-01' });
-    expect(await hours(ids.lito)).toEqual({ requiredHours: 16, completedHours: 16, hoursAsOf: '2026-11-28' });
+    expect(await hours(ids.lito)).toEqual({ requiredHours: 16, completedHours: 24, hoursAsOf: '2026-11-28' });
     expect(await hours(ids.carlo)).toEqual({ requiredHours: 0, completedHours: 0, hoursAsOf: null });
     expect(await hours(ids.mia)).toEqual({ requiredHours: 300, completedHours: 8, hoursAsOf: '2026-11-28' });
 

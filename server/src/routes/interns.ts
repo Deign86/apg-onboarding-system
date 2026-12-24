@@ -15,6 +15,7 @@ import {
   INTERNSHIP_STATUS_LABEL,
   isIsoDate,
   todayIso,
+  addDaysIso,
   formatDateLong,
   internshipText,
   internshipValue,
@@ -28,6 +29,7 @@ import {
   storeRequirementFile,
 } from '../actions.ts';
 import { storeIdCard } from '../attendanceImport.ts';
+import { followSheet, readSheetHours, takeSheetHours } from '../sheetHours.ts';
 import { requireAdmin } from '../auth.ts';
 
 /** "a", "a and b", "a, b and c" */
@@ -153,7 +155,10 @@ export function internRoutes(ctx: AppContext): Router {
             closeProposal(db, proposal.id, internshipValue(after, proposal.field) === proposal.value ? 'used' : 'kept', user.name);
           }
         }
-        if (changed.includes('completedHours')) run(db, 'UPDATE interns SET hours_as_of = :day WHERE id = :id', { day: hoursAsOf, id });
+        if (changed.includes('completedHours')) {
+          // Hours typed over the sheet's stay as typed until HR lets them follow it again (sheetHours.ts).
+          run(db, "UPDATE interns SET hours_as_of = :day, hours_source = CASE hours_source WHEN 'sheet' THEN 'hand' ELSE hours_source END WHERE id = :id", { day: hoursAsOf, id });
+        }
         const names = changed.map((field) => (field === 'gender' ? 'gender' : PROFILE_FIELD_LABELS[field].replace(/^[A-Z][a-z]/, (start) => start.toLowerCase())));
         logActivity(
           db,
@@ -184,7 +189,63 @@ export function internRoutes(ctx: AppContext): Router {
           logActivity(db, id, user.name, archived ? 'Archived the record' : 'Restored the record from the archive');
         }
       }
+      setLastDay(id, before.outcome, (req.body as { lastDay?: unknown }).lastDay, user.name);
       res.json(loadRecord(db, id));
+    }),
+  );
+
+  /**
+   * The last day the intern comes in, after which their attendance card stops working (Keystone docs/adr/0083). HR gives
+   * it, or null for someone still coming in, Completed or not: interns stay on past their hours. Not given, it is
+   * today for one just marked Incomplete or Terminated, or moved to Past interns once their internship has ended; and it
+   * goes when HR clears how the internship ended.
+   */
+  function setLastDay(id: number, outcomeBefore: string, asked: unknown, actor: string): void {
+    const row = getInternRow(db, id);
+    let day = row.last_day;
+    if (asked === null) day = null;
+    else if (asked !== undefined) {
+      if (!isIsoDate(asked)) throw badRequest('Enter a valid date.', 'lastDay');
+      if (asked > addDaysIso(todayIso(), 366)) throw badRequest('That last day is more than a year away.', 'lastDay');
+      if (row.start_date && asked < row.start_date) throw badRequest('The last day is before the start date.', 'lastDay');
+      day = asked;
+    } else if (!row.outcome && outcomeBefore) day = null;
+    else if (row.outcome && !day && (row.archived_at || (row.outcome !== outcomeBefore && row.outcome !== 'completed'))) day = todayIso();
+    if (day === row.last_day) return;
+    run(db, 'UPDATE interns SET last_day = :day, updated_at = :now WHERE id = :id', { day, now: nowIso(), id });
+    logActivity(db, id, actor, day ? `Set the last day to ${formatDateShort(day)}` : 'Cleared the last day: still coming in');
+  }
+
+  /**
+   * The INTERN DTR sheet's hours, as the attendance tracker shared them. The desktop app sends them when it opens and
+   * as they change (client/src/desktop/onboard/sheetHours.ts); the office version has no way to read them.
+   */
+  router.post(
+    '/hours/sheet',
+    handle((req, res) => {
+      res.json({ changed: takeSheetHours(db, readSheetHours((req.body as { hours?: unknown }).hours)) });
+    }),
+  );
+
+  router.post(
+    '/interns/:id/hours/follow',
+    handle((req, res) => {
+      const id = idParam(req);
+      followSheet(db, id, readSheetHours([(req.body as { hours?: unknown }).hours])[0] ?? null, currentUser(req).name);
+      res.json(loadRecord(db, id));
+    }),
+  );
+
+  /** HR says the sheet's total is right though its days add up to something else, so it is not brought up again. */
+  router.post(
+    '/interns/:id/hours/extra',
+    handle((req, res) => {
+      const id = idParam(req);
+      const extra = (req.body as { extra?: unknown }).extra;
+      if (typeof extra !== 'number' || !Number.isFinite(extra)) throw badRequest('Give the difference that is right.');
+      getInternRow(db, id);
+      run(db, 'UPDATE interns SET sheet_extra_ok = :extra WHERE id = :id', { extra: Math.round(extra * 100) / 100, id });
+      res.json({ ok: true });
     }),
   );
 

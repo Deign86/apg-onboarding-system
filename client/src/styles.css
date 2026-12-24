@@ -890,6 +890,14 @@ button.id-card-tile[aria-pressed='true'] { background: rgba(198, 162, 84, .12); 
 .hours-pace { margin: 10px 0 0; padding-top: 10px; color: var(--muted); font-size: var(--fs-12); border-top: 1px solid rgba(198, 162, 84, .12); }
 .hours-pace strong { color: var(--ink); }
 .hours-card-action { margin-top: 12px; }
+.hours-source { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 10px 2px 0; color: var(--muted); font-size: var(--fs-12); }
+.last-day-field { margin-top: 4px; }
+.last-day-field .input { max-width: 200px; }
+.sheet-hours-count { color: var(--ink); font-size: var(--fs-16); }
+.sheet-looks { margin: 0; padding: 0; list-style: none; }
+.sheet-looks li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.sheet-looks li > span { display: grid; flex: 1 1 260px; color: var(--muted); font-size: var(--fs-12); }
+.sheet-looks strong { color: var(--ink); font-size: var(--fs-14); font-weight: 600; }
 @media (max-width: 900px) {
   .hours-overview { grid-template-columns: minmax(0, 1fr); }
 }

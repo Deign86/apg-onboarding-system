@@ -40,6 +40,9 @@ export interface InternProfile {
   remarks: string;
 }
 
+/** Where the hours rendered came from: the INTERN DTR sheet while they follow it, HR's own hand over it, or before either. */
+export type HoursSource = '' | 'sheet' | 'hand';
+
 /** How an internship ended, as HR records it. */
 export type InternOutcome = '' | 'completed' | 'incomplete' | 'terminated';
 
@@ -311,6 +314,11 @@ export interface InternSummary {
   batch: number | null;
   workDays: WorkDay[];
   outcome: InternOutcome;
+  hoursSource: HoursSource;
+  /** How much more the sheet's total is than its days, when HR said that is right. */
+  sheetExtraOk: number | null;
+  /** The last day the intern comes in, when HR has set it. */
+  lastDay: string | null;
   /** Suspensions running now or still to come (rare), soonest first. */
   suspensions: Suspension[];
   /** When the intern's link stops working, while it is open (made, not turned off, not past its last day); else null. */
@@ -342,6 +350,12 @@ export interface InternRecord {
   documents: IssuedDocument[];
   /** The day the hours rendered were counted up to (set with the hours); null when not known. */
   hoursAsOf: string | null;
+  hoursSource: HoursSource;
+  /**
+   * The last day the intern comes in, set by HR; null while they still do. Their attendance card stops working after
+   * it. Reaching the required hours, or being marked Completed, does not set it.
+   */
+  lastDay: string | null;
   link: InternLinkInfo | null;
   /** The intern's school from the school directory (matched by name), or null when it is not in the directory. */
   school: (SchoolContact & { id: number; name: string }) | null;

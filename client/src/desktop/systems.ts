@@ -24,11 +24,13 @@ async function signedInMember() {
 
 const starters: Record<SystemKey, () => Promise<LocalSystem>> = {
   onboard: async () => {
-    const [{ openDatabase }, { FileStore }, { onboardServer, DESKTOP_BRIDGE_KEY, CERTIFY_ORIGIN }, { InternLinks }] = await Promise.all([
+    const [{ openDatabase }, { FileStore }, { onboardServer, DESKTOP_BRIDGE_KEY, CERTIFY_ORIGIN }, { InternLinks }, { SheetHoursFeed }, { LastDays }] = await Promise.all([
       import('./server/onboard-db.ts'),
       import('./onboard/storage.ts'),
       import('./onboard/server.ts'),
       import('./onboard/links.ts'),
+      import('./onboard/sheetHours.ts'),
+      import('./onboard/lastDays.ts'),
     ]);
     const files = new FileStore();
     const routes = (db: SqliteDb) =>
@@ -53,6 +55,9 @@ const starters: Record<SystemKey, () => Promise<LocalSystem>> = {
       fetch: (request) => system.fetch(request),
       uid,
     });
+    // The attendance tracker's side (Keystone docs/adr/0083): hours come in from the sheet, last days go out.
+    const sheetHours = new SheetHoursFeed((request) => system.fetch(request));
+    const lastDays = new LastDays({ openCopy: (bytes) => openDatabase(bytes), uid });
     const system: LocalSystem = new LocalSystem({
       mount: '',
       openDatabase: (bytes) => openDatabase(bytes),
@@ -60,9 +65,14 @@ const starters: Record<SystemKey, () => Promise<LocalSystem>> = {
       files: files.cloud,
       saved: new SavedDatabase('isys_onboard'),
       member: signedInMember,
-      onVersion: (bytes) => links.version(bytes),
+      onVersion: (bytes) => {
+        links.version(bytes);
+        lastDays.version(bytes);
+        sheetHours.soon();
+      },
     });
     await system.start();
+    sheetHours.start();
     return system;
   },
   certify: async () => {
