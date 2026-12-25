@@ -23,12 +23,12 @@ export function BackToKeystone() {
 
 const SYSTEMS: [AppKey, string][] = [['onboard', 'Onboard'], ['progress', 'Daily Progress'], ['certify', 'Certify']];
 
-/** Inside Keystone, the three systems side by side, in place of the page to choose one. */
+/** Inside Keystone, the three systems side by side, in place of the page to choose one. Nothing for who opens only one. */
 export function InternSystemsNav({ current }: { current: AppKey }) {
-  if (!insideKeystone()) return null;
+  if (!insideKeystone() || !opensOnboard()) return null;
   return (
     <nav className="keystone-nav" aria-label="Interns' systems">
-      {SYSTEMS.filter(([key]) => key !== 'onboard' || opensOnboard()).map(([key, name]) => (
+      {SYSTEMS.map(([key, name]) => (
         <a key={key} href={appUrl(key, '/')} aria-current={key === current ? 'page' : undefined}>
           {name}
         </a>

@@ -1,6 +1,6 @@
 /**
- * Who opens APG Onboard on Keystone accounts (Keystone docs/adr/0087): the CEO, staff, and HR's and IT's interns. It
- * holds medical papers and clearances. Keystone's firestore.rules and storage.rules decide it; this only spares the
+ * Who opens APG Onboard on Keystone accounts, and APG Certify with it, which makes certificates from its records
+ * (Keystone docs/adr/0087): the CEO, staff, and HR's and IT's interns. Onboard holds medical papers and clearances. Keystone's firestore.rules and storage.rules decide it; this only spares the
  * others a page that would be refused. The office version, with its own accounts, never sets a role: everything opens.
  */
 const OPENS_ONBOARD: ReadonlySet<string> = new Set(['owner', 'staff', 'hr-intern', 'it-intern']);
@@ -13,4 +13,8 @@ export function setRole(next: string): void {
 
 export const opensOnboard = (): boolean => role === null || OPENS_ONBOARD.has(role);
 
-export const ONBOARD_CLOSED = "APG Onboard holds interns' papers, so only HR, IT, staff and the CEO open it. Ask the CEO if you need it.";
+/** Why a system is closed to a member, by its key. */
+export const CLOSED = {
+  onboard: "APG Onboard holds interns' papers, so only HR, IT, staff and the CEO open it. Ask the CEO if you need it.",
+  certify: "APG Certify works from interns' records in APG Onboard, so only HR, IT, staff and the CEO open it. Ask the CEO if you need it.",
+};

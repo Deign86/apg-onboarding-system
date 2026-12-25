@@ -6,7 +6,7 @@ import { excusedFrom, excusedOn } from '../../excused.ts';
 import { sharedRoster } from '../../progress/services/roster.ts';
 import { signatoriesIn } from '../certify/keystone.ts';
 
-describe('who opens Onboard', () => {
+describe('who opens Onboard and Certify', () => {
   it('is the CEO, staff, and HR and IT interns, and nobody whose role is another or not set', () => {
     const opens = (role: string) => (setRole(role), opensOnboard());
     expect(['owner', 'staff', 'hr-intern', 'it-intern'].map(opens)).toEqual([true, true, true, true]);

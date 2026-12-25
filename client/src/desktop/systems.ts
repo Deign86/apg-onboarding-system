@@ -7,7 +7,7 @@
  * APG Daily Progress, which has no server here, asks Onboard for its roster with `askOnboard`.
  */
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
-import { ONBOARD_CLOSED, opensOnboard } from '../access.ts';
+import { CLOSED, opensOnboard } from '../access.ts';
 import { member, signOut, uid } from './cloud.ts';
 import { SavedDatabase } from './server/savedDatabase.ts';
 import { type SqliteDb, loadSqlite } from './server/sqlite.ts';
@@ -149,14 +149,6 @@ export function system(key: SystemKey): Promise<LocalSystem> {
 }
 
 /**
- * Onboard's answer for a member who does not open it. APG Certify still opens for them: it lists no interns, so they type
- * a name, and says why when a certificate needs an intern's record.
- */
-function closedOnboard(path: string): Response {
-  return path === '/api/bridge/interns' ? Response.json([]) : Response.json({ error: ONBOARD_CLOSED }, { status: 403 });
-}
-
-/**
  * Sends the page's `/api/…` requests to `current`, and `http://<system>.desktop/api/…` to that system. Everything else
  * goes out as before (Firebase, fonts).
  */
@@ -175,7 +167,7 @@ export function answerRequestsInThePage(current: SystemKey): void {
     // on macOS, which a Request may not take.
     const target = new Request(new URL(url.pathname + url.search, IN_THE_PAGE), request ? request : init);
     if (request && init) Object.assign(target, init);
-    if (key === 'onboard' && !opensOnboard()) return closedOnboard(url.pathname);
+    if (!opensOnboard()) return Response.json({ error: CLOSED[key] }, { status: 403 });
     try {
       return await (await system(key)).fetch(target);
     } catch (error) {

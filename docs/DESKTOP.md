@@ -178,7 +178,7 @@ docs/adr/0087). Keystone's `scripts/intern-apps.mjs` builds them from a checkout
 
 Whether they are inside it or this desktop app:
 
-- **Onboard opens for the CEO, staff, and HR's and IT's interns** (`client/src/access.ts`), as Keystone's rules do.
+- **Onboard and Certify open for the CEO, staff, and HR's and IT's interns** (`client/src/access.ts`), as Keystone's rules do.
 - **What they share** is under `keystone/apg/isys_shared`: `roster` (interns' names, which Daily Progress reads) and
   `onboard` (what waits on HR, for Keystone's Home), both from Onboard (`server/src/keystoneLists.ts`), and `progress`
   (how many are in today). Never a paper, hours or a reason.

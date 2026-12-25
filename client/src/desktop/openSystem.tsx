@@ -2,7 +2,7 @@ import { type ComponentType, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GatePanel } from '../components/Gate.tsx';
 import { Splash } from '../components/Splash.tsx';
-import { ONBOARD_CLOSED, opensOnboard } from '../access.ts';
+import { CLOSED, opensOnboard } from '../access.ts';
 import { appUrl } from '../apps.ts';
 import { applySavedTextSize } from '../components/ui.tsx';
 import { insideKeystone, useDesktopPlace } from '../place.ts';
@@ -13,10 +13,12 @@ import '../styles.css';
 import { signedIn } from './cloud.ts';
 import { type SystemKey, answerRequestsInThePage, system } from './systems.ts';
 
-/** For a member whose role does not open Onboard (access.ts). */
-function OnboardClosed() {
+const NAMES: Record<SystemKey, string> = { onboard: 'Onboard', certify: 'Certify' };
+
+/** For a member whose role opens neither Onboard nor Certify (access.ts). */
+function Closed({ system }: { system: SystemKey }) {
   return (
-    <GatePanel kicker="Onboard" title="This isn’t open to your account" sub={ONBOARD_CLOSED}>
+    <GatePanel kicker={NAMES[system]} title="This isn’t open to your account" sub={CLOSED[system]}>
       <div className="gate-actions">
         <a className="gate-button" href={appUrl('progress', '/')}>
           Open Daily Progress
@@ -41,11 +43,11 @@ export function openSystem(key: SystemKey, App: ComponentType): void {
 
   const root = createRoot(document.getElementById('root')!);
   // The loading screen says which system is opening while the sign-in is checked (the screens then say it themselves).
-  root.render(<Splash title={key === 'onboard' ? 'Onboard' : 'Certify'} message="Checking your sign-in…" />);
+  root.render(<Splash title={NAMES[key]} message="Checking your sign-in…" />);
   signedIn().then(
     (answer) => {
       if (!answer.user) return window.location.assign('/');
-      if (key === 'onboard' && !opensOnboard()) return root.render(<OnboardClosed />);
+      if (!opensOnboard()) return root.render(<Closed system={key} />);
       // Starts loading the records now; the screens' first requests wait for them.
       void system(key).catch(() => undefined);
       root.render(
