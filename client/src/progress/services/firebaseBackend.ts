@@ -123,7 +123,7 @@ async function write(backup: unknown, baseVersion: number, overwrite: boolean): 
 
 /**
  * APG Onboard's interns with an APG employee ID, from the short list Onboard shares with every member (Keystone
- * docs/adr/0087): Daily Progress opens nothing of Onboard's own, which not every member may. Until Onboard has shared
+ * docs/adr/0088): Daily Progress opens nothing of Onboard's own, which not every member may. Until Onboard has shared
  * one, a member who opens Onboard asks it in this page, as before.
  */
 async function interns(): Promise<OnboardIntern[]> {

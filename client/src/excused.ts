@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * The days HR excused, from excuse letters approved in Keystone (Keystone docs/adr/0087): who and when, never why.
+ * The days HR excused, from excuse letters approved in Keystone (Keystone docs/adr/0088): who and when, never why.
  * Heard by desktop/excusedDays.ts; empty in the office version, whose screens then say nothing of it.
  */
 export interface ExcusedDays {

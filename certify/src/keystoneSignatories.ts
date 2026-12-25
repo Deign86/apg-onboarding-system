@@ -1,6 +1,6 @@
 import { type SignatoryPreset, isCustomSignatoryKey } from '@apg/shared';
 
-// Who signs certificates, as Keystone's Company Details keeps them (Keystone docs/adr/0087): the CEO types each name and
+// Who signs certificates, as Keystone's Company Details keeps them (Keystone docs/adr/0088): the CEO types each name and
 // title once, and their signature is the one Keystone's own papers print. The desktop app hands them over as it opens
 // and whenever they change (client/src/desktop/certify/keystone.ts); the office version never does, and uses its own.
 

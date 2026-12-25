@@ -173,7 +173,7 @@ replaying on a newer version, the link requests, and Onboard's server tests agai
 ## Inside Keystone
 
 The same pages also open as part of Keystone, at `/interns` of its own address, on Keystone's sign-in (Keystone's
-docs/adr/0087). Keystone's `scripts/intern-apps.mjs` builds them from a checkout of this repository, with
+docs/adr/0088). Keystone's `scripts/intern-apps.mjs` builds them from a checkout of this repository, with
 `VITE_INSIDE_KEYSTONE=1` (`client/src/place.ts`), into its own build. They keep their look, with a way back to Keystone at the top.
 
 Whether they are inside it or this desktop app:
