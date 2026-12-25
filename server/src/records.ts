@@ -149,7 +149,7 @@ export interface InternRow {
   updated_at: string;
 }
 
-const hoursSourceOf = (row: InternRow): HoursSource => (row.hours_source === 'sheet' || row.hours_source === 'hand' ? row.hours_source : '');
+export const hoursSourceOf = (row: InternRow): HoursSource => (row.hours_source === 'sheet' || row.hours_source === 'hand' ? row.hours_source : '');
 
 export function rowToProfile(row: InternRow): InternProfile {
   const profile = { ...EMPTY_PROFILE };

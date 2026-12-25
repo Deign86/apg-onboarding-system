@@ -11,6 +11,11 @@ export interface InternProfile {
   user_id?: string;
   /** 'onboard': APG Onboard lists them, so their full name, role and APG ID follow Onboard (roster.ts › mergeRoster). */
   source?: 'apbackup' | 'legacy' | 'custom' | 'onboard';
+  /**
+   * Who archived them last: HR in Manage interns ('here'), which stands, or Onboard's roster, which may bring them back.
+   * Missing on those archived before this was kept.
+   */
+  archived_by?: 'here' | 'onboard';
 }
 
 export interface TaskRecord {

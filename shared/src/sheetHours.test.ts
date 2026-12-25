@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { type SheetHours, sheetHoursFrom, sheetReport, stillComingIn, trackerQuiet } from './sheetHours.ts';
+import { type SheetHours, keepsNewerHours, sheetHoursFrom, sheetReport, stillComingIn, trackerQuiet } from './sheetHours.ts';
 
 const sheet = (employeeId: string, hours: number, more: Partial<SheetHours> = {}): SheetHours => ({ employeeId, hours, days: hours, required: 400, upTo: '2026-12-22', tab: 'Tab', problem: '', ...more });
 const intern = (id: number, employeeId: string, completedHours: number, more = {}) => ({
-  id, fullName: `Intern ${id}`, employeeId, archived: false, completedHours, hoursSource: 'sheet' as const, sheetExtraOk: null, lastDay: null, ...more,
+  id, fullName: `Intern ${id}`, employeeId, archived: false, completedHours, hoursSource: 'sheet' as const, hoursAsOf: null, sheetExtraOk: null, lastDay: null, outcome: '' as const, ...more,
 });
 
 describe('one intern’s hours as the tracker shares them', () => {
@@ -19,10 +19,31 @@ describe('one intern’s hours as the tracker shares them', () => {
 
 describe('still coming in', () => {
   it('until the last day, that day included, however many hours they have', () => {
-    expect(stillComingIn({ archived: false, lastDay: null }, '2026-12-22')).toBe(true);
-    expect(stillComingIn({ archived: false, lastDay: '2026-12-22' }, '2026-12-22')).toBe(true);
-    expect(stillComingIn({ archived: false, lastDay: '2026-12-21' }, '2026-12-22')).toBe(false);
-    expect(stillComingIn({ archived: true, lastDay: null }, '2026-12-22')).toBe(false);
+    const at = (archived: boolean, lastDay: string | null, outcome = '') => stillComingIn({ archived, lastDay, outcome }, '2026-12-22');
+    expect(at(false, null)).toBe(true);
+    expect(at(false, null, 'completed')).toBe(true);
+    expect(at(false, '2026-12-22')).toBe(true);
+    expect(at(false, '2026-12-21')).toBe(false);
+    expect(at(true, null)).toBe(false);
+  });
+
+  it('is over for one marked Incomplete or Terminated, unless their last day is still ahead', () => {
+    for (const outcome of ['incomplete', 'terminated']) {
+      expect(stillComingIn({ archived: false, lastDay: null, outcome }, '2026-12-22')).toBe(false);
+      expect(stillComingIn({ archived: false, lastDay: '2026-12-24', outcome }, '2026-12-22')).toBe(true);
+    }
+  });
+});
+
+describe('hours that are newer than the sheet', () => {
+  const here = { hoursSource: '' as const, completedHours: 120, hoursAsOf: '2026-12-25' };
+  it('are kept until the sheet catches up, and only before they follow it', () => {
+    expect(keepsNewerHours(here, sheet('APG-2026-101', 100, { upTo: '2026-12-18' }))).toBe(true);
+    expect(keepsNewerHours(here, sheet('APG-2026-101', 100, { upTo: null }))).toBe(true);
+    expect(keepsNewerHours(here, sheet('APG-2026-101', 128, { upTo: '2026-12-25' }))).toBe(false);
+    expect(keepsNewerHours(here, sheet('APG-2026-101', 120, { upTo: '2026-12-18' }))).toBe(false);
+    expect(keepsNewerHours({ ...here, completedHours: 0 }, sheet('APG-2026-101', 100, { upTo: '2026-12-18' }))).toBe(false);
+    expect(keepsNewerHours({ ...here, hoursSource: 'sheet' }, sheet('APG-2026-101', 100, { upTo: '2026-12-18' }))).toBe(false);
   });
 });
 
@@ -57,6 +78,26 @@ describe('the report HR sees', () => {
       [4, 'There is no tab with this name in the sheet yet.', null],
       [5, 'The sheet says 0 hours, so the 10 here were kept.', null],
       [6, "The sheet's total is 11 hours more than its days add up to. The total was used: 493.18h.", 11],
+    ]);
+  });
+});
+
+describe('the report, for hours that were kept and interns who left', () => {
+  it('says why newer hours stayed, and asks for a missing last day', () => {
+    const { look, following } = sheetReport(
+      [
+        intern(1, 'APG-2026-101', 120, { hoursSource: '', hoursAsOf: '2026-12-20' }),
+        intern(2, 'APG-2026-102', 33, { outcome: 'terminated' }),
+        intern(3, 'APG-2026-103', 33, { outcome: 'terminated', lastDay: '2026-12-01' }),
+        intern(4, 'APG-2026-104', 33, { outcome: 'incomplete', archived: true }),
+      ],
+      [sheet('APG-2026-101', 100, { upTo: '2026-12-18' }), sheet('APG-2026-102', 40)],
+      '2026-12-22',
+    );
+    expect(following).toBe(1);
+    expect(look.map((row) => [row.intern.id, row.says])).toEqual([
+      [1, "The 120 hours here are counted up to Dec 20, 2026, later than the sheet's 100, so they were kept."],
+      [2, 'Their internship ended, but no last day is set. Set it on their record, so their attendance card stops working.'],
     ]);
   });
 });

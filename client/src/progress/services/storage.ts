@@ -1057,6 +1057,7 @@ export function loadInternDirectory(historicalDisplayNames: string[] = []): Inte
             role: custom.role.trim() || 'Intern',
             status: custom.status,
             source: custom.source || 'custom',
+            ...(custom.archived_by ? { archived_by: custom.archived_by } : {}),
           };
           baseByDisplay.set(cleanDisp, entry);
           baseByEmpNo.set(cleanEmp, entry);

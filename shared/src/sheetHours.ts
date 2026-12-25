@@ -1,5 +1,5 @@
 import { formatDateShort, formatHours, isIsoDate, todayIso } from './format.ts';
-import { EMPLOYEE_ID_PATTERN, type InternSummary, normalizeEmployeeId } from './types.ts';
+import { EMPLOYEE_ID_PATTERN, type HoursSource, type InternSummary, normalizeEmployeeId } from './types.ts';
 
 /**
  * Interns' hours from the INTERN DTR sheet, which the attendance tracker fills in from the front desk and HR corrects.
@@ -36,14 +36,31 @@ export function sheetHoursFrom(value: unknown): SheetHours | null {
   return { employeeId, hours, days, required, upTo, tab: String(row.tab ?? '').trim().slice(0, 200), problem };
 }
 
-/** The intern comes in until their last day; without one, they still do, however many hours they have. */
-export const stillComingIn = (intern: { archived: boolean; lastDay: string | null }, today = todayIso()) =>
-  !intern.archived && (!intern.lastDay || intern.lastDay >= today);
+/** Ended before the hours were done: unlike one who is Completed, they do not stay on unless a last day still ahead says so. */
+const endedEarly = (outcome: string) => outcome === 'incomplete' || outcome === 'terminated';
+
+/**
+ * The intern comes in until their last day. Without one they still do, however many hours they have, unless HR marked
+ * them Incomplete or Terminated (those from before last days were kept have none).
+ */
+export const stillComingIn = (intern: { archived: boolean; lastDay: string | null; outcome: string }, today = todayIso()) =>
+  !intern.archived && (intern.lastDay ? intern.lastDay >= today : !endedEarly(intern.outcome));
+
+/**
+ * Whether hours HR typed (or imported) before they followed the sheet are counted up to a later day than the sheet's.
+ * They are kept until the sheet catches up, or HR lets them follow it.
+ */
+export const keepsNewerHours = (intern: { hoursSource: HoursSource; completedHours: number; hoursAsOf: string | null }, sheet: SheetHours) =>
+  intern.hoursSource === '' &&
+  intern.completedHours > 0 &&
+  intern.hoursAsOf !== null &&
+  sheet.hours !== Math.round(intern.completedHours * 100) / 100 &&
+  (sheet.upTo === null || sheet.upTo < intern.hoursAsOf);
 
 /** How much more (or less) the tab's total is than its days: HR's own corrections to it. */
 export const sheetExtra = (sheet: SheetHours) => Math.round((sheet.hours - sheet.days) * 100) / 100;
 
-type Followed = Pick<InternSummary, 'id' | 'fullName' | 'employeeId' | 'archived' | 'completedHours' | 'hoursSource' | 'sheetExtraOk' | 'lastDay'>;
+type Followed = Pick<InternSummary, 'id' | 'fullName' | 'employeeId' | 'archived' | 'completedHours' | 'hoursAsOf' | 'hoursSource' | 'sheetExtraOk' | 'lastDay' | 'outcome'>;
 
 export interface SheetLook {
   intern: Followed;
@@ -67,7 +84,10 @@ export function sheetReport(interns: Followed[], sheets: readonly SheetHours[], 
   const byId = new Map(sheets.map((sheet) => [sheet.employeeId, sheet]));
   const report: SheetReport = { following: 0, current: 0, byHand: [], look: [] };
   for (const intern of interns) {
-    if (!stillComingIn(intern, today)) continue;
+    if (!stillComingIn(intern, today)) {
+      if (!intern.archived && !intern.lastDay) report.look.push({ intern, says: 'Their internship ended, but no last day is set. Set it on their record, so their attendance card stops working.', extra: null });
+      continue;
+    }
     if (intern.hoursSource === 'hand') {
       report.byHand.push(intern);
       continue;
@@ -81,7 +101,9 @@ export function sheetReport(interns: Followed[], sheets: readonly SheetHours[], 
     else if (sheet.problem === 'no-tab') look('There is no tab with this name in the sheet yet.');
     else if (sheet.problem === 'unreadable') look(`The tab "${sheet.tab}" has no COMPLETED HOURS that can be read.`);
     else if (!sheet.hours && intern.completedHours) look(`The sheet says 0 hours, so the ${formatHours(intern.completedHours)} here were kept.`);
-    else {
+    else if (keepsNewerHours(intern, sheet)) {
+      look(`The ${formatHours(intern.completedHours)} hours here are counted up to ${formatDateShort(intern.hoursAsOf)}, later than the sheet's ${formatHours(sheet.hours)}, so they were kept.`);
+    } else {
       if (sheet.hours === intern.completedHours) report.current += 1;
       const extra = sheetExtra(sheet);
       if (Math.abs(extra) >= 0.05 && extra !== intern.sheetExtraOk) {

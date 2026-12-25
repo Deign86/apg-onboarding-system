@@ -15,6 +15,7 @@ import { appUrl } from '../apps.ts';
 import { api, errorMessage } from '../api.ts';
 import { HelpTip } from '../components/HelpTip.tsx';
 import { HoursSource } from '../components/HoursSource.tsx';
+import { useSheetFeed } from '../sheetHours.ts';
 import { ProposalNotices } from '../components/ProfileProposals.tsx';
 import { GoogleReviewsCard } from './GoogleReviewsCard.tsx';
 import { InternshipStatusText } from '../components/ui.tsx';
@@ -29,6 +30,8 @@ function UpdateHours({ record, onRecord, onDone }: { record: InternRecord; onRec
   const [minutes, setMinutes] = useState(String(total % 60));
   // The day these hours are counted up to: today, or earlier when the hours come from a sheet a few days old.
   const [asOf, setAsOf] = useState(todayIso());
+  // Typed while the tracker shares the sheet's hours, they stay as typed instead of being replaced by the sheet's.
+  const sheetShared = useSheetFeed() !== null;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -44,7 +47,7 @@ function UpdateHours({ record, onRecord, onDone }: { record: InternRecord; onRec
     try {
       const saved = await api<InternRecord>(`/interns/${record.id}`, {
         method: 'PATCH',
-        body: { completedHours: hoursFromParts(h, m), hoursAsOf: asOf },
+        body: { completedHours: hoursFromParts(h, m), hoursAsOf: asOf, sheetShared },
       });
       onRecord(saved);
       toast(`Hours rendered set to ${formatHoursMinutes(saved.profile.completedHours)}.`);
@@ -266,6 +269,8 @@ export function HoursPanel({
   // Hours past the required ones, which are a minimum: interns stay on after them.
   const extra = progress.required ? progress.rendered - progress.required : 0;
   const staying = record.profile.outcome === 'completed' && !record.archived && (!record.lastDay || record.lastDay >= todayIso());
+  // The certificate card has its own button for the last day of someone Completed who still comes in.
+  const lastDayOnCard = progress.done && cocDone && staying;
 
   // The pace card's big figure: the hours a weekday needed to finish by a set end date, or else the pace so far.
   const weekday =
@@ -449,6 +454,22 @@ export function HoursPanel({
         )}
       </div>
       <HoursSource record={record} onRecord={onRecord} />
+      {(record.lastDay || ended) && !lastDayOnCard ? (
+        <p className="hours-source">
+          <span>
+            {!record.lastDay
+              ? staying
+                ? 'No last day set: still coming in.'
+                : 'No last day set.'
+              : record.archived || record.lastDay < todayIso()
+                ? `Their last day was ${formatDateShort(record.lastDay)}.`
+                : `Their last day is ${formatDateShort(record.lastDay)}.`}
+          </span>
+          <button type="button" className="btn btn-text btn-small" onClick={() => setAsking('lastDay')}>
+            {record.lastDay ? 'Change last day' : 'Set last day'}
+          </button>
+        </p>
+      ) : null}
       <GoogleReviewsCard record={record} onRecord={onRecord} onView={onView} />
     </section>
   );

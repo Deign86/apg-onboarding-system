@@ -121,9 +121,24 @@ describe("Onboard's roster brought into Daily Progress's intern directory", () =
     expect(directory.map((p) => p.status)).toEqual(['Active', 'Active']);
   });
 
-  it('never makes an archived intern Active again', () => {
+  it('brings back an intern Onboard archived and now says is on OJT, such as one past the required hours', () => {
     const { directory, changed } = mergeRoster([here('113', 'Arjee Felizarte', 'Completed')], [onboard('APG-2026-113', 'Arjee Felizarte')]);
-    expect(changed).toBe(0);
-    expect(directory[0].status).toBe('Completed');
+    expect(changed).toBe(1);
+    expect(directory[0].status).toBe('Active');
+    const gone = mergeRoster(directory, [onboard('APG-2026-113', 'Arjee Felizarte', 'Completed')]);
+    expect(gone.directory[0]).toMatchObject({ status: 'Completed', archived_by: 'onboard' });
+    expect(mergeRoster(gone.directory, [onboard('APG-2026-113', 'Arjee Felizarte')]).directory[0].status).toBe('Active');
+  });
+
+  it("never makes Active again one HR archived here, one who was not Onboard's, or an older year's with the same number", () => {
+    const { directory } = mergeRoster(
+      [
+        { ...here('113', 'Arjee Felizarte', 'Completed'), archived_by: 'here' },
+        here('114', 'Typed Here', 'Completed', '2026', 'custom'),
+        here('115', 'Someone Earlier', 'Completed', '2025'),
+      ],
+      [onboard('APG-2026-113', 'Arjee Felizarte'), onboard('APG-2026-114', 'Typed Here'), onboard('APG-2026-115', 'Someone Newer')],
+    );
+    expect(directory.map((p) => p.status)).toEqual(['Completed', 'Completed', 'Completed']);
   });
 });

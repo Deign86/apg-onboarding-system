@@ -1,6 +1,7 @@
 import { answer, toLocalRequest } from './host.ts';
 import type { LocalRequest, Router } from './express.ts';
 import type { CloudFiles } from './cloudFiles.ts';
+import { RECORDS_CHANGED_EVENT } from '../../recordsChanged.ts';
 import { type SavedDatabase, StaleVersion } from './savedDatabase.ts';
 import type { SqliteDb } from './sqlite.ts';
 
@@ -28,15 +29,13 @@ export interface SystemParts {
   onVersion?: (bytes: Uint8Array) => void;
 }
 
-/** A newer version saved on another computer was opened. */
-export const RECORDS_CHANGED_EVENT = 'apg:records-changed';
-
 const TRIES = 5;
 
 export class LocalSystem {
   private db: SqliteDb | null = null;
   private app: Router | null = null;
   private version = 0;
+  private opened = false;
   /** The latest version Firestore has told this page of. */
   private latest = 0;
   private queue: Promise<unknown> = Promise.resolve();
@@ -48,15 +47,12 @@ export class LocalSystem {
   async start(): Promise<void> {
     await this.load();
     this.stopWatching = this.parts.saved.watch(
-      (version, savedBy) => {
+      (version) => {
         this.latest = Math.max(this.latest, version);
         // Opened when the page is idle, so what the screens read next is current.
         if (version > this.version) {
           void this.exclusive(async () => {
-            if (this.latest > this.version) {
-              await this.load();
-              window.dispatchEvent(new CustomEvent(RECORDS_CHANGED_EVENT, { detail: { savedBy } }));
-            }
+            if (this.latest > this.version) await this.load();
           });
         }
       },
@@ -75,9 +71,13 @@ export class LocalSystem {
     this.db?.close();
     this.db = this.parts.openDatabase(saved.bytes ?? undefined);
     this.app = this.parts.routes(this.db);
+    const newer = this.opened && saved.version > this.version;
+    this.opened = true;
     this.version = saved.version;
     this.latest = Math.max(this.latest, saved.version);
     this.parts.onVersion?.(this.db.export());
+    // Said here, whichever way the newer version was found: a request may open it before the watch does.
+    if (newer) window.dispatchEvent(new Event(RECORDS_CHANGED_EVENT));
   }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {

@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
 import { type InternSummary, sheetReport, trackerQuiet } from '@apg/shared';
 import { api, errorMessage } from '../api.ts';
 import { HelpTip } from '../components/HelpTip.tsx';
 import { LoadFailed, formatTimestamp, useLoad } from '../components/ui.tsx';
 import { useRouter } from '../router.tsx';
-import { HOURS_CAME_IN_EVENT, useSheetFeed } from '../sheetHours.ts';
+import { useReloadOnChanges } from '../recordsChanged.ts';
+import { useSheetFeed } from '../sheetHours.ts';
 import { useToast } from '../toasts.tsx';
 
 /** In Settings: how interns' hours follow the INTERN DTR sheet, and the interns HR has to look at. */
@@ -13,10 +13,7 @@ export function SheetHoursPanel() {
   const { navigate } = useRouter();
   const toast = useToast();
   const { result, reload } = useLoad((signal) => api<InternSummary[]>('/interns', { signal }), [], 'interns');
-  useEffect(() => {
-    window.addEventListener(HOURS_CAME_IN_EVENT, reload);
-    return () => window.removeEventListener(HOURS_CAME_IN_EVENT, reload);
-  }, [reload]);
+  useReloadOnChanges(reload);
   if (!feed) return null;
   const report = result.state === 'ready' ? sheetReport(result.data, feed.sheets) : null;
   const quiet = trackerQuiet(feed.checkedAt);

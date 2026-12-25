@@ -32,7 +32,7 @@ import { AttentionPanel } from './AttentionPanel.tsx';
 import { BatchLinksDialog } from './BatchLinksDialog.tsx';
 import { ExportDialog } from './ExportDialog.tsx';
 import { Link, useQueryState, useRouter } from '../router.tsx';
-import { HOURS_CAME_IN_EVENT } from '../sheetHours.ts';
+import { useReloadOnChanges } from '../recordsChanged.ts';
 import { ProfileDialog } from './ProfileDialog.tsx';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -284,10 +284,7 @@ export function InternList() {
   const searchRef = useRef<HTMLInputElement>(null);
   const { result, reload } = useLoad((signal) => api<InternSummary[]>('/interns', { signal }), [], 'interns');
   const today = todayIso();
-  useEffect(() => {
-    window.addEventListener(HOURS_CAME_IN_EVENT, reload);
-    return () => window.removeEventListener(HOURS_CAME_IN_EVENT, reload);
-  }, [reload]);
+  useReloadOnChanges(reload);
 
   // "/" jumps to the search box, as on most sites.
   useEffect(() => {

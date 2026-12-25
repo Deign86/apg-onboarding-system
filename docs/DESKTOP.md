@@ -67,9 +67,10 @@ The desktop app started empty: nothing is copied in from the office computer's S
 - **The interns** for Daily Progress come from APG Onboard, as on the office computer: each time the records open,
   Onboard's roster (`GET /api/bridge/roster`, every intern with an APG employee ID) is brought into the intern list by
   employee ID (`progress/services/roster.ts`). Daily Progress has no server here, so it starts Onboard in its page and
-  asks it with the bridge's key, as Certify does (`askOnboard`, `desktop/systems.ts`). An intern whose internship ended
-  in Onboard (hours done, or an outcome HR set) or who was archived there is archived in Daily Progress, which never
-  makes them Active again and never adds a finished intern it did not have.
+  asks it with the bridge's key, as Certify does (`askOnboard`, `desktop/systems.ts`). An intern past their
+  last day, marked Incomplete or Terminated, or archived in Onboard is archived in Daily Progress; having the required
+  hours does not end it. One Onboard says is on OJT again is made Active again, unless HR archived them in Daily Progress
+  itself. A finished intern it did not have is never added.
 - **ID cards.** Add intern in Onboard lists the interns who have an ID card and are not in Onboard yet
   (`components/IdCardPicker.tsx`, `idCards.ts`). The cards are Keystone's list of issued IDs, `keystone/apg/idreg`, which the
   Alpha Premier ID Maker writes and any member may read (Keystone docs/adr/0025). `desktop/onboard/idCards.ts` reads the
@@ -81,7 +82,8 @@ The desktop app started empty: nothing is copied in from the office computer's S
     rules). Two computers doing so at once is harmless: the second finds nothing to change and saves nothing.
   - **Out:** `desktop/onboard/lastDays.ts` keeps `keystone/apg/internended` the same as the last days in each version this
     computer opens or saves. After one, the tracker turns the intern's card off and Keystone reminds the CEO of their
-    account. Only the day is shared, never how the internship ended.
+    account. Only the day is shared, never how the internship ended. It is taken back when HR clears it, not when the
+    record is deleted or its employee ID corrected.
   - Until the tracker shares hours, the screens say nothing of either, as in the office version.
 - **Who may read and write** is decided by Keystone's `firestore.rules` and `storage.rules` (Keystone docs/adr/0070 and
   0071): any member reads and saves these records; a save names its own member; nobody removes a head; someone who is

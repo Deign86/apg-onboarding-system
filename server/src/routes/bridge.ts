@@ -63,10 +63,10 @@ const ONGOING: ReadonlySet<InternSummary['internshipStatus']> = new Set(['not_sc
 
 /**
  * Whether the intern still logs daily work. The required hours are a minimum, so one who has them, marked Completed or
- * not, still does until their last day.
+ * not, still does until their last day; one marked Incomplete or Terminated does only when that day is still ahead.
  */
 const stillOnOjt = (summary: InternSummary) =>
-  stillComingIn(summary) && (ONGOING.has(summary.internshipStatus) || summary.outcome === 'completed' || (!summary.outcome && summary.requiredHours > 0));
+  stillComingIn(summary) && (ONGOING.has(summary.internshipStatus) || summary.outcome !== '' || summary.requiredHours > 0);
 
 function toCertifyIntern(summary: InternSummary, coc: CompletionSlot | undefined): CertifyIntern {
   return {

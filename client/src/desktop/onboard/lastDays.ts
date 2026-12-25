@@ -6,13 +6,25 @@ import type { SqliteDb } from '../server/sqlite.ts';
 /** Where Onboard shares interns' last days, named by their employee ID. */
 const ENDED = 'internended';
 
-/** The last day of each intern HR gave one, by employee ID. Nothing else about them: how it ended is Onboard's alone. */
-export function lastDaysIn(db: Pick<SqliteDb, 'prepare'>): Map<string, string> {
-  const rows = db.prepare("SELECT employee_id AS employeeId, last_day AS lastDay FROM interns WHERE last_day IS NOT NULL AND employee_id != ''").all() as unknown as {
+/** Each intern's last day by employee ID, null while they have none. Nothing else about them: how it ended is Onboard's alone. */
+export function lastDaysIn(db: Pick<SqliteDb, 'prepare'>): Map<string, string | null> {
+  const rows = db.prepare("SELECT employee_id AS employeeId, last_day AS lastDay FROM interns WHERE employee_id != ''").all() as unknown as {
     employeeId: string;
-    lastDay: string;
+    lastDay: string | null;
   }[];
   return new Map(rows.map((row) => [normalizeEmployeeId(row.employeeId), row.lastDay] as const).filter(([id]) => EMPLOYEE_ID_PATTERN.test(id)));
+}
+
+/**
+ * What to share and what to take back. Only an intern Onboard still has, without a last day, is coming in again. One it no
+ * longer has (the record was deleted, or the number corrected) keeps the day that was shared: taking it back would turn
+ * the card of someone who left on again.
+ */
+export function lastDayChanges(shared: ReadonlyMap<string, string>, now: ReadonlyMap<string, string | null>): { share: [string, string][]; takeBack: string[] } {
+  return {
+    share: [...now].filter((entry): entry is [string, string] => entry[1] !== null && shared.get(entry[0]) !== entry[1]),
+    takeBack: [...shared.keys()].filter((id) => now.get(id) === null),
+  };
 }
 
 /**
@@ -50,19 +62,18 @@ export class LastDays {
     const list = collection(open().company, ENDED);
     this.shared ??= new Map((await getDocs(list)).docs.map((found) => [found.id, String(found.get('endedOn') ?? '')]));
     const db = this.parts.openCopy(bytes);
-    let now: Map<string, string>;
+    let now: Map<string, string | null>;
     try {
       now = lastDaysIn(db);
     } finally {
       db.close();
     }
-    for (const [id, endedOn] of now) {
-      if (this.shared.get(id) === endedOn) continue;
+    const { share, takeBack } = lastDayChanges(this.shared, now);
+    for (const [id, endedOn] of share) {
       await setDoc(doc(list, id), { id, endedOn, by: this.parts.uid(), at: new Date().toISOString() });
       this.shared.set(id, endedOn);
     }
-    for (const id of [...this.shared.keys()]) {
-      if (now.has(id)) continue;
+    for (const id of takeBack) {
       await deleteDoc(doc(list, id));
       this.shared.delete(id);
     }

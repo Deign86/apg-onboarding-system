@@ -879,7 +879,9 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
       }
       const nextStatus: InternStatus = rawValue === 'Active' ? 'Active' : 'Completed';
       setInternDirectory((prev) =>
-        prev.map((p, idx) => (idx === targetIndex ? { ...p, status: nextStatus } : p))
+        prev.map((p, idx) =>
+          idx === targetIndex ? { ...p, status: nextStatus, ...(nextStatus === 'Completed' ? { archived_by: 'here' as const } : {}) } : p
+        )
       );
       if (nextStatus === 'Completed') {
         setRosterFeedback(
@@ -901,7 +903,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
       prev.map((p) =>
         p.display_name.trim().toUpperCase() === clean ||
         p.employee_no.trim().toUpperCase() === clean
-          ? { ...p, status: 'Completed' }
+          ? { ...p, status: 'Completed', archived_by: 'here' }
           : p
       )
     );

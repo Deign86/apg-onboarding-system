@@ -29,6 +29,3 @@ export function useSheetFeed(): SheetFeed | null {
     () => feed,
   );
 }
-
-/** Hours came in from the sheet and were saved: screens showing interns read them again. */
-export const HOURS_CAME_IN_EVENT = 'apg:hours-came-in';

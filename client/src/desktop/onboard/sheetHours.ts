@@ -1,6 +1,7 @@
 import { collection, onSnapshot } from 'firebase/firestore';
 import { type SheetHours, sheetHoursFrom } from '@apg/shared';
-import { HOURS_CAME_IN_EVENT, setSheetFeed } from '../../sheetHours.ts';
+import { HOURS_CAME_IN_EVENT } from '../../recordsChanged.ts';
+import { setSheetFeed } from '../../sheetHours.ts';
 import { open } from '../cloud.ts';
 
 /** Where the attendance tracker shares each intern's hours, named by their employee ID, and when it last read them. */

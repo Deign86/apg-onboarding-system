@@ -33,7 +33,8 @@ export async function rosterFrom(response: Response): Promise<OnboardIntern[]> {
  * Onboard's interns brought into the intern directory, matched by APG employee ID: one still on OJT that the directory
  * lacks is added, and one already here takes Onboard's full name and role. One Onboard says has finished (or archived)
  * is archived here too, but only when it is the same APG ID, year and all, and no intern on OJT has that ID; a finished
- * intern the directory lacks is not added. One archived here is never made Active again (the directory's own rule).
+ * intern the directory lacks is not added. One Onboard says is on OJT is made Active again when it was Onboard that archived
+ * them (its rule was once that having the required hours ends an internship); one HR archived here stays archived.
  * Every intern Onboard answers for is marked as Onboard's (source 'onboard'), so Manage interns leaves their name, role
  * and ID to Onboard; one Onboard no longer lists is the directory's own again, to edit here.
  * Answers the new directory and how many interns were added or changed.
@@ -74,7 +75,9 @@ export function mergeRoster(current: InternProfile[], roster: OnboardIntern[]): 
     }
     const here = directory[index];
     if (finished && (here.user_id ?? '').trim().toUpperCase() !== userId.toUpperCase()) continue;
-    const status = here.status === 'Completed' || finished ? 'Completed' : 'Active';
+    const backOnOjt = here.source === 'onboard' && here.archived_by !== 'here' && (here.user_id ?? '').trim().toUpperCase() === userId.toUpperCase();
+    const status = finished || (here.status === 'Completed' && !backOnOjt) ? 'Completed' : 'Active';
+    const archivedNow = finished && here.status !== 'Completed';
     if (
       here.full_name !== fullName ||
       here.role !== role ||
@@ -82,7 +85,7 @@ export function mergeRoster(current: InternProfile[], roster: OnboardIntern[]): 
       here.user_id !== userId ||
       here.source !== 'onboard'
     ) {
-      directory[index] = { ...here, full_name: fullName, role, status, user_id: userId, source: 'onboard' };
+      directory[index] = { ...here, full_name: fullName, role, status, user_id: userId, source: 'onboard', ...(archivedNow ? { archived_by: 'onboard' as const } : {}) };
       changed++;
     }
     answered.add(directory[index]);

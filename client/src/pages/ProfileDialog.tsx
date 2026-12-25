@@ -5,13 +5,11 @@ import {
   EMPTY_PROFILE,
   GENDER_OPTIONS,
   OUTCOME_OPTIONS,
-  type InternProfile,
   type InternRecord,
   PROFILE_FIELD_LABELS,
   type ProfileField,
   type SchoolEntry,
   normalizeEmployeeId,
-  profileFieldText,
 } from '@apg/shared';
 import { ApiError, api, errorMessage } from '../api.ts';
 import { Dialog, useConfirm } from '../components/Dialog.tsx';
@@ -19,16 +17,9 @@ import { IdCardPicker } from '../components/IdCardPicker.tsx';
 import { LockedField } from '../components/LockedField.tsx';
 import { WorkDaysPicker } from '../components/WorkDaysPicker.tsx';
 import { type IdCard, nameKey } from '../idCards.ts';
+import { type FormValues, changedFields, toForm } from '../profileForm.ts';
 import { useRouter } from '../router.tsx';
 import { useToast } from '../toasts.tsx';
-
-type FormValues = Record<ProfileField, string>;
-
-function toForm(profile: InternProfile): FormValues {
-  const values = {} as FormValues;
-  for (const key of Object.keys(EMPTY_PROFILE) as ProfileField[]) values[key] = profileFieldText(profile, key);
-  return values;
-}
 
 interface FieldSpec {
   key: ProfileField;
@@ -210,8 +201,7 @@ export function ProfileDialog({ record, onClose, onSaved }: Props) {
       // Only what HR changed, with what it was when the form opened: the rest is left as it is on the record (it may
       // have been changed meanwhile, by someone else or by the intern through their link), and a field someone else
       // changed meanwhile is not overwritten (the server answers with a conflict).
-      const opened = toForm(record.profile);
-      const changed = (Object.keys(values) as ProfileField[]).filter((key) => values[key].trim() !== opened[key].trim());
+      const changed = changedFields(opened, values);
       if (!changed.length) {
         toast('Nothing was changed.', 'info');
         onClose();

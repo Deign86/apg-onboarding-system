@@ -89,8 +89,25 @@ describe("the sheet's hours", () => {
   it('typed where nothing follows the sheet stay open to it', async () => {
     const { id, employeeId } = await add();
     expect(await change(id, { completedHours: 20 })).toMatchObject({ hoursSource: '' });
-    expect(await send(row(employeeId, 24))).toBe(1);
+    expect(await send(row(employeeId, 24, { upTo: todayIso() }))).toBe(1);
     expect((await record(id)).profile.completedHours).toBe(24);
+  });
+
+  it('typed before they followed the sheet are not replaced by an older sheet, until HR says so', async () => {
+    const { id, employeeId } = await add();
+    await change(id, { completedHours: 120, hoursAsOf: todayIso() });
+    const older = row(employeeId, 100, { upTo: addDaysIso(todayIso(), -7) });
+    expect(await send(older)).toBe(0);
+    expect(await record(id)).toMatchObject({ hoursSource: '', hoursAsOf: todayIso(), profile: { completedHours: 120 } });
+    expect((await hr.post(`/api/interns/${id}/hours/follow`).send({ hours: older })).body).toMatchObject({ hoursSource: 'sheet', profile: { completedHours: 100 } });
+  });
+
+  it('typed while the sheet is shared stay as typed, though they never followed it', async () => {
+    const { id, employeeId } = await add();
+    expect(await send(row(employeeId, 0, { problem: 'two-tabs' }))).toBe(0);
+    expect(await change(id, { completedHours: 120, sheetShared: true })).toMatchObject({ hoursSource: 'hand' });
+    expect(await send(row(employeeId, 60, { upTo: todayIso() }))).toBe(0);
+    expect((await record(id)).profile.completedHours).toBe(120);
   });
 });
 
@@ -110,7 +127,42 @@ describe('the last day', () => {
     await change(id, { outcome: 'completed', lastDay: addDaysIso(todayIso(), 3) });
     expect(await send(row(employeeId, 408))).toBe(1);
     await change(id, { lastDay: addDaysIso(todayIso(), -1) });
-    expect(await send(row(employeeId, 416))).toBe(0);
+    expect(await send(row(employeeId, 416, { upTo: todayIso() }))).toBe(0);
+  });
+
+  it("still lets that day's own hours in, after it has passed and the record has moved", async () => {
+    const { id, employeeId } = await add();
+    await send(row(employeeId, 400, { upTo: addDaysIso(todayIso(), -1) }));
+    await change(id, { outcome: 'completed', lastDay: todayIso(), archived: true });
+    expect(await send(row(employeeId, 408, { upTo: todayIso() }))).toBe(1);
+    expect(await record(id)).toMatchObject({ archived: true, hoursAsOf: todayIso(), profile: { completedHours: 408 } });
+    // Days after it are not theirs, and hours that never followed the sheet are left alone.
+    await change(id, { lastDay: addDaysIso(todayIso(), -1) });
+    expect(await send(row(employeeId, 416, { upTo: todayIso() }))).toBe(0);
+    const typed = await add({ completedHours: 400 });
+    await change(typed.id, { outcome: 'completed', archived: true });
+    expect(await send(row(typed.employeeId, 380, { upTo: todayIso() }))).toBe(0);
+  });
+
+  it('is not taken from hours for one who ended before last days were kept', async () => {
+    const { id, employeeId } = await add();
+    await change(id, { outcome: 'incomplete' });
+    ctx.db.prepare('UPDATE interns SET last_day = NULL WHERE id = ?').run(id);
+    expect(await send(row(employeeId, 33))).toBe(0);
+    expect(await change(id, { lastDay: '2026-12-01' })).toMatchObject({ lastDay: '2026-12-01', archived: false });
+  });
+
+  it('is left alone when a past intern from before is only corrected', async () => {
+    const { id } = await add();
+    ctx.db.prepare("UPDATE interns SET outcome = 'completed', archived_at = '2026-06-01T00:00:00.000Z' WHERE id = ?").run(id);
+    expect((await change(id, { phone: '0917 000 0000' })).lastDay).toBeNull();
+  });
+
+  it('is put back with the rest when archiving is undone', async () => {
+    const { id } = await add();
+    await change(id, { outcome: 'completed', lastDay: null });
+    expect((await change(id, { archived: true })).lastDay).toBe(todayIso());
+    expect(await change(id, { outcome: 'completed', archived: false, lastDay: null })).toMatchObject({ archived: false, lastDay: null });
   });
 
   it('is today for one marked Terminated or moved to Past interns, and goes with how it ended', async () => {
@@ -132,5 +184,10 @@ describe('the last day', () => {
       expect((await hr.patch(`/api/interns/${id}`).send({ lastDay })).body).toMatchObject({ field: 'lastDay' });
     }
     expect((await record(id)).lastDay).toBeNull();
+    // Nothing else in the same request is saved either.
+    const before = totalChanges();
+    expect((await hr.patch(`/api/interns/${id}`).send({ outcome: 'completed', archived: true, lastDay: '2026-11-01' })).status).toBe(400);
+    expect(totalChanges()).toBe(before);
+    expect(await record(id)).toMatchObject({ archived: false, lastDay: null, profile: { outcome: '' } });
   });
 });

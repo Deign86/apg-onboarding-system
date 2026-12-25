@@ -1,6 +1,6 @@
-import { type SheetHours, formatDateShort, formatHoursMinutes, normalizeEmployeeId, sheetHoursFrom, stillComingIn } from '@apg/shared';
+import { type SheetHours, formatDateShort, formatHoursMinutes, keepsNewerHours, normalizeEmployeeId, sheetHoursFrom, stillComingIn } from '@apg/shared';
 import { type Db, all, run, transaction } from './db/index.ts';
-import { type InternRow, getInternRow, logActivity, updateIntern } from './records.ts';
+import { type InternRow, getInternRow, hoursSourceOf, logActivity, updateIntern } from './records.ts';
 
 const ACTOR = 'INTERN DTR sheet';
 
@@ -35,14 +35,26 @@ function take(db: Db, row: InternRow, sheet: SheetHours): boolean {
   return true;
 }
 
-/** Takes in the sheet's hours for every intern still coming in whose hours HR has not set by hand. Returns how many changed. */
+/**
+ * Whether the sheet's hours are for this intern to take. One still coming in takes them, unless theirs are newer. One who
+ * has left, archived or past their last day, still takes what the sheet has up to that day: the last day's own hours reach
+ * it after HR has set the day and moved the record. Hours that never followed the sheet are then left alone.
+ */
+function takes(row: InternRow, sheet: SheetHours): boolean {
+  if (stillComingIn({ archived: Boolean(row.archived_at), lastDay: row.last_day, outcome: row.outcome })) {
+    return !keepsNewerHours({ hoursSource: hoursSourceOf(row), completedHours: Number(row.completed_hours) || 0, hoursAsOf: row.hours_as_of }, sheet);
+  }
+  return row.hours_source === 'sheet' && row.last_day !== null && sheet.upTo !== null && sheet.upTo <= row.last_day;
+}
+
+/** Takes in the sheet's hours for every intern whose hours HR has not set by hand. Returns how many changed. */
 export function takeSheetHours(db: Db, sheets: SheetHours[]): number {
   const byId = new Map(sheets.map((sheet) => [sheet.employeeId, sheet]));
   return transaction(db, () => {
     let changed = 0;
     for (const row of all<InternRow>(db, "SELECT * FROM interns WHERE employee_id != '' AND hours_source != 'hand'")) {
       const sheet = byId.get(normalizeEmployeeId(row.employee_id));
-      if (sheet && stillComingIn({ archived: Boolean(row.archived_at), lastDay: row.last_day }) && take(db, row, sheet)) changed += 1;
+      if (sheet && takes(row, sheet) && take(db, row, sheet)) changed += 1;
     }
     return changed;
   });

@@ -854,6 +854,7 @@ describe('intern records and the checklist', () => {
       expect(await status({ lastDay: addDaysIso(todayIso(), 5) })).toBe('Active');
       expect(await status({ lastDay: addDaysIso(todayIso(), -1) })).toBe('Completed');
       expect(await status({ outcome: 'terminated', lastDay: null })).toBe('Completed');
+      expect(await status({ lastDay: addDaysIso(todayIso(), 2) })).toBe('Active');
       expect(await status({ outcome: '' })).toBe('Active');
       expect((await agent.patch(`/api/interns/${(made.body as InternRecord).id}`).send({ archived: true })).status).toBe(200);
       expect((await roster()).find((item) => item.employeeId === 'APG-2026-141')).toMatchObject({ fullName: 'Paz Archivo', status: 'Completed' });

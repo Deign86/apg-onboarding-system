@@ -98,7 +98,8 @@ they come in, marked Completed or not. HR sets their **last day** separately; th
 
 **Hours from the sheet.** In the desktop app, hours follow the INTERN DTR sheet by themselves once the attendance tracker
 shares them, matched by APG employee ID (Settings lists the interns that need a look). The sheet's total is used as it is,
-with HR's corrections. Hours typed with **Update hours** stay as typed until **Follow the sheet again**.
+with HR's corrections. Hours typed with **Update hours** stay as typed until **Follow the sheet again**, and hours from before it that are
+counted up to a later day are kept until the sheet catches up. The last day's own hours still come in after the record moves.
 
 Statuses come from the dates and hours (**Upcoming**, **Ongoing**, **Hours done**, **No dates yet**) or from how HR
 marked the internship's end (**Completed**, **Incomplete**, **Terminated**). Long lists come in pages of 10, 25 or 50.

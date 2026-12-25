@@ -2,6 +2,7 @@ import { type FormEvent, useId, useState } from 'react';
 import { type InternRecord, addDaysIso, formatDateShort, formatHours, hoursProgress, todayIso } from '@apg/shared';
 import { api, errorMessage } from '../api.ts';
 import { Dialog } from '../components/Dialog.tsx';
+import { lastDayChange, undoEnding } from '../lastDay.ts';
 import { useSheetFeed } from '../sheetHours.ts';
 import { useToast } from '../toasts.tsx';
 
@@ -30,6 +31,9 @@ export function LastDayDialog({ record, mode, onRecord, onClose }: Props) {
   const card = useSheetFeed() !== null;
   const first = record.profile.firstName || 'this intern';
   const progress = hoursProgress({ ...record.profile, hoursAsOf: record.hoursAsOf });
+  // Someone Incomplete or Terminated has left, or leaves on a day HR knows; only the others may be staying on.
+  const mayStay = mode === 'complete' || record.profile.outcome === 'completed' || !record.profile.outcome;
+  const change = lastDayChange(record, { complete: mode === 'complete', staying: staying === true, lastDay }, today);
   const extra = Math.round((progress.rendered - progress.required) * 100) / 100;
 
   function choose(stays: boolean) {
@@ -43,15 +47,13 @@ export function LastDayDialog({ record, mode, onRecord, onClose }: Props) {
     if (!staying && !lastDay) return setError('Enter their last day.');
     setBusy(true);
     setError('');
-    // Moved to Past interns once their last day has come; before it, they are still here.
-    const archive = !staying && lastDay <= today;
-    const before = { outcome: record.profile.outcome, archived: record.archived, lastDay: record.lastDay };
+    const before = undoEnding(record);
     const put = (body: object) => api<InternRecord>(`/interns/${record.id}`, { method: 'PATCH', body });
     try {
-      onRecord(await put({ ...(mode === 'complete' ? { outcome: 'completed' } : {}), lastDay: staying ? null : lastDay, ...(archive ? { archived: true } : {}) }));
+      onRecord(await put(change));
       const said = staying
-        ? `${record.fullName} is marked Completed and still coming in.`
-        : archive
+        ? `${record.fullName} is ${mode === 'complete' ? 'marked Completed and ' : ''}still coming in.`
+        : change.archived
           ? `${record.fullName} is ${mode === 'complete' ? 'marked Completed and ' : ''}moved to Past interns.`
           : `${record.fullName}'s last day is ${formatDateShort(lastDay)}.`;
       toast(said, 'success', {
@@ -78,7 +80,11 @@ export function LastDayDialog({ record, mode, onRecord, onClose }: Props) {
       <label htmlFor={`${formId}-day`}>Last day</label>
       <input id={`${formId}-day`} className="input" type="date" value={lastDay} min={record.profile.startDate ?? undefined} max={addDaysIso(today, 366)} onChange={(event) => setLastDay(event.target.value)} />
       <span className="field-hint">
-        {lastDay > today ? 'The record stays in Current interns until then, and their hours keep counting.' : 'The record moves to Past interns. Nothing is deleted.'}
+        {lastDay > today
+          ? `The record ${record.archived ? 'goes back to' : 'stays in'} Current interns until then, and their hours keep counting.`
+          : change.archived
+            ? 'The record moves to Past interns. Nothing is deleted.'
+            : ''}
         {card ? ' Their attendance card stops working after this day.' : ''}
       </span>
     </div>
@@ -105,7 +111,7 @@ export function LastDayDialog({ record, mode, onRecord, onClose }: Props) {
       }
     >
       <form id={formId} onSubmit={save} noValidate>
-        {mode === 'complete' ? (
+        {mayStay ? (
           <fieldset className="role-choice">
             <legend>Is {first} still coming in?</legend>
             <label className={`role-option${staying === true ? ' is-selected' : ''}`}>
