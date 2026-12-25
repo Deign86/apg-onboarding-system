@@ -175,6 +175,22 @@ export function tidyName(text: string, kind: 'person' | 'title' = 'person'): str
     .join(' ');
 }
 
+/** "MARIA" → "Maria", leaving one or two capitals as they are ("IT", "HR"). */
+export function titleCase(word: string): string {
+  return word.replace(/[A-Za-zÀ-ÿ]+/g, (part) => (part.length <= 2 && /^[A-Z]+$/.test(part) ? part : part[0].toUpperCase() + part.slice(1).toLowerCase()));
+}
+
+/** "IT/ Marketing Associate" → "IT / Marketing Associate"; "HR ASSOCIATE" → "HR Associate". */
+export function tidyRole(role: string): string {
+  return role
+    .trim()
+    .replace(/\s*\/\s*/g, ' / ')
+    .replace(/\s+/g, ' ')
+    .split(' ')
+    .map((word) => (word.length > 3 && word === word.toUpperCase() ? titleCase(word) : word))
+    .join(' ');
+}
+
 /** Names joined the way a sentence lists them: "A", "A and B", "A, B, and C". */
 export function joinNames(names: string[], bold = false): string {
   const list = names.map((name) => (bold ? `**${name}**` : name));

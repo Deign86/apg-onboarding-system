@@ -1,4 +1,4 @@
-import { Archive, Award, Gauge, Hourglass } from 'lucide-react';
+import { Archive, Award, CalendarCheck, Gauge, Hourglass } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   type FileInfo,
@@ -14,11 +14,13 @@ import {
 import { appUrl } from '../apps.ts';
 import { api, errorMessage } from '../api.ts';
 import { HelpTip } from '../components/HelpTip.tsx';
-import { useConfirm } from '../components/Dialog.tsx';
+import { HoursSource } from '../components/HoursSource.tsx';
+import { useSheetFeed } from '../sheetHours.ts';
 import { ProposalNotices } from '../components/ProfileProposals.tsx';
 import { GoogleReviewsCard } from './GoogleReviewsCard.tsx';
 import { InternshipStatusText } from '../components/ui.tsx';
 import { useToast } from '../toasts.tsx';
+import { LastDayDialog } from './LastDayDialog.tsx';
 
 /** Hours typed as hours and minutes, saved as hours. Opens in place, so there is no need to open the whole profile. */
 function UpdateHours({ record, onRecord, onDone }: { record: InternRecord; onRecord: (record: InternRecord) => void; onDone: () => void }) {
@@ -28,6 +30,8 @@ function UpdateHours({ record, onRecord, onDone }: { record: InternRecord; onRec
   const [minutes, setMinutes] = useState(String(total % 60));
   // The day these hours are counted up to: today, or earlier when the hours come from a sheet a few days old.
   const [asOf, setAsOf] = useState(todayIso());
+  // Typed while the tracker shares the sheet's hours, they stay as typed instead of being replaced by the sheet's.
+  const sheetShared = useSheetFeed() !== null;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -43,7 +47,7 @@ function UpdateHours({ record, onRecord, onDone }: { record: InternRecord; onRec
     try {
       const saved = await api<InternRecord>(`/interns/${record.id}`, {
         method: 'PATCH',
-        body: { completedHours: hoursFromParts(h, m), hoursAsOf: asOf },
+        body: { completedHours: hoursFromParts(h, m), hoursAsOf: asOf, sheetShared },
       });
       onRecord(saved);
       toast(`Hours rendered set to ${formatHoursMinutes(saved.profile.completedHours)}.`);
@@ -236,8 +240,8 @@ export function HoursPanel({
   onEditDone: () => void;
 }) {
   const toast = useToast();
-  const [confirmElement, confirm] = useConfirm();
   const [closing, setClosing] = useState(false);
+  const [asking, setAsking] = useState<'complete' | 'lastDay' | null>(null);
   const progress = hoursProgress({ ...record.profile, hoursAsOf: record.hoursAsOf });
   const behind =
     !progress.done && progress.percent !== null && progress.calendarPercent !== null && progress.percent + 5 < progress.calendarPercent;
@@ -249,42 +253,24 @@ export function HoursPanel({
   const cocDone = Boolean(coc?.file || coc?.source === 'outside');
   const cocDay = coc?.file ? coc.file.uploadedAt.slice(0, 10) : (coc?.issuedOn ?? null);
 
-  /** The last step in one go: marks the internship Completed and moves the record to Past interns, with Undo. */
-  async function completeAndArchive() {
-    const first = record.profile.firstName || 'this intern';
-    const yes = await confirm({
-      title: `Mark ${first}'s internship as Completed?`,
-      message: (
-        <p style={{ color: 'var(--muted)' }}>
-          The status becomes Completed and the record moves to Past interns. Nothing is deleted, and Undo in the message that follows puts both back.
-        </p>
-      ),
-      confirmLabel: 'Mark Completed and archive',
-      tone: 'normal',
-    });
-    if (!yes) return;
-    const before = { outcome: record.profile.outcome, archived: record.archived };
+  /** Their last day has passed: the record joins the past interns. */
+  async function toPast() {
     setClosing(true);
     try {
-      onRecord(await api<InternRecord>(`/interns/${record.id}`, { method: 'PATCH', body: { outcome: 'completed', archived: true } }));
-      toast(`${record.fullName}'s internship is marked Completed and moved to Past interns.`, 'success', {
-        action: {
-          label: 'Undo',
-          onClick: async () => {
-            try {
-              onRecord(await api<InternRecord>(`/interns/${record.id}`, { method: 'PATCH', body: before }));
-            } catch (error) {
-              toast(errorMessage(error), 'error');
-            }
-          },
-        },
-      });
+      onRecord(await api<InternRecord>(`/interns/${record.id}`, { method: 'PATCH', body: { archived: true } }));
+      toast(`${record.fullName} is moved to Past interns.`);
     } catch (error) {
       toast(errorMessage(error), 'error');
     } finally {
       setClosing(false);
     }
   }
+
+  // Hours past the required ones, which are a minimum: interns stay on after them.
+  const extra = progress.required ? progress.rendered - progress.required : 0;
+  const staying = record.profile.outcome === 'completed' && !record.archived && (!record.lastDay || record.lastDay >= todayIso());
+  // The certificate card has its own button for the last day of someone Completed who still comes in.
+  const lastDayOnCard = progress.done && cocDone && staying;
 
   // The pace card's big figure: the hours a weekday needed to finish by a set end date, or else the pace so far.
   const weekday =
@@ -312,7 +298,7 @@ export function HoursPanel({
 
   return (
     <section className="panel hours-panel" aria-labelledby="hours-heading">
-      {confirmElement}
+      {asking ? <LastDayDialog record={record} mode={asking} onRecord={onRecord} onClose={() => setAsking(null)} /> : null}
       <h2 id="hours-heading" className="visually-hidden">
         OJT details
       </h2>
@@ -326,11 +312,13 @@ export function HoursPanel({
           <div className="hours-figure">
             <span className="hours-kicker">
               <Hourglass aria-hidden />
-              Remaining
+              {extra > 0 ? 'Extra hours' : 'Remaining'}
             </span>
             {/* Without required hours there is nothing to count down from, so no "0h 00m" that looks like done. */}
-            <span className="hours-big tabular">{progress.required ? formatHoursMinutes(progress.remaining) : '—'}</span>
-            <span className="hours-small">{required ? `of ${required} required` : 'Required hours not set'}</span>
+            <span className="hours-big tabular">{progress.required ? formatHoursMinutes(extra > 0 ? extra : progress.remaining) : '—'}</span>
+            <span className="hours-small">
+              {extra > 0 ? `${formatHoursMinutes(progress.rendered)} rendered, past the ${required} required` : required ? `of ${required} required` : 'Required hours not set'}
+            </span>
             {progress.hoursAsOf && progress.rendered ? (
               <span className="hours-asof-note" title="The day the hours rendered were counted up to. Pace and the estimate count from it.">
                 Hours as of {formatDateShort(progress.hoursAsOf)}
@@ -356,20 +344,41 @@ export function HoursPanel({
                 <span className="hours-big is-text">{coc?.source === 'outside' ? 'Given' : 'Issued'}</span>
                 <span className="hours-small">
                   {cocDay ? `On ${formatDateShort(cocDay)}. ` : ''}
-                  {record.archived ? 'The record is in Past interns.' : 'The internship is complete.'}
+                  {record.archived
+                    ? `${record.lastDay ? `Their last day was ${formatDateShort(record.lastDay)}. ` : ''}The record is in Past interns.`
+                    : !staying
+                      ? `Their last day was ${formatDateShort(record.lastDay)}.`
+                      : record.lastDay
+                        ? `Still coming in until ${formatDateShort(record.lastDay)}.`
+                        : 'Still coming in, and their hours keep counting.'}
                 </span>
+                {record.archived ? null : (
+                  <div className="hours-card-action">
+                    {staying ? (
+                      <button type="button" className="btn btn-outline btn-small" onClick={() => setAsking('lastDay')}>
+                        <CalendarCheck aria-hidden />
+                        {record.lastDay ? 'Change last day' : 'Set last day'}
+                      </button>
+                    ) : (
+                      <button type="button" className="btn btn-primary btn-small" onClick={() => void toPast()} disabled={closing}>
+                        <Archive aria-hidden />
+                        {closing ? 'Saving…' : 'Move to Past interns'}
+                      </button>
+                    )}
+                  </div>
+                )}
               </>
             ) : (
               <>
                 <span className="hours-big is-text">Mark as Completed</span>
                 <span className="hours-small">
                   The certificate was {coc?.source === 'outside' ? 'given' : 'issued'}
-                  {cocDay ? ` on ${formatDateShort(cocDay)}` : ''}. Close the internship and move the record to Past interns.
+                  {cocDay ? ` on ${formatDateShort(cocDay)}` : ''}. They can be marked Completed and still come in.
                 </span>
                 <div className="hours-card-action">
-                  <button type="button" className="btn btn-primary btn-small" onClick={() => void completeAndArchive()} disabled={closing}>
-                    <Archive aria-hidden />
-                    {closing ? 'Saving…' : 'Mark Completed and archive'}
+                  <button type="button" className="btn btn-primary btn-small" onClick={() => setAsking('complete')}>
+                    <Award aria-hidden />
+                    Mark Completed
                   </button>
                 </div>
               </>
@@ -423,7 +432,7 @@ export function HoursPanel({
                 <HelpTip label="About the pace">
                   The pace is the hours rendered so far over the work days since the start date (Monday to Friday unless the profile says otherwise). With an end date set, it shows
                   the hours a work day still needed, and On track or Behind schedule compares the hours with how much of the
-                  internship has passed. Hours are typed in by HR with Update hours.
+                  internship has passed. Hours come from the INTERN DTR sheet, or are typed in with Update hours.
                 </HelpTip>
               </span>
               {behind ? (
@@ -444,6 +453,23 @@ export function HoursPanel({
           </div>
         )}
       </div>
+      <HoursSource record={record} onRecord={onRecord} />
+      {(record.lastDay || ended) && !lastDayOnCard ? (
+        <p className="hours-source">
+          <span>
+            {!record.lastDay
+              ? staying
+                ? 'No last day set: still coming in.'
+                : 'No last day set.'
+              : record.archived || record.lastDay < todayIso()
+                ? `Their last day was ${formatDateShort(record.lastDay)}.`
+                : `Their last day is ${formatDateShort(record.lastDay)}.`}
+          </span>
+          <button type="button" className="btn btn-text btn-small" onClick={() => setAsking('lastDay')}>
+            {record.lastDay ? 'Change last day' : 'Set last day'}
+          </button>
+        </p>
+      ) : null}
       <GoogleReviewsCard record={record} onRecord={onRecord} onView={onView} />
     </section>
   );

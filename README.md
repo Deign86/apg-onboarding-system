@@ -89,6 +89,18 @@ The home page. Interns are recorded by **batch** (HR's intake groups), and archi
 | **Export** | An Excel file (`.xlsx`): chosen batches with one tab each, like HR's sheet, or only the interns shown. |
 | **Intern links** | Makes private links for a whole batch at once (see [Intern links](#intern-links)). |
 
+**Add intern** needs only a name and an email (marked *). In the desktop app it also lists the interns who have an ID card from the Alpha Premier
+ID Maker and are not in Onboard yet, matched by APG employee ID: picking one fills in their name, employee ID and role.
+Someone already here without their employee ID is pointed out instead, so they are not added twice.
+
+**The required hours are a minimum.** An intern past them shows their extra hours, and stays a current intern for as long as
+they come in, marked Completed or not. HR sets their **last day** separately; the record then moves to Past interns.
+
+**Hours from the sheet.** In the desktop app, hours follow the INTERN DTR sheet by themselves once the attendance tracker
+shares them, matched by APG employee ID (Settings lists the interns that need a look). The sheet's total is used as it is,
+with HR's corrections. Hours typed with **Update hours** stay as typed until **Follow the sheet again**, and hours from before it that are
+counted up to a later day are kept until the sheet catches up. The last day's own hours still come in after the record moves.
+
 Statuses come from the dates and hours (**Upcoming**, **Ongoing**, **Hours done**, **No dates yet**) or from how HR
 marked the internship's end (**Completed**, **Incomplete**, **Terminated**). Long lists come in pages of 10, 25 or 50.
 
@@ -127,7 +139,7 @@ remaining; and a **Pace** card (On track or Behind schedule, and the hours a wor
 
 - **Update hours** takes hours and minutes and the day they were counted *as of*, so hours typed in late do not make an intern look behind.
 - When no end date is set, Onboard **estimates** one from the intern's own pace over their work days and shows it as "(est.)".
-- Once the hours are done, the Pace card becomes **Next step**: first **Google reviews** while any are unchecked, then **Open in Certify**; after the certificate, **Mark Completed and archive**.
+- Once the hours are done, the Pace card becomes **Next step**: first **Google reviews** while any are unchecked, then **Open in Certify**; after the certificate, **Mark Completed**, which asks whether they are still coming in.
 - A **Google reviews** card lists each place the intern is asked to review, with **Open review**, the **Screenshot**, and who checked it and when (see [Google reviews before the certificate](#google-reviews-before-the-certificate)).
 - Answers an intern sent through their link that differ from the record wait here with **Use** and **Keep**.
 
@@ -188,7 +200,7 @@ All three are in **Settings → Backups and data** (admins only) and show what w
 | --- | --- | --- |
 | **HR intern sheet** | HR's Google Sheet, downloaded as `.xlsx` | Reads every batch tab and the row colours of the sheet's legend (Completed, Incomplete, Terminated). Makes a backup first, fills only what is empty, never duplicates, and keeps any value it cannot read word for word in the intern's remarks. |
 | **Attendance system** | An attendance backup (`.apbackup`) | Matches interns by **APG employee ID**: adds new ones with name, role, He/She, hours and ID picture; updates role, He/She, first day and ID picture for ones already here. Hours count 8:00–17:00 less the 12:00–13:00 lunch, at most 8 a day. Payroll and bank details are never read or kept. |
-| **INTERN DTR sheet: hours** | HR's INTERN DTR Google Sheet (one tab per intern), downloaded as `.xlsx` | Matches each tab to an intern **by name** (the tabs have no APG ID; close spellings are shown for HR to check). Hours rendered are the tab's day rows added up, without days after today, at most the required hours; TOTAL HOURS fills the required hours when there are none. An intern at 0 hours gets the sheet's hours; one with hours gets them only when the sheet is newer and has more. The hours are dated the last day with hours in the sheet. Where a tab's COMPLETED HOURS is not its day rows added up, the preview says so. Makes a backup first. |
+| **INTERN DTR sheet: hours** | HR's INTERN DTR Google Sheet (one tab per intern), downloaded as `.xlsx` | Matches each tab to an intern **by name** (the tabs have no APG ID; close spellings are shown for HR to check). Hours rendered are the tab's day rows added up, without days after today, past the required hours too; TOTAL HOURS fills the required hours when there are none. An intern at 0 hours gets the sheet's hours; one with hours gets them only when the sheet is newer and has more. The hours are dated the last day with hours in the sheet. Where a tab's COMPLETED HOURS is not its day rows added up, the preview says so. Makes a backup first. |
 
 ### Everywhere in Onboard
 
@@ -264,7 +276,7 @@ What changed in bringing it in:
 
 - **Interns come from Onboard.** Each time the records open, the interns Onboard has with an APG employee ID are brought
   into the report's intern list by that ID (`GET /api/bridge/roster`): new ones are added, names and roles follow
-  Onboard, and an intern whose internship ended, or whom Onboard archived, is archived. Without Onboard's answer the
+  Onboard, and an intern past their last day, or whom Onboard archived, is archived (having the required hours does not end it). Without Onboard's answer the
   page still opens and names are typed, as before. Since Onboard keeps them, **Manage interns** shows an Onboard
   intern's Emp. No., full name and role as text (they are changed in Onboard), and on a day such an intern is not
   renamed but **changed to another intern** (the ⋯ menu); a name typed on the day is still renamed.

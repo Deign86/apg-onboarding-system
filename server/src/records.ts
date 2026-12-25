@@ -6,6 +6,7 @@ import {
   EMPLOYEE_ID_PATTERN,
   EMPTY_PROFILE,
   type InternLinkInfo,
+  type HoursSource,
   type InternOutcome,
   type InternProfile,
   type InternRecord,
@@ -137,12 +138,18 @@ export interface InternRow {
   submitted_at: string | null;
   /** The day the hours rendered were counted up to. */
   hours_as_of: string | null;
+  /** Where the hours came from: see HoursSource. */
+  hours_source: string;
+  sheet_extra_ok: number | null;
+  last_day: string | null;
   /** When HR opened the Google reviews step before the intern reached 90% of their hours (and who did). */
   reviews_opened_at: string | null;
   reviews_opened_by: string | null;
   created_at: string;
   updated_at: string;
 }
+
+export const hoursSourceOf = (row: InternRow): HoursSource => (row.hours_source === 'sheet' || row.hours_source === 'hand' ? row.hours_source : '');
 
 export function rowToProfile(row: InternRow): InternProfile {
   const profile = { ...EMPTY_PROFILE };
@@ -422,6 +429,8 @@ export function loadRecord(db: Db, id: number): InternRecord {
     requirements,
     documents,
     hoursAsOf: row.hours_as_of ?? null,
+    hoursSource: hoursSourceOf(row),
+    lastDay: row.last_day ?? null,
     link: getLink(db, id),
     school: schoolOf(db, profile.school),
     idCard: row.id_card_file_id && files.get(row.id_card_file_id) ? toFileInfo(files.get(row.id_card_file_id)!) : null,
@@ -687,6 +696,9 @@ export function listSummaries(db: Db): InternSummary[] {
         batch: profile.batch,
         workDays: profile.workDays,
         outcome: profile.outcome,
+        hoursSource: hoursSourceOf(row),
+        sheetExtraOk: row.sheet_extra_ok ?? null,
+        lastDay: row.last_day ?? null,
         suspensions: suspensionsOf.get(row.id) ?? [],
         linkOpenUntil: openLinks.get(row.id) ?? null,
         detailsMissing: missingDetails(profile).length,

@@ -813,6 +813,21 @@ input[type="date"].input::-webkit-calendar-picker-indicator { filter: invert(.75
 .duplicate-list { display: grid; gap: 6px; margin: 10px 0; padding: 0; list-style: none; }
 .duplicate-list li { display: grid; gap: 1px; padding: 8px 10px; background: rgb(var(--shade) / calc(var(--shade-k) * .2)); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .duplicate-list li span { color: var(--muted); font-size: var(--fs-12); }
+/* Add intern: the people with an ID card who are not in Onboard yet, and the fields a picked card filled in. */
+.id-cards { display: grid; gap: 8px; justify-items: start; margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px solid rgba(198, 162, 84, .14); }
+.id-cards .section-label { margin: 0; }
+.id-card-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.id-card-tile { display: flex; align-items: flex-start; gap: 10px; width: 100%; height: 100%; min-height: 66px; padding: 8px 12px; color: var(--ink); text-align: left; background: rgb(var(--shade) / calc(var(--shade-k) * .2)); border: 1px solid var(--line-strong); border-radius: var(--radius-md); }
+button.id-card-tile { cursor: pointer; }
+button.id-card-tile:hover { background: rgba(198, 162, 84, .09); border-color: var(--gold); }
+button.id-card-tile[aria-pressed='true'] { background: rgba(198, 162, 84, .12); border-color: var(--gold-bright); }
+.id-card-tile svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--gold-bright); }
+.id-card-tile > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.id-card-tile strong { font-size: var(--fs-14); font-weight: 600; }
+.id-card-tile span span { color: var(--muted); font-size: var(--fs-12); }
+.id-card-tile.is-loading { animation: pulse 1.4s ease-in-out infinite; }
+.id-cards-said { min-height: 30px; color: var(--success); font-size: var(--fs-12); line-height: 30px; }
+.input.is-from-card { background-color: color-mix(in srgb, var(--success) 12%, var(--field)); border-color: var(--success); }
 .plain-name { color: var(--ink); font-family: 'Orbitron', sans-serif; font-size: var(--fs-12); font-weight: 600; }
 .layout-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
 
@@ -875,6 +890,14 @@ input[type="date"].input::-webkit-calendar-picker-indicator { filter: invert(.75
 .hours-pace { margin: 10px 0 0; padding-top: 10px; color: var(--muted); font-size: var(--fs-12); border-top: 1px solid rgba(198, 162, 84, .12); }
 .hours-pace strong { color: var(--ink); }
 .hours-card-action { margin-top: 12px; }
+.hours-source { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 10px 2px 0; color: var(--muted); font-size: var(--fs-12); }
+.last-day-field { margin-top: 4px; }
+.last-day-field .input { max-width: 200px; }
+.sheet-hours-count { color: var(--ink); font-size: var(--fs-16); }
+.sheet-looks { margin: 0; padding: 0; list-style: none; }
+.sheet-looks li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.sheet-looks li > span { display: grid; flex: 1 1 260px; color: var(--muted); font-size: var(--fs-12); }
+.sheet-looks strong { color: var(--ink); font-size: var(--fs-14); font-weight: 600; }
 @media (max-width: 900px) {
   .hours-overview { grid-template-columns: minmax(0, 1fr); }
 }

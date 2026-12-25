@@ -71,6 +71,8 @@ import {
 } from '../components/ui.tsx';
 import { useQueryState, useRouter } from '../router.tsx';
 import { useSession } from '../session.tsx';
+import { undoEnding } from '../lastDay.ts';
+import { useReloadOnChanges } from '../recordsChanged.ts';
 import { useToast } from '../toasts.tsx';
 import { undoAction } from '../undo.ts';
 import { HoursPanel } from './HoursPanel.tsx';
@@ -915,6 +917,8 @@ export function InternRecordPage({ internId }: { internId: number }) {
   const toast = useToast();
   const idPictureRef = useRef<HTMLInputElement>(null);
 
+  useReloadOnChanges(reload);
+
   // HR answered one of this intern's link answers from the bell: show the record as it is now.
   useEffect(() => {
     const onChanged = (event: Event) => {
@@ -953,17 +957,34 @@ export function InternRecordPage({ internId }: { internId: number }) {
     }
   }
 
-  // Archiving is easy to reverse, so it happens at once with Undo in the message.
+  // Archiving is easy to reverse, so it happens at once with Undo in the message, which puts the last day back too
+  // (archiving sets it). Someone restored after their last day may be coming in again, which only HR knows.
   async function toggleArchive(record: InternRecord) {
     const archive = !record.archived;
+    const back =
+      !archive &&
+      record.lastDay !== null &&
+      record.lastDay <= todayIso() &&
+      (await confirm({
+        title: `Is ${record.profile.firstName || 'this intern'} coming in again?`,
+        message: (
+          <p style={{ color: 'var(--muted)' }}>
+            Their last day was {formatDateShort(record.lastDay)}. If they are back, it is cleared and their hours count again. The record returns to Current interns
+            either way.
+          </p>
+        ),
+        confirmLabel: "Yes, they're back",
+        cancelLabel: 'No, keep the last day',
+        tone: 'normal',
+      }));
     try {
-      setData(await api<InternRecord>(`/interns/${record.id}`, { method: 'PATCH', body: { archived: archive } }));
+      setData(await api<InternRecord>(`/interns/${record.id}`, { method: 'PATCH', body: { archived: archive, ...(back ? { lastDay: null } : {}) } }));
       toast(archive ? `${record.fullName} moved to the archive.` : 'Record restored.', 'success', {
         action: {
           label: 'Undo',
           onClick: async () => {
             try {
-              setData(await api<InternRecord>(`/interns/${record.id}`, { method: 'PATCH', body: { archived: !archive } }));
+              setData(await api<InternRecord>(`/interns/${record.id}`, { method: 'PATCH', body: undoEnding(record) }));
             } catch (error) {
               toast(errorMessage(error), 'error');
             }

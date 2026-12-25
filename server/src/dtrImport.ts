@@ -33,6 +33,7 @@ interface InternNow {
   required_hours: number;
   completed_hours: number;
   hours_as_of: string | null;
+  hours_source: string;
   archived_at: string | null;
 }
 
@@ -77,7 +78,7 @@ const hoursText = (value: number) => `${formatHours(value)} ${value === 1 ? 'hou
 export function planDtrImport(db: Db, sheet: ParsedDtrSheet): PlannedDtrImport {
   const interns = all<InternNow>(
     db,
-    'SELECT id, first_name, middle_name, last_name, suffix, required_hours, completed_hours, hours_as_of, archived_at FROM interns',
+    'SELECT id, first_name, middle_name, last_name, suffix, required_hours, completed_hours, hours_as_of, hours_source, archived_at FROM interns',
   );
   const { asOf } = sheet;
 
@@ -162,8 +163,9 @@ export function planDtrImport(db: Db, sheet: ParsedDtrSheet): PlannedDtrImport {
 }
 
 /**
- * Required hours: only when the record has none. Hours rendered (at most the required hours): when the record has
- * none, or when the sheet is newer than the record's hours and has more. Otherwise the record keeps its hours.
+ * Required hours: only when the record has none. Hours rendered: when the record has none, or when the sheet is newer
+ * than the record's hours and has more. Otherwise the record keeps its hours, as it does when HR set them by hand over
+ * the sheet's (sheetHours.ts).
  */
 function fillHours(planned: PlannedDtrRow, intern: InternNow, asOf: string | null): void {
   const { tab, report, changes } = planned;
@@ -176,17 +178,15 @@ function fillHours(planned: PlannedDtrRow, intern: InternNow, asOf: string | nul
       report.differences.push(`Required hours: ${formatHours(tab.requiredHours)} in the sheet, ${formatHours(requiredHere)} here.`);
     }
   }
-  const required = requiredHere || tab.requiredHours || 0;
-  let hours = tab.hours;
-  if (required && hours > required) {
-    report.problems.push(`The day rows add up to ${hoursText(hours)}, more than the ${formatHours(required)} required: counted as ${formatHours(required)}.`);
-    hours = required;
-  }
+  // Past the required hours too: they are a minimum, and interns stay on.
+  const hours = tab.hours;
   const here = Math.round((Number(intern.completed_hours) || 0) * 100) / 100;
   if (hours !== here) {
     const when = asOf ? `, as of ${formatDateShort(asOf)}` : '';
     const sheetNewer = asOf !== null && (!intern.hours_as_of || intern.hours_as_of < asOf);
-    if (!here || (hours > here && sheetNewer)) {
+    if (intern.hours_source === 'hand') {
+      report.differences.push(`Hours rendered: ${formatHours(hours)} in the sheet${when}, ${formatHours(here)} here, set by hand, so they are kept.`);
+    } else if (!here || (hours > here && sheetNewer)) {
       changes.completedHours = hours;
       report.fills.push(`Hours rendered: ${formatHours(hours)}${when}${here ? ` (was ${formatHours(here)})` : ''}`);
     } else {

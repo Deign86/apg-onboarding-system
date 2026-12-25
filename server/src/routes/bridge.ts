@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Router } from 'express';
-import { type CertifyIntern, type CertifyInternDetail, type CompletionSlot, type InternSummary, type ProgressIntern, reviewsHoldMessage } from '@apg/shared';
+import { type CertifyIntern, type CertifyInternDetail, type CompletionSlot, type InternSummary, type ProgressIntern, reviewsHoldMessage, stillComingIn } from '@apg/shared';
 import { storeIssuedDocument } from '../actions.ts';
 import { type AppContext, upload } from '../context.ts';
 import { all } from '../db/index.ts';
@@ -61,6 +61,13 @@ function completionSlots(ctx: AppContext, internId?: number): Map<number, Comple
 /** Internship statuses that still log daily work: not started yet, or running. */
 const ONGOING: ReadonlySet<InternSummary['internshipStatus']> = new Set(['not_scheduled', 'upcoming', 'ongoing']);
 
+/**
+ * Whether the intern still logs daily work. The required hours are a minimum, so one who has them, marked Completed or
+ * not, still does until their last day; one marked Incomplete or Terminated does only when that day is still ahead.
+ */
+const stillOnOjt = (summary: InternSummary) =>
+  stillComingIn(summary) && (ONGOING.has(summary.internshipStatus) || summary.outcome !== '' || summary.requiredHours > 0);
+
 function toCertifyIntern(summary: InternSummary, coc: CompletionSlot | undefined): CertifyIntern {
   return {
     id: summary.id,
@@ -104,7 +111,7 @@ export function bridgeRoutes(ctx: AppContext, bridgeKey: string): Router {
 
   /**
    * For APG Daily Progress: every intern with an APG employee ID, with their name, role and whether they are still on
-   * OJT. An archived intern is not, whatever their dates say, so Daily Progress archives them too (it never adds a
+   * OJT, which having their required hours does not end. An archived intern is not, whatever their dates say, so Daily Progress archives them too (it never adds a
    * finished intern it does not have). The daily report logs work under the employee ID, so an intern without one is
    * left out.
    */
@@ -117,7 +124,7 @@ export function bridgeRoutes(ctx: AppContext, bridgeKey: string): Router {
           employeeId: summary.employeeId,
           fullName: summary.fullName,
           department: summary.department,
-          status: !summary.archived && ONGOING.has(summary.internshipStatus) ? 'Active' : 'Completed',
+          status: stillOnOjt(summary) ? 'Active' : 'Completed',
         }));
       res.json(roster);
     }),

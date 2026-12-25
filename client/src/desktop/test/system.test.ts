@@ -4,11 +4,13 @@ import { databaseModule } from '../server/database.ts';
 import express from '../server/express.ts';
 import { type SavedDatabase, StaleVersion } from '../server/savedDatabase.ts';
 import { loadSqlite } from '../server/sqlite.ts';
+import { onRecordsChanged } from '../../recordsChanged.ts';
 import { LocalSystem, notSaved } from '../server/system.ts';
 
 const { openDatabase, all, run } = databaseModule({ '001_notes.sql': 'CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL);' }, { checkForeignKeys: true });
 
 beforeAll(async () => {
+  vi.stubGlobal('window', new EventTarget());
   await loadSqlite();
 });
 
@@ -37,7 +39,10 @@ class FakeSaved {
     return this.version;
   }
 
-  watch() {
+  told: ((version: number) => void) | null = null;
+
+  watch(newer: (version: number) => void) {
+    this.told = newer;
     return () => undefined;
   }
 }
@@ -121,6 +126,34 @@ describe('a system in the page', () => {
     };
     expect((await notes.fetch(add('mine after'))).status).toBe(201);
     expect(await (await notes.fetch(list())).json()).toEqual(['mine before', 'theirs', 'mine after']);
+  });
+
+  it('tells the screens when a newer version is opened, by the watch or by a request, and not of their own saves', async () => {
+    const saved = new FakeSaved();
+    const { notes } = system(saved);
+    const theirs = (bytes: Uint8Array | null) => {
+      const db = openDatabase(bytes ?? undefined);
+      run(db, 'INSERT INTO notes (text) VALUES (:text)', { text: 'theirs' });
+      return db.export();
+    };
+    let told = 0;
+    const stop = onRecordsChanged(() => (told += 1));
+    await notes.start();
+    await notes.fetch(add('mine'));
+    expect(told).toBe(0);
+    // Another computer saves, and this one hears of it.
+    saved.bytes = theirs(saved.bytes);
+    saved.version += 1;
+    saved.told!(saved.version);
+    expect(await (await notes.fetch(list())).json()).toEqual(['mine', 'theirs']);
+    expect(told).toBe(1);
+    // It saves first while this one is saving, which finds out from the refusal.
+    saved.otherComputer = theirs;
+    await notes.fetch(add('mine again'));
+    expect(told).toBe(2);
+    stop();
+    window.dispatchEvent(new Event('apg:hours-came-in'));
+    expect(told).toBe(2);
   });
 
   it("says plainly what went wrong when Firebase refuses, keeps nothing, and removes the files it sent", async () => {

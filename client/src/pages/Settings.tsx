@@ -13,6 +13,7 @@ import { useLeaveGuard } from '../components/LeaveGuard.tsx';
 import { useSession } from '../session.tsx';
 import { AttendanceImportPanel } from './AttendanceImportPanel.tsx';
 import { DtrImportPanel } from './DtrImportPanel.tsx';
+import { SheetHoursPanel } from './SheetHoursPanel.tsx';
 import { SheetImportPanel } from './SheetImportPanel.tsx';
 import { BackupPanel } from './BackupPanel.tsx';
 import { useToast } from '../toasts.tsx';
@@ -618,6 +619,7 @@ export function SettingsPage() {
       {isAdmin ? (
         <section className="settings-wide" aria-label="Backups">
           <p className="settings-group-label">Backups and data</p>
+          <SheetHoursPanel />
           <BackupPanel />
           <AttendanceImportPanel />
           <SheetImportPanel />

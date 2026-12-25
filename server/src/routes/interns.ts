@@ -15,6 +15,7 @@ import {
   INTERNSHIP_STATUS_LABEL,
   isIsoDate,
   todayIso,
+  addDaysIso,
   formatDateLong,
   internshipText,
   internshipValue,
@@ -28,6 +29,7 @@ import {
   storeRequirementFile,
 } from '../actions.ts';
 import { storeIdCard } from '../attendanceImport.ts';
+import { followSheet, readSheetHours, takeSheetHours } from '../sheetHours.ts';
 import { requireAdmin } from '../auth.ts';
 
 /** "a", "a and b", "a, b and c" */
@@ -39,6 +41,7 @@ import { type AppContext, upload } from '../context.ts';
 import { nowIso, run, transaction } from '../db/index.ts';
 import { HttpError, badRequest, currentUser, handle, idParam, notFound } from '../http.ts';
 import {
+  type InternRow,
   checkDates,
   checkEmployeeId,
   closeProposal,
@@ -111,7 +114,8 @@ export function internRoutes(ctx: AppContext): Router {
     handle((req, res) => {
       const user = currentUser(req);
       const id = idParam(req);
-      const before = rowToProfile(getInternRow(db, id));
+      const rowBefore = getInternRow(db, id);
+      const before = rowToProfile(rowBefore);
       // Edit profile sends what each changed field was when it opened. If someone else changed one of those fields
       // meanwhile (another HR staff member, or the intern through their link), stop instead of overwriting it.
       const expected = (req.body as { expected?: unknown }).expected;
@@ -144,6 +148,8 @@ export function internRoutes(ctx: AppContext): Router {
       if (askedAsOf !== undefined && askedAsOf !== null && askedAsOf !== '' && hoursAsOf !== askedAsOf) {
         throw badRequest('The "as of" day cannot be in the future.', 'hoursAsOf');
       }
+      // Checked with everything else before the first write: a day that is refused must not leave the rest saved.
+      const lastDay = askedLastDay((req.body as { lastDay?: unknown }).lastDay, { ...before, ...changes }.startDate);
       if (changed.length > 0) {
         updateIntern(db, id, changes);
         // HR set a detail the intern also sent through their link: that answer is decided (used when HR typed the same).
@@ -153,7 +159,12 @@ export function internRoutes(ctx: AppContext): Router {
             closeProposal(db, proposal.id, internshipValue(after, proposal.field) === proposal.value ? 'used' : 'kept', user.name);
           }
         }
-        if (changed.includes('completedHours')) run(db, 'UPDATE interns SET hours_as_of = :day WHERE id = :id', { day: hoursAsOf, id });
+        if (changed.includes('completedHours')) {
+          // Hours typed over the sheet's, or while the tracker shares the sheet (the page says so), stay as typed until
+          // HR lets them follow it again (sheetHours.ts).
+          const shared = (req.body as { sheetShared?: unknown }).sheetShared === true ? 1 : 0;
+          run(db, "UPDATE interns SET hours_as_of = :day, hours_source = CASE WHEN :shared = 1 OR hours_source = 'sheet' THEN 'hand' ELSE hours_source END WHERE id = :id", { day: hoursAsOf, shared, id });
+        }
         const names = changed.map((field) => (field === 'gender' ? 'gender' : PROFILE_FIELD_LABELS[field].replace(/^[A-Z][a-z]/, (start) => start.toLowerCase())));
         logActivity(
           db,
@@ -184,7 +195,70 @@ export function internRoutes(ctx: AppContext): Router {
           logActivity(db, id, user.name, archived ? 'Archived the record' : 'Restored the record from the archive');
         }
       }
+      setLastDay(rowBefore, lastDay, user.name);
       res.json(loadRecord(db, id));
+    }),
+  );
+
+  /** The last day HR gave, checked: null for someone still coming in, undefined when the request says nothing of it. */
+  function askedLastDay(asked: unknown, startDate: string | null): string | null | undefined {
+    if (asked === undefined || asked === null) return asked;
+    if (!isIsoDate(asked)) throw badRequest('Enter a valid date.', 'lastDay');
+    if (asked > addDaysIso(todayIso(), 366)) throw badRequest('That last day is more than a year away.', 'lastDay');
+    if (startDate && asked < startDate) throw badRequest('The last day is before the start date.', 'lastDay');
+    return asked;
+  }
+
+  /**
+   * The last day the intern comes in, after which their attendance card stops working (Keystone docs/adr/0083). HR gives
+   * it, or null for someone still coming in, Completed or not: interns stay on past their hours. Not given, it is
+   * today for one this change marks Incomplete or Terminated, or moves to Past interns once their internship has ended;
+   * and it goes when HR clears how the internship ended. Any other change to a past intern leaves it alone.
+   */
+  function setLastDay(before: InternRow, asked: string | null | undefined, actor: string): void {
+    const { id } = before;
+    const row = getInternRow(db, id);
+    const justArchived = Boolean(row.archived_at) && !before.archived_at;
+    const justEnded = row.outcome !== before.outcome && row.outcome !== 'completed';
+    let day = row.last_day;
+    if (asked !== undefined) day = asked;
+    else if (!row.outcome && before.outcome) day = null;
+    else if (row.outcome && !day && (justArchived || justEnded)) day = todayIso();
+    if (day === row.last_day) return;
+    run(db, 'UPDATE interns SET last_day = :day, updated_at = :now WHERE id = :id', { day, now: nowIso(), id });
+    logActivity(db, id, actor, day ? `Set the last day to ${formatDateShort(day)}` : 'Cleared the last day: still coming in');
+  }
+
+  /**
+   * The INTERN DTR sheet's hours, as the attendance tracker shared them. The desktop app sends them when it opens and
+   * as they change (client/src/desktop/onboard/sheetHours.ts); the office version has no way to read them.
+   */
+  router.post(
+    '/hours/sheet',
+    handle((req, res) => {
+      res.json({ changed: takeSheetHours(db, readSheetHours((req.body as { hours?: unknown }).hours)) });
+    }),
+  );
+
+  router.post(
+    '/interns/:id/hours/follow',
+    handle((req, res) => {
+      const id = idParam(req);
+      followSheet(db, id, readSheetHours([(req.body as { hours?: unknown }).hours])[0] ?? null, currentUser(req).name);
+      res.json(loadRecord(db, id));
+    }),
+  );
+
+  /** HR says the sheet's total is right though its days add up to something else, so it is not brought up again. */
+  router.post(
+    '/interns/:id/hours/extra',
+    handle((req, res) => {
+      const id = idParam(req);
+      const extra = (req.body as { extra?: unknown }).extra;
+      if (typeof extra !== 'number' || !Number.isFinite(extra)) throw badRequest('Give the difference that is right.');
+      getInternRow(db, id);
+      run(db, 'UPDATE interns SET sheet_extra_ok = :extra WHERE id = :id', { extra: Math.round(extra * 100) / 100, id });
+      res.json({ ok: true });
     }),
   );
 
