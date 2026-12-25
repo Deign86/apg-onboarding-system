@@ -21,14 +21,22 @@ npm run build
 **Never verify on the real `data/` folder**: it holds interns' medical certificates and clearances. Point every app at an
 empty temporary folder. Stop any copy that is already using ports 4310, 4320, 4330 or 5180-5182 only if you started it.
 
+Run this whole block as **one** command, in the background. Your shell may forget `export`ed settings between commands, and
+without them the apps open the real `data/` folder.
+
 ```bash
-export V=$(mktemp -d)
-export APG_DATA_DIR=$V APG_CERTIFY_DATA_DIR=$V/certify APG_PROGRESS_DATA_DIR=$V/progress APG_BRIDGE_KEY_FILE=$V/bridge.key APG_HOST=127.0.0.1
-npm run seed   # one demo HR account and six made-up interns
-npm run dev    # keep it running in the background
+export V=$(mktemp -d) &&
+export APG_DATA_DIR=$V APG_CERTIFY_DATA_DIR=$V/certify APG_PROGRESS_DATA_DIR=$V/progress APG_BRIDGE_KEY_FILE=$V/bridge.key APG_HOST=127.0.0.1 &&
+echo "Temporary folder: $V" &&
+npm run seed &&  # one demo HR account and six made-up interns
+npm run dev      # keeps running
 ```
 
-In PowerShell, set the same names with `$env:APG_DATA_DIR = "..."`.
+In PowerShell, set the same names with `$env:APG_DATA_DIR = "..."`, also in the same command as `seed` and `dev`.
+
+**Before you open a page, read the output.** The seed must say "Added 6 placeholder interns", and all three `Data folder:`
+lines must show the temporary folder's name (`tmp.` and random letters; Windows writes the start of the path differently).
+If not, stop the servers at once and touch nothing.
 
 | App | Address |
 | --- | --- |
