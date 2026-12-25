@@ -1649,3 +1649,11 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Interns HR excused on this day, from Keystone's excuse letters (excused.ts): under the interns who are in. */
+.dpr-excused { margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--line-faint); }
+.dpr-excused ul { margin: 0; padding: 0; list-style: none; }
+.dpr-excused li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+.dpr-excused .dpr-av { opacity: .65; }
+.dpr-excused-m, .dpr-excused-n { color: var(--success); }
+.dpr-excused-m { display: block; font-size: 12px; }

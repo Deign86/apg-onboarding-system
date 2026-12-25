@@ -13,6 +13,7 @@ import {
 } from '@apg/shared';
 import { appUrl } from '../apps.ts';
 import { api, errorMessage } from '../api.ts';
+import { ExcusedNotice } from '../components/Excused.tsx';
 import { HelpTip } from '../components/HelpTip.tsx';
 import { HoursSource } from '../components/HoursSource.tsx';
 import { useSheetFeed } from '../sheetHours.ts';
@@ -304,6 +305,7 @@ export function HoursPanel({
       </h2>
       <ProposalNotices record={record} onRecord={onRecord} />
       <OjtFacts record={record} />
+      <ExcusedNotice employeeId={record.profile.employeeId} fullName={record.fullName} />
       {editing ? <UpdateHours record={record} onRecord={onRecord} onDone={onEditDone} /> : null}
 
       <div className={`hours-overview${ended && !progress.done ? ' is-single' : ''}`}>

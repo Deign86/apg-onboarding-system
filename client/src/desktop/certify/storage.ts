@@ -46,7 +46,27 @@ export class FileStore {
     this.cloud.remove(storageName);
   }
 
+  /** Signatures from Keystone's Company Details, by the id Certify's settings name them with: never stored here. */
+  private readonly fromKeystone = new Map<number, FileRow>();
+
+  /** Takes in one of Keystone's signature pictures (a data: URL) and answers its id: negative, so never a stored file's. */
+  takeSignature(image: string): number | null {
+    const [, type, data] = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(image) ?? [];
+    if (!type) return null;
+    let hash = 5381;
+    for (let i = 0; i < data.length; i++) hash = (Math.imul(hash, 33) ^ data.charCodeAt(i)) >>> 0;
+    const id = -(hash || 1);
+    if (!this.fromKeystone.has(id)) {
+      const bytes = new Uint8Array(Buffer.from(data, 'base64'));
+      const name = `keystone-signature${id}.${type === 'image/png' ? 'png' : 'jpg'}`;
+      this.cloud.keep(name, bytes);
+      this.fromKeystone.set(id, { id, storage_name: name, original_name: name, mime_type: type, size_bytes: bytes.length, uploaded_by: 'Keystone', uploaded_at: '' } as FileRow);
+    }
+    return id;
+  }
+
   get(db: Db, fileId: number | null | undefined): FileRow | undefined {
+    if (fileId && fileId < 0) return this.fromKeystone.get(fileId);
     return fileId ? one<FileRow>(db, 'SELECT * FROM files WHERE id = :id', { id: fileId }) : undefined;
   }
 }

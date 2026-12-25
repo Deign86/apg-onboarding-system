@@ -1139,6 +1139,11 @@ button.id-card-tile[aria-pressed='true'] { background: rgba(198, 162, 84, .12); 
 /* The days they can come in ("Mon–Fri"), after the role; and a red tag while a suspension runs. */
 .intern-days { flex: none; color: var(--quiet); }
 .intern-role + .intern-days::before, .employee-id + .intern-days::before { content: '·'; margin-right: 8px; color: var(--quiet); }
+.excused-tag { display: inline-flex; align-items: center; gap: 5px; color: var(--success); font-weight: 500; white-space: nowrap; }
+.excused-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--fill-success); }
+.excused-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0; padding: 12px 22px; border: 1px solid var(--success-line); border-radius: 8px; background: color-mix(in srgb, var(--fill-success) 7%, transparent); }
+.excused-notice strong { font-size: 14px; font-weight: 600; }
+.excused-notice span { flex: 1 1 260px; color: var(--muted); font-size: 13px; }
 .suspended-tag { flex: none; padding: 1px 7px; color: var(--danger); font-size: .68rem; font-weight: 700; letter-spacing: .02em; background: rgba(239, 170, 146, .1); border: 1px solid rgba(239, 170, 146, .45); border-radius: 999px; }
 .intern-school { display: inline-flex; flex: 1 1 auto; align-items: center; gap: 4px; min-width: 0; color: var(--quiet); }
 .intern-school > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

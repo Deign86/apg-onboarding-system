@@ -1,4 +1,5 @@
 import { ChevronLeft } from 'lucide-react';
+import { opensOnboard } from '../access.ts';
 import { type AppKey, appUrl } from '../apps.ts';
 import { insideKeystone } from '../place.ts';
 import './keystoneBar.css';
@@ -27,7 +28,7 @@ export function InternSystemsNav({ current }: { current: AppKey }) {
   if (!insideKeystone()) return null;
   return (
     <nav className="keystone-nav" aria-label="Interns' systems">
-      {SYSTEMS.map(([key, name]) => (
+      {SYSTEMS.filter(([key]) => key !== 'onboard' || opensOnboard()).map(([key, name]) => (
         <a key={key} href={appUrl(key, '/')} aria-current={key === current ? 'page' : undefined}>
           {name}
         </a>

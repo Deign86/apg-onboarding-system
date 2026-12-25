@@ -19,6 +19,7 @@ import {
   signOut as firebaseSignOut,
 } from 'firebase/auth';
 import { connectFirestoreEmulator, doc, type DocumentReference, type Firestore, getDocFromServer, initializeFirestore } from 'firebase/firestore';
+import { setRole } from '../access.ts';
 import { connectStorageEmulator, type FirebaseStorage, getStorage } from 'firebase/storage';
 
 /** The company's document in Keystone's project (Keystone's platform/firestore.ts, COMPANY). */
@@ -160,6 +161,9 @@ async function memberName(): Promise<string> {
   if (!user) throw new Error('Not signed in.');
   const member = await getDocFromServer(doc(company, 'members', user.uid));
   if (!member.exists()) throw new Error(NOT_A_MEMBER);
+  // As Keystone's rules read it: a member without a role opens no Onboard.
+  const role = member.get('role');
+  setRole(typeof role === 'string' ? role : '');
   const name = member.get('name');
   return typeof name === 'string' && name.trim() ? name.trim() : (user.email ?? 'A member');
 }

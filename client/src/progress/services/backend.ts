@@ -45,6 +45,8 @@ export interface Backend {
   write(backup: DprModuleBackup, baseVersion: number, overwrite: boolean): Promise<number>;
   /** The interns to bring into the intern directory. */
   interns(): Promise<OnboardIntern[]>;
+  /** Tells Keystone's Home how many interns are in on `date` (yyyy-MM-dd), of how many. Absent on the office server. */
+  shareToday?(date: string, present: number, of: number): Promise<void>;
   /** Where each task is also saved on its own, so every computer shows the others' changes as they are made (live.ts). */
   live?: LiveTasks;
   /** The words and links that differ between the two. */

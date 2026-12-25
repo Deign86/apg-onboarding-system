@@ -9,7 +9,10 @@ import {
 } from '@apg/shared';
 import { type CertifyContext, upload } from '../context.ts';
 import { badRequest, currentUser, handle, notFound, requireAdmin, str } from '../http.ts';
-import { getSettings, logActivity, saveSettings } from '../records.ts';
+import { namedInKeystone } from '../keystoneSignatories.ts';
+import { getSettings, logActivity, ownSettings, saveSettings } from '../records.ts';
+
+const IN_KEYSTONE = "This signatory is kept in Keystone's Company Details. Change them there.";
 
 /** What certificates print besides the person: company name and address, signatories and their signature pictures. */
 export function settingsRoutes(ctx: CertifyContext): Router {
@@ -37,10 +40,11 @@ export function settingsRoutes(ctx: CertifyContext): Router {
       if (Array.isArray(body.signatories)) {
         const sent = (body.signatories as unknown[]).filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object');
         // Signature pictures are changed with their own upload, so keep the ones already stored.
-        const current = getSettings(db).signatories;
+        const current = ownSettings(db).signatories;
         const signatureOf = (key: string) => current.find((item) => item.key === key)?.signatureId ?? null;
         const standard = DEFAULT_SIGNATORIES.map((preset) => {
-          const found = sent.find((item) => item.key === preset.key);
+          // One Keystone names stays as Certify itself had it, for when Keystone no longer does.
+          const found = namedInKeystone(preset.key) ? current.find((item) => item.key === preset.key) : sent.find((item) => item.key === preset.key);
           return { key: preset.key, name: str(found?.name, 80), role: str(found?.role, 80) || preset.role, signatureId: signatureOf(preset.key) };
         });
         const added: SignatoryPreset[] = [];
@@ -71,7 +75,7 @@ export function settingsRoutes(ctx: CertifyContext): Router {
       const name = str(req.body?.name, 80);
       const role = str(req.body?.role, 80);
       if (!name) throw badRequest('Type the name.', 'name');
-      const current = getSettings(db).signatories;
+      const current = ownSettings(db).signatories;
       if (current.length >= MAX_SIGNATORIES) {
         throw badRequest(`The signatory list is full (${MAX_SIGNATORIES}). Remove someone in Settings first.`);
       }
@@ -84,8 +88,9 @@ export function settingsRoutes(ctx: CertifyContext): Router {
 
   // --- Signature pictures (printed above the name when a certificate asks for them) ---------------------------
 
-  function signatoryOr404(key: string) {
-    const settings = getSettings(db);
+  function signatoryOr404(key: string, change = false) {
+    if (change && namedInKeystone(key)) throw badRequest(IN_KEYSTONE);
+    const settings = change ? ownSettings(db) : getSettings(db);
     const target = settings.signatories.find((item) => item.key === key);
     if (!target) throw notFound('That signatory is not in the list.');
     return { settings, target };
@@ -97,7 +102,7 @@ export function settingsRoutes(ctx: CertifyContext): Router {
     upload.single('file'),
     handle((req, res) => {
       const user = currentUser(req);
-      const { settings, target } = signatoryOr404(String(req.params.key));
+      const { settings, target } = signatoryOr404(String(req.params.key), true);
       if (!req.file) throw badRequest('Choose a picture of the signature.');
       const prepared = ctx.files.prepare(req.file.buffer, req.file.originalname, 'picture');
       const fileId = ctx.files.insert(db, prepared, user.name);
@@ -115,7 +120,7 @@ export function settingsRoutes(ctx: CertifyContext): Router {
     requireAdmin,
     handle((req, res) => {
       const user = currentUser(req);
-      const { settings, target } = signatoryOr404(String(req.params.key));
+      const { settings, target } = signatoryOr404(String(req.params.key), true);
       if (target.signatureId) {
         saveSettings(db, {
           signatories: settings.signatories.map((item) => (item.key === target.key ? { ...item, signatureId: null } : item)),

@@ -1,14 +1,33 @@
 import { type ComponentType, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { GatePanel } from '../components/Gate.tsx';
 import { Splash } from '../components/Splash.tsx';
+import { ONBOARD_CLOSED, opensOnboard } from '../access.ts';
+import { appUrl } from '../apps.ts';
 import { applySavedTextSize } from '../components/ui.tsx';
-import { useDesktopPlace } from '../place.ts';
+import { insideKeystone, useDesktopPlace } from '../place.ts';
 import { RouterProvider } from '../router.tsx';
 import { applySavedTheme } from '../theme.ts';
 import { ToastProvider } from '../toasts.tsx';
 import '../styles.css';
 import { signedIn } from './cloud.ts';
 import { type SystemKey, answerRequestsInThePage, system } from './systems.ts';
+
+/** For a member whose role does not open Onboard (access.ts). */
+function OnboardClosed() {
+  return (
+    <GatePanel kicker="Onboard" title="This isn’t open to your account" sub={ONBOARD_CLOSED}>
+      <div className="gate-actions">
+        <a className="gate-button" href={appUrl('progress', '/')}>
+          Open Daily Progress
+        </a>
+        <a className="gate-button is-plain" href="/">
+          {insideKeystone() ? 'Back to Keystone' : 'Choose a system'}
+        </a>
+      </div>
+    </GatePanel>
+  );
+}
 
 /**
  * Opens APG Onboard or APG Certify in the desktop app: its own screens at /<system>, its server in the page
@@ -26,6 +45,7 @@ export function openSystem(key: SystemKey, App: ComponentType): void {
   signedIn().then(
     (answer) => {
       if (!answer.user) return window.location.assign('/');
+      if (key === 'onboard' && !opensOnboard()) return root.render(<OnboardClosed />);
       // Starts loading the records now; the screens' first requests wait for them.
       void system(key).catch(() => undefined);
       root.render(

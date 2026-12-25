@@ -15,14 +15,17 @@
  * Each task is also saved on its own as it changes, so every computer shows the others' changes straight away
  * (liveFirestore.ts, live.ts); the records as a whole are then saved when the other records change, and now and then.
  *
- * The interns come from APG Onboard, as on the office computer: its roster (`GET /api/bridge/roster`), asked of
- * Onboard in this page as APG Certify asks it (desktop/systems.ts).
+ * The interns come from APG Onboard: the short list it shares (`isys_shared/roster`), so nobody needs Onboard's own
+ * records for their names. How many are in today is shared back for Keystone's Home (`isys_shared/progress`).
  */
-import { collection, doc, getDocFromServer, runTransaction, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, runTransaction, setDoc, writeBatch } from 'firebase/firestore';
+import { todayIso } from '@apg/shared';
+import { opensOnboard } from '../../access';
 import { open, sentence, signedIn, signIn, signOut, uid } from '../../desktop/cloud';
+import { hearExcusedDays } from '../../desktop/excusedDays';
 import { type Backend, ConflictError, type SavedRecords } from './backend';
 import { liveTasksOn } from './liveFirestore';
-import { rosterFrom } from './roster';
+import { rosterFrom, sharedRoster } from './roster';
 import type { OnboardIntern } from './storage';
 
 /** Characters in one part: at most 3 bytes each in UTF-8, so a part stays under Firestore's 1 MiB. */
@@ -118,8 +121,16 @@ async function write(backup: unknown, baseVersion: number, overwrite: boolean): 
   return version;
 }
 
-/** APG Onboard's interns with an APG employee ID who are not archived. Onboard starts in this page to answer. */
+/**
+ * APG Onboard's interns with an APG employee ID, from the short list Onboard shares with every member (Keystone
+ * docs/adr/0087): Daily Progress opens nothing of Onboard's own, which not every member may. Until Onboard has shared
+ * one, a member who opens Onboard asks it in this page, as before.
+ */
 async function interns(): Promise<OnboardIntern[]> {
+  const shared = await getDocFromServer(doc(open().company, 'isys_shared', 'roster')).catch(() => null);
+  const rows: unknown = shared?.get('interns');
+  if (Array.isArray(rows)) return sharedRoster(rows, todayIso());
+  if (!opensOnboard()) throw new Error('APG Onboard has not shared its list of interns yet. It does the next time HR opens it.');
   let answer: Response;
   try {
     const { askOnboard } = await import('../../desktop/systems');
@@ -134,16 +145,22 @@ export const firebaseBackend: Backend = {
   async signedIn() {
     const answer = await signedIn();
     me = answer.user ?? '';
+    if (answer.user) hearExcusedDays();
     return answer;
   },
   async signIn(email, password) {
     me = await signIn(email, password);
+    hearExcusedDays();
     return me;
   },
   signOut,
   read,
   write,
   interns,
+  async shareToday(date, present, of) {
+    // Keystone's Home says it; without the rule for it, Home only leaves it out.
+    await setDoc(doc(open().company, 'isys_shared', 'progress'), { date, present, of, uid: uid() }).catch(() => undefined);
+  },
   live: liveTasksOn(
     () => open().company,
     () => ({ by: me || 'A member', uid: uid() }),

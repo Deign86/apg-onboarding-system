@@ -77,6 +77,7 @@ import { useToast } from '../toasts.tsx';
 import { undoAction } from '../undo.ts';
 import { HoursPanel } from './HoursPanel.tsx';
 import { RECORD_CHANGED_EVENT } from '../components/ProfileProposals.tsx';
+import { ExcusedTag } from '../components/Excused.tsx';
 import { MultiUploadDialog } from './MultiUploadDialog.tsx';
 import { appUrl } from '../apps.ts';
 import { ProfileDialog } from './ProfileDialog.tsx';
@@ -919,6 +920,12 @@ export function InternRecordPage({ internId }: { internId: number }) {
 
   useReloadOnChanges(reload);
 
+  // What the intern sent through their link has been looked at once their record is open (Keystone's Home stops saying it).
+  const opened = result.state === 'ready';
+  useEffect(() => {
+    if (opened) api(`/interns/${internId}/looked`, { method: 'POST' }).catch(() => undefined);
+  }, [opened, internId]);
+
   // HR answered one of this intern's link answers from the bell: show the record as it is now.
   useEffect(() => {
     const onChanged = (event: Event) => {
@@ -1019,6 +1026,7 @@ export function InternRecordPage({ internId }: { internId: number }) {
       description={schoolLine(record)}
       toolbar={
         <>
+          <ExcusedTag employeeId={record.profile.employeeId} fullName={record.fullName} />
           <TitleHours record={record} onOpen={() => setTab({ tab: 'hours' })} />
           <button type="button" className="btn btn-outline" onClick={() => setDialog('link')}>
             <Link2 aria-hidden />
@@ -1031,7 +1039,7 @@ export function InternRecordPage({ internId }: { internId: number }) {
                 label: 'Print sheet',
                 icon: <Printer aria-hidden />,
                 hint: "One page for the intern's folder in the cabinet",
-                onSelect: () => window.open(`/interns/${record.id}/print`, '_blank', 'noopener'),
+                onSelect: () => window.open(appUrl('onboard', `/interns/${record.id}/print`), '_blank', 'noopener'),
               },
               {
                 label: record.idCard ? 'Change ID picture' : 'Upload ID picture',

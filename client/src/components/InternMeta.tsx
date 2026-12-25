@@ -1,3 +1,4 @@
+import { ExcusedTag } from './Excused.tsx';
 import { type InternSummary, dayList, formatWorkDays, suspensionDaysShort, suspensionState, suspensionText } from '@apg/shared';
 
 /**
@@ -5,7 +6,7 @@ import { type InternSummary, dayList, formatWorkDays, suspensionDaysShort, suspe
  * a red "Suspended Tue" while a suspension runs. The school is on the intern's own record (and the list can still be
  * filtered or grouped by it), so it is not repeated here.
  */
-export function InternMeta({ intern }: { intern: Pick<InternSummary, 'employeeId' | 'department' | 'workDays' | 'suspensions'> }) {
+export function InternMeta({ intern }: { intern: Pick<InternSummary, 'employeeId' | 'fullName' | 'department' | 'workDays' | 'suspensions'> }) {
   const running = intern.suspensions.filter((item) => suspensionState(item) === 'active');
   const suspendedDays = dayList(running.flatMap((item) => item.days));
   return (
@@ -22,6 +23,7 @@ export function InternMeta({ intern }: { intern: Pick<InternSummary, 'employeeId
           {formatWorkDays(intern.workDays)}
         </span>
       ) : null}
+      <ExcusedTag employeeId={intern.employeeId} fullName={intern.fullName} />
       {running.length ? (
         <span className="suspended-tag" title={running.map(suspensionText).join('; ')}>
           Suspended {suspensionDaysShort(suspendedDays)}
