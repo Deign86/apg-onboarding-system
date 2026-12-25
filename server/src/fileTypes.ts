@@ -17,7 +17,9 @@ export const EXTENSIONS: Record<string, string> = {
 /** Works out the real file type from its first bytes; the browser's claimed type and the file name are not trusted. */
 export function detectMimeType(buffer: Buffer, originalName: string): string | null {
   const ext = path.extname(originalName).toLowerCase();
-  if (buffer.subarray(0, 5).toString('latin1') === '%PDF-') return 'application/pdf';
+  // As bytes, not as text: Tauri takes any file with a PDF's first word near its top for a PDF, and in the desktop app
+  // this code is such a file, which the page then refuses to run.
+  if ([0x25, 0x50, 0x44, 0x46, 0x2d].every((byte, i) => buffer[i] === byte)) return 'application/pdf';
   if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
     return 'image/png';
   }

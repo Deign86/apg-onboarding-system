@@ -13,12 +13,13 @@ import certifyIcon from '../assets/certify-icon.png';
 import progressIcon from '../assets/progress-icon.png';
 import { GateNote, GatePanel, GateProblem } from '../components/Gate';
 import { Splash } from '../components/Splash';
+import { insideKeystone, ROOT } from '../place';
 import { configured, resetPassword, signedIn, signIn, signOut } from './cloud';
 import '../fonts.css';
 import './launcher.css';
 
 /** The page the address names: the chooser, or Daily Progress. */
-const route = (): 'systems' | 'progress' => (window.location.pathname.replace(/\/+$/, '') === '/progress' ? 'progress' : 'systems');
+const route = (): 'systems' | 'progress' => (window.location.pathname.slice(ROOT.length).replace(/\/+$/, '') === '/progress' ? 'progress' : 'systems');
 
 function SignIn({ onSignedIn, error: given }: { onSignedIn: (name: string) => void; error?: string }) {
   const [email, setEmail] = useState('');
@@ -237,6 +238,12 @@ export function Shell() {
         <App />
       </ProgressGate>
     );
+  }
+
+  // Keystone's menu takes the chooser's place.
+  if (insideKeystone()) {
+    window.location.replace('/');
+    return <Splash message="One moment…" />;
   }
 
   if (who.kind === 'checking') return <Splash message="Checking your sign-in…" />;

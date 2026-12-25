@@ -96,6 +96,8 @@ function splashInThePage(): Plugin {
   };
 }
 
+const insideKeystone = process.env.VITE_INSIDE_KEYSTONE === '1';
+
 export default defineConfig({
   plugins: [serversInThePage(), onePage(), splashInThePage(), react(), tailwindcss()],
   appType: 'mpa',
@@ -103,8 +105,9 @@ export default defineConfig({
   // Daily Progress's files under their own settings (tsconfig.progress.json), not Onboard's verbatimModuleSyntax, which
   // the dev server would otherwise read from tsconfig.json and refuse their type imports with.
   esbuild: { tsconfigRaw: readFileSync(new URL('./tsconfig.progress.json', import.meta.url), 'utf8') },
-  // Pages open at deep addresses (/onboard/interns/3), so the app's own files are addressed from the root.
-  base: '/',
+  // Pages open at deep addresses (/onboard/interns/3), so the app's own files are addressed from the root, or from
+  // /interns when they are built to open inside Keystone.
+  base: insideKeystone ? '/interns/' : '/',
   define: { 'process.env': '{}' },
   server: {
     port: 5183,
@@ -112,7 +115,7 @@ export default defineConfig({
     fs: { allow: [repo('')] },
   },
   build: {
-    outDir: 'dist-desktop',
+    outDir: insideKeystone ? 'dist-keystone' : 'dist-desktop',
     emptyOutDir: true,
     target: 'es2022',
     chunkSizeWarningLimit: 4000,

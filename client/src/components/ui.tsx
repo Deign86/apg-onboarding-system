@@ -1,3 +1,5 @@
+import { insideKeystone } from '../place.ts';
+import { BackToKeystone, InternSystemsNav } from './KeystoneBar.tsx';
 import { LayoutGrid, type LucideIcon, LogOut, RefreshCw, Settings, SunMoon, Type } from 'lucide-react';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
@@ -287,12 +289,14 @@ export function AppFrame({ app, children }: { app: AppInfo; children: ReactNode 
       <header className="app-header is-inline">
         <div className="header-title">
           <div className="brand-row">
+            <BackToKeystone />
             <Link to="/" className="brand" aria-label={`${app.title} home`}>
               <img src={APP_ICONS[app.key]} alt="" />
               <Wordmark name={app.title} />
             </Link>
             {/* The app's pages as tabs beside its name; an app with one page (both, today) shows none. */}
             <SectionTabs sections={app.sections} />
+            <InternSystemsNav current={app.key} />
           </div>
         </div>
         {/* Top right: Help (?), Settings, Systems, and the signed-in name, whose menu has Sign out. */}
@@ -310,9 +314,11 @@ export function AppFrame({ app, children }: { app: AppInfo; children: ReactNode 
             </Link>
           ) : null}
           {/* Back to the choice between the two systems, still signed in. */}
+          {insideKeystone() ? null : (
           <Link to={SYSTEMS_PATH} className="header-icon" aria-label="Systems: choose APG Onboard, APG Certify or APG Daily Progress" title="Systems: APG Onboard, APG Certify or APG Daily Progress">
             <LayoutGrid aria-hidden />
           </Link>
+          )}
           <span className="account-menu">
             <MoreMenu
               label={user.name}

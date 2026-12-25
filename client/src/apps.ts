@@ -4,7 +4,7 @@
  * others on the same computer name. A build can point elsewhere with VITE_ONBOARD_URL / VITE_CERTIFY_URL /
  * VITE_PROGRESS_URL (for example when IT puts them behind other addresses).
  */
-import { inDesktopApp } from './place.ts';
+import { inDesktopApp, insideKeystone, ROOT } from './place.ts';
 
 export type AppKey = 'onboard' | 'certify' | 'progress';
 
@@ -33,6 +33,6 @@ function appOrigin(app: AppKey): string {
 /** A page in one of the apps, e.g. appUrl('onboard', '/interns/12'). In the desktop app each is at its own prefix. */
 export function appUrl(app: AppKey, path: string): string {
   const page = path.startsWith('/') ? path : `/${path}`;
-  if (inDesktopApp()) return `/${app}${page === '/' ? '' : page}`;
+  if (inDesktopApp() || insideKeystone()) return `${ROOT}/${app}${page === '/' ? '' : page}`;
   return `${appOrigin(app)}${page}`;
 }

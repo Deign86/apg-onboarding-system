@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, Cloud, CloudUpload, LayoutGrid, LogOut, Settings, TriangleAlert } from 'lucide-react';
 import { getState, signOut, subscribe, words, type SyncState } from '../services/sync';
+import { insideKeystone } from '../../place';
 import { SettingsDialog } from './SettingsDialog';
 
 /**
@@ -26,6 +27,7 @@ export function HeaderLinks() {
         <Settings className="h-[17px] w-[17px]" aria-hidden />
       </button>
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {insideKeystone() ? null : (
       <a
         href={words().systems}
         className="inline-grid h-8 w-8 place-items-center rounded-full text-(--muted) transition-colors hover:bg-(--fill-gold)/10 hover:text-(--gold-bright) focus-visible:bg-(--fill-gold)/10 focus-visible:text-(--gold-bright) focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-(--gold-bright)"
@@ -34,6 +36,7 @@ export function HeaderLinks() {
       >
         <LayoutGrid className="h-[17px] w-[17px]" aria-hidden />
       </a>
+      )}
       <span className="ml-1.5 border-l border-(--gold)/22 pl-2.5">
         <AccountMenu name={s.user} />
       </span>

@@ -3,11 +3,23 @@
  * the desktop app (src/desktop) the systems share one page and each starts at its own prefix (`/onboard`, `/certify`),
  * and their requests are answered in the page (src/desktop/server). The desktop app says so before its screens start.
  */
+/**
+ * Where the pages sit on their address: '' in this repository's own desktop app, `/interns` when they are built to open
+ * inside Keystone (VITE_INSIDE_KEYSTONE=1, vite.desktop.config.ts), which has the rest of the address.
+ */
+export const ROOT = import.meta.env.BASE_URL.replace(/\/+$/, '');
+
+/** Whether the pages open inside Keystone: signed in there, and signed out to there. */
+export const insideKeystone = (): boolean => ROOT !== '';
+
+/** The pages' first page: Keystone's own when inside it, else the chooser. */
+export const FIRST_PAGE = '/';
+
 let base = '';
 let desktop = false;
 
 export function useDesktopPlace(prefix: string): void {
-  base = prefix.replace(/\/+$/, '');
+  base = ROOT + prefix.replace(/\/+$/, '');
   desktop = true;
 }
 

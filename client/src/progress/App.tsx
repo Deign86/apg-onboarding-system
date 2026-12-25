@@ -37,6 +37,7 @@ import { displayName, groupByPerson } from './utils/dayReport';
 import { WeeklySchoolReportModal } from './components/WeeklySchoolReport';
 import { InternTurnoverView } from './components/InternTurnoverView';
 import progressIcon from '../assets/progress-icon.png';
+import { BackToKeystone, InternSystemsNav } from '../components/KeystoneBar';
 import { HeaderLinks } from './components/HeaderLinks';
 import { GoogleDocImportDialog } from './components/GoogleDocImportDialog';
 import { ConfirmDialog, Dialog } from './components/Dialog';
@@ -1694,12 +1695,14 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
       <header className="dpr-shell dpr-header relative z-20 mt-3.5">
         {/* On a phone the links wrap under the name, on the right, as Onboard's do. */}
         <div className="mb-3.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <BackToKeystone />
           <span className="flex items-center gap-[13px]">
             <img src={progressIcon} alt="" className="h-[34px] w-[34px] shrink-0 object-contain" />
             <span className="dpr-wordmark">
               <span className="text-(--gold-bright)">APG</span> Daily Progress
             </span>
           </span>
+          <InternSystemsNav current="progress" />
           <HeaderLinks />
         </div>
 
