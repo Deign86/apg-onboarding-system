@@ -1219,6 +1219,9 @@ button.id-card-tile[aria-pressed='true'] { background: rgba(198, 162, 84, .12); 
 
 /* Signature pictures in Settings */
 .signatory-setting { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 118px 28px; }
+/* Named in Keystone's Company Details: shown, and changed there. */
+.signatory-setting .input[readonly] { color: var(--muted); background: transparent; border-style: dashed; }
+.panel-text + .signatory-settings { margin-top: 12px; }
 .signature-picture { display: flex; align-items: center; justify-content: flex-start; gap: 2px; min-height: 36px; }
 .signature-picture img { max-width: 84px; height: 32px; object-fit: contain; padding: 2px 4px; background: #f7f4ec; border-radius: 4px; }
 .signature-picture .icon-btn { width: 26px; height: 26px; }

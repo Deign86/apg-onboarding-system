@@ -223,7 +223,7 @@ export function CertifySettingsPage() {
                   </div>
                   {values.signatories.some((item) => item.fromKeystone) ? (
                     <p className="panel-text">
-                      The signatories that can’t be typed over come from Keystone, name, title and signature.{' '}
+                      The ones in dashed boxes come from Keystone, name, title and signature.{' '}
                       {insideKeystone() ? <a href="/#company">Open Company Details</a> : 'The CEO changes them in Company Details.'}
                     </p>
                   ) : null}

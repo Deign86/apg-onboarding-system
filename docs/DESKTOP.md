@@ -169,3 +169,18 @@ are listed at `http://127.0.0.1:9099/emulator/v1/projects/<project>/oobCodes`.
 
 `npm test` runs the in-page servers' tests (`client/src/desktop/test/`): the Express stand-in, saving to Firebase and
 replaying on a newer version, the link requests, and Onboard's server tests again on sql.js.
+
+## Inside Keystone
+
+The same pages also open as part of Keystone, at `/interns` of its own address, on Keystone's sign-in (Keystone's
+docs/adr/0087). Keystone's `scripts/intern-apps.mjs` builds them from a checkout of this repository, with
+`VITE_INSIDE_KEYSTONE=1` (`client/src/place.ts`), into its own build. They keep their look, with a way back to Keystone at the top.
+
+Whether they are inside it or this desktop app:
+
+- **Onboard opens for the CEO, staff, and HR's and IT's interns** (`client/src/access.ts`), as Keystone's rules do.
+- **What they share** is under `keystone/apg/isys_shared`: `roster` (interns' names, which Daily Progress reads) and
+  `onboard` (what waits on HR, for Keystone's Home), both from Onboard (`server/src/keystoneLists.ts`), and `progress`
+  (how many are in today). Never a paper, hours or a reason.
+- **Days HR excused** come from `keystone/apg/excused` (`client/src/excused.ts`): who and when. The pace does not count them.
+- **Signatories named in Keystone's Company Details** take the place of Certify's own (`certify/src/keystoneSignatories.ts`).
