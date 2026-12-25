@@ -26,7 +26,7 @@ export interface SystemParts {
   /** Where the routes are mounted in the page's addresses, such as `/api`. */
   mount: string;
   /** Told of each version this page opens or saves, with a copy of its file (Onboard publishes its interns' links). */
-  onVersion?: (bytes: Uint8Array) => void;
+  onVersion?: (bytes: Uint8Array, version: number) => void;
 }
 
 const TRIES = 5;
@@ -75,7 +75,7 @@ export class LocalSystem {
     this.opened = true;
     this.version = saved.version;
     this.latest = Math.max(this.latest, saved.version);
-    this.parts.onVersion?.(this.db.export());
+    this.parts.onVersion?.(this.db.export(), this.version);
     // Said here, whichever way the newer version was found: a request may open it before the watch does.
     if (newer) window.dispatchEvent(new Event(RECORDS_CHANGED_EVENT));
   }
@@ -108,7 +108,7 @@ export class LocalSystem {
         this.version = await saved.write(bytes, this.version, who.name, who.uid);
         this.latest = Math.max(this.latest, this.version);
         await files.saved();
-        this.parts.onVersion?.(bytes);
+        this.parts.onVersion?.(bytes, this.version);
         return response;
       } catch (error) {
         await files.refused();

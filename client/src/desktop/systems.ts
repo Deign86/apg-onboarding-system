@@ -7,6 +7,7 @@
  * APG Daily Progress, which has no server here, asks Onboard for its roster with `askOnboard`.
  */
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
+import { CLOSED, opensOnboard } from '../access.ts';
 import { member, signOut, uid } from './cloud.ts';
 import { SavedDatabase } from './server/savedDatabase.ts';
 import { type SqliteDb, loadSqlite } from './server/sqlite.ts';
@@ -24,13 +25,15 @@ async function signedInMember() {
 
 const starters: Record<SystemKey, () => Promise<LocalSystem>> = {
   onboard: async () => {
-    const [{ openDatabase }, { FileStore }, { onboardServer, DESKTOP_BRIDGE_KEY, CERTIFY_ORIGIN }, { InternLinks }, { SheetHoursFeed }, { LastDays }] = await Promise.all([
+    const [{ openDatabase }, { FileStore }, { onboardServer, DESKTOP_BRIDGE_KEY, CERTIFY_ORIGIN }, { InternLinks }, { SheetHoursFeed }, { LastDays }, { KeystoneLists }, { hearExcusedDays }] = await Promise.all([
       import('./server/onboard-db.ts'),
       import('./onboard/storage.ts'),
       import('./onboard/server.ts'),
       import('./onboard/links.ts'),
       import('./onboard/sheetHours.ts'),
       import('./onboard/lastDays.ts'),
+      import('./onboard/keystoneLists.ts'),
+      import('./excusedDays.ts'),
     ]);
     const files = new FileStore();
     const routes = (db: SqliteDb) =>
@@ -58,6 +61,7 @@ const starters: Record<SystemKey, () => Promise<LocalSystem>> = {
     // The attendance tracker's side (Keystone docs/adr/0083): hours come in from the sheet, last days go out.
     const sheetHours = new SheetHoursFeed((request) => system.fetch(request));
     const lastDays = new LastDays({ openCopy: (bytes) => openDatabase(bytes), uid });
+    const keystone = new KeystoneLists({ openCopy: (bytes) => openDatabase(bytes), uid });
     const system: LocalSystem = new LocalSystem({
       mount: '',
       openDatabase: (bytes) => openDatabase(bytes),
@@ -65,18 +69,20 @@ const starters: Record<SystemKey, () => Promise<LocalSystem>> = {
       files: files.cloud,
       saved: new SavedDatabase('isys_onboard'),
       member: signedInMember,
-      onVersion: (bytes) => {
+      onVersion: (bytes, version) => {
         links.version(bytes);
         lastDays.version(bytes);
+        keystone.version(bytes, version);
         sheetHours.soon();
       },
     });
     await system.start();
     sheetHours.start();
+    hearExcusedDays();
     return system;
   },
   certify: async () => {
-    const [{ openDatabase }, { FileStore }, { certifyServer, ONBOARD_ORIGIN }, { bundledTemplates, TEMPLATES_ROOT }, { OnboardClient }, { DESKTOP_BRIDGE_KEY }] =
+    const [{ openDatabase }, { FileStore }, { certifyServer, ONBOARD_ORIGIN }, { bundledTemplates, TEMPLATES_ROOT }, { OnboardClient }, { DESKTOP_BRIDGE_KEY }, { hearSignatories }] =
       await Promise.all([
         import('./server/certify-db.ts'),
         import('./certify/storage.ts'),
@@ -84,9 +90,10 @@ const starters: Record<SystemKey, () => Promise<LocalSystem>> = {
         import('./certify/templates.ts'),
         import('../../../certify/src/onboard.ts'),
         import('./onboard/server.ts'),
+        import('./certify/keystone.ts'),
       ]);
     const files = new FileStore();
-    const templates = await bundledTemplates();
+    const [templates] = await Promise.all([bundledTemplates(), hearSignatories((image) => files.takeSignature(image))]);
     const onboard = new OnboardClient(ONBOARD_ORIGIN, () => DESKTOP_BRIDGE_KEY);
     const system = new LocalSystem({
       mount: '',
@@ -160,6 +167,7 @@ export function answerRequestsInThePage(current: SystemKey): void {
     // on macOS, which a Request may not take.
     const target = new Request(new URL(url.pathname + url.search, IN_THE_PAGE), request ? request : init);
     if (request && init) Object.assign(target, init);
+    if (!opensOnboard()) return Response.json({ error: CLOSED[key] }, { status: 403 });
     try {
       return await (await system(key)).fetch(target);
     } catch (error) {

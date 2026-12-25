@@ -1,0 +1,16 @@
+/* The way back to Keystone and the three systems, in each system's header when they open inside Keystone (KeystoneBar.tsx). */
+.keystone-back { display: inline-flex; align-items: center; gap: 8px; height: 34px; margin-left: -6px; padding: 0 12px 0 6px; border-radius: 6px; color: var(--muted); font: 500 13px Poppins, sans-serif; text-decoration: none; white-space: nowrap; }
+.keystone-back:hover { color: var(--gold-bright); background: color-mix(in srgb, var(--fill-gold) 10%, transparent); }
+.keystone-back svg { width: 15px; height: 15px; }
+.keystone-back .keystone-mark { width: 14px; height: 18px; fill: var(--gold); }
+.keystone-rule { flex: none; width: 1px; height: 22px; background: var(--line-bright); }
+.keystone-nav { display: inline-flex; align-items: center; gap: 2px; margin-left: 14px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); }
+.keystone-nav a { display: inline-flex; align-items: center; justify-content: center; height: 26px; padding: 0 13px; border-radius: 999px; color: var(--muted); font: 500 12px Poppins, sans-serif; text-decoration: none; white-space: nowrap; }
+.keystone-nav a:hover { color: var(--gold-bright); }
+.keystone-nav a[aria-current] { background: linear-gradient(180deg, var(--fill-gold-bright), var(--fill-gold)); color: var(--on-fill); font-weight: 600; }
+.keystone-back:focus-visible, .keystone-nav a:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+@media (max-width: 1000px) {
+  .keystone-nav { order: 9; width: 100%; margin-left: 0; }
+  .keystone-nav a { flex: 1; height: 38px; padding: 0 8px; }
+  .keystone-rule { display: none; }
+}

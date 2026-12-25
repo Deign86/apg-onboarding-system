@@ -37,7 +37,10 @@ import { displayName, groupByPerson } from './utils/dayReport';
 import { WeeklySchoolReportModal } from './components/WeeklySchoolReport';
 import { InternTurnoverView } from './components/InternTurnoverView';
 import progressIcon from '../assets/progress-icon.png';
+import { BackToKeystone, InternSystemsNav } from '../components/KeystoneBar';
 import { HeaderLinks } from './components/HeaderLinks';
+import { excusedOn, useExcused } from '../excused';
+import { shareToday } from './services/sync';
 import { GoogleDocImportDialog } from './components/GoogleDocImportDialog';
 import { ConfirmDialog, Dialog } from './components/Dialog';
 import {
@@ -455,6 +458,25 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
   }, [tasks, selectedYear, selectedMonth, selectedDay]);
 
   const scopeGroups = useMemo(() => groupByPerson(scopeTasks), [scopeTasks]);
+
+  // Keystone's Home says how many are in today; a burst of changes is told once.
+  useEffect(() => {
+    if (!isViewingToday || !internRoster.length) return;
+    const date = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(selectedDay).padStart(2, '0')}`;
+    const timer = setTimeout(() => shareToday(date, scopeGroups.length, internRoster.length), 1500);
+    return () => clearTimeout(timer);
+  }, [isViewingToday, selectedYear, selectedMonth, selectedDay, scopeGroups.length, internRoster.length]);
+
+  // Interns HR excused on the day shown, from Keystone's excuse letters, who are not on the day's list.
+  const excused = useExcused();
+  const excusedHere = useMemo(() => {
+    if (selectedDay === 'all' || !excused.length) return [];
+    const date = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(selectedDay).padStart(2, '0')}`;
+    return internDirectory.flatMap((p) => {
+      const entry = p.status === 'Completed' ? null : excusedOn(excused, { employeeId: p.user_id, fullName: p.full_name }, date);
+      return entry ? [{ name: p.display_name, half: entry.half }] : [];
+    });
+  }, [excused, internDirectory, selectedYear, selectedMonth, selectedDay]);
 
   const monthStats = useMemo(() => {
     const monthTasks = tasks.filter((t) => t.year === selectedYear && t.month === selectedMonth);
@@ -1694,12 +1716,14 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
       <header className="dpr-shell dpr-header relative z-20 mt-3.5">
         {/* On a phone the links wrap under the name, on the right, as Onboard's do. */}
         <div className="mb-3.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <BackToKeystone />
           <span className="flex items-center gap-[13px]">
             <img src={progressIcon} alt="" className="h-[34px] w-[34px] shrink-0 object-contain" />
             <span className="dpr-wordmark">
               <span className="text-(--gold-bright)">APG</span> Daily Progress
             </span>
           </span>
+          <InternSystemsNav current="progress" />
           <HeaderLinks />
         </div>
 
@@ -1953,6 +1977,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
           isToday={isViewingToday}
           groups={scopeGroups}
           rosterCount={internRoster.length}
+          excused={excusedHere}
           monthTotals={monthStats}
           searchQuery={searchQuery}
           onSearch={setSearchQuery}

@@ -18,7 +18,22 @@ export async function rosterFrom(response: Response): Promise<OnboardIntern[]> {
     throw new Error(said || `APG Onboard answered with an error (${response.status}).`);
   }
   if (!Array.isArray(body)) throw new Error("APG Onboard's list of interns could not be read.");
-  return body
+  return internsIn(body);
+}
+
+/** The list Onboard shares: one whose last day has passed since it was shared has finished. */
+export function sharedRoster(rows: unknown[], today: string): OnboardIntern[] {
+  const over = new Set(
+    rows
+      .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object')
+      .filter((row) => text(row.lastDay) && text(row.lastDay) < today)
+      .map((row) => text(row.employeeId)),
+  );
+  return internsIn(rows).map((intern) => (over.has(intern.employeeId) ? { ...intern, status: 'Completed' as const } : intern));
+}
+
+function internsIn(rows: unknown[]): OnboardIntern[] {
+  return rows
     .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object')
     .map((row) => ({
       employeeId: text(row.employeeId),

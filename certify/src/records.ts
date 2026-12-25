@@ -1,3 +1,4 @@
+import { withKeystone } from './keystoneSignatories.ts';
 import {
   type CertifySettings,
   DEFAULT_CERTIFY_SETTINGS,
@@ -26,7 +27,14 @@ export function safeJsonArray(text: string): unknown[] {
   }
 }
 
+/** The settings as certificates print them: Certify's own, with the signatories Keystone names. */
 export function getSettings(db: Db): CertifySettings {
+  const own = ownSettings(db);
+  return { ...own, signatories: withKeystone(own.signatories) };
+}
+
+/** The settings as Certify itself keeps them, for changing them: what Keystone names is never copied into them. */
+export function ownSettings(db: Db): CertifySettings {
   const settings: CertifySettings = { ...DEFAULT_CERTIFY_SETTINGS, signatories: DEFAULT_SIGNATORIES.map((item) => ({ ...item })) };
   for (const row of all<{ key: string; value: string }>(db, 'SELECT key, value FROM settings')) {
     if (row.key === 'signatories') {

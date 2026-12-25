@@ -730,6 +730,8 @@ export interface SignatoryPreset {
   role: string;
   /** Their uploaded signature picture (a stored file), if any. */
   signatureId?: number | null;
+  /** Named in Keystone's Company Details, where the CEO changes them; Certify only shows them. */
+  fromKeystone?: true;
 }
 
 /** At most this many people in the signatory list (a certificate prints up to four of them). */

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { LogIn, TriangleAlert, Users } from 'lucide-react';
 import { GatePanel, GateProblem } from '../../components/Gate';
 import { Splash } from '../../components/Splash';
+import { insideKeystone } from '../../place';
 import {
   choose,
   getState,
@@ -124,6 +125,11 @@ function SyncBar() {
   );
 }
 
+function ToKeystone() {
+  useEffect(() => window.location.assign('/'), []);
+  return <Splash title="Daily Progress" message="One moment…" />;
+}
+
 /**
  * Shows the app only once its records are open from where its backend keeps them, and keeps them saved there: the
  * office server behind Onboard's HR sign-in, or Keystone's Firebase behind a Keystone account (services/backend.ts).
@@ -230,6 +236,9 @@ export function ProgressGate({ children }: { children: React.ReactNode }) {
       </GatePanel>
     );
   }
+
+  // Inside Keystone, signing in is Keystone's.
+  if (insideKeystone()) return <ToKeystone />;
 
   const setup = phase.setupRequired ? words().setup : undefined;
   return (

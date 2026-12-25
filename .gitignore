@@ -3,6 +3,7 @@ dist/
 dist-certify/
 dist-progress/
 dist-desktop/
+dist-keystone/
 dist-link/
 *.tsbuildinfo
 

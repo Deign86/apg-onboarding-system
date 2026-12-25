@@ -37,6 +37,7 @@ function listWords(words: string[]): string {
   return words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 import { LINK_DEFAULT_DAYS, LINK_MAX_DAYS } from '../config.ts';
+import { lookedAt } from '../keystoneLists.ts';
 import { type AppContext, upload } from '../context.ts';
 import { nowIso, run, transaction } from '../db/index.ts';
 import { HttpError, badRequest, currentUser, handle, idParam, notFound } from '../http.ts';
@@ -106,6 +107,15 @@ export function internRoutes(ctx: AppContext): Router {
     '/interns/:id',
     handle((req, res) => {
       res.json(loadRecord(db, idParam(req)));
+    }),
+  );
+
+  // HR has the record open: what the intern sent through their link no longer waits (keystoneLists.ts).
+  router.post(
+    '/interns/:id/looked',
+    handle((req, res) => {
+      lookedAt(db, idParam(req));
+      res.status(204).end();
     }),
   );
 

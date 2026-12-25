@@ -76,6 +76,8 @@ export interface DayReportProps {
   /** The day's (or month's) interns and all of their tasks: the search and the filter are applied here. */
   groups: PersonTaskGroup[];
   rosterCount: number;
+  /** Interns HR excused on this day (excused.ts): who and for how much of it, never why. */
+  excused: { name: string; half: 'morning' | 'afternoon' | null }[];
   monthTotals: MonthTotals;
   searchQuery: string;
   onSearch: (query: string) => void;
@@ -1088,6 +1090,28 @@ export const DayReport: React.FC<DayReportProps> = (props) => {
   const presentLabel = allDays ? `Interns in ${monthName}` : isToday ? 'Present today' : 'Present';
   const dayLabel = allDays ? `${monthName} ${year}` : `${weekdayOf(year, month, day)}, ${monthName} ${day}`;
 
+  const excusedList = props.excused.length > 0 && (
+    <div className="dpr-excused">
+      <div className="dpr-rail-h">
+        <span>{isToday ? 'Excused today' : 'Excused'}</span>
+        <span>{props.excused.length}</span>
+      </div>
+      <ul>
+        {props.excused.map((e) => (
+          <li key={e.name}>
+            <span className="dpr-av" aria-hidden="true">
+              {initialOf(e.name)}
+            </span>
+            <span className="dpr-ri-b">
+              <span className="dpr-ri-n">{displayName(e.name)}</span>
+              <span className="dpr-excused-m">{e.half ? `This ${e.half}` : 'Whole day'} · approved by HR</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+
   const summary = (
     <section className="dpr-sum" aria-label={`${dayLabel} in figures`}>
       <div className="dpr-cell">
@@ -1096,7 +1120,10 @@ export const DayReport: React.FC<DayReportProps> = (props) => {
           {present}
           <small>{present === 1 ? 'intern' : 'interns'}</small>
         </span>
-        <span className="dpr-sub">of {rosterCount} on the roster</span>
+        <span className="dpr-sub">
+          of {rosterCount} on the roster
+          {props.excused.length > 0 && <span className="dpr-excused-n"> · {props.excused.length} excused</span>}
+        </span>
       </div>
       <div className="dpr-cell">
         <span className="dpr-lab">Tasks</span>
@@ -1276,6 +1303,7 @@ export const DayReport: React.FC<DayReportProps> = (props) => {
                 );
               })}
             </div>
+            {excusedList}
           </aside>
 
           <section className="dpr-panel" aria-label={`${name}'s tasks`}>

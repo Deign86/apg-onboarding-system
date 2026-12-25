@@ -8,6 +8,7 @@ import { BackupPanel } from '../pages/BackupPanel.tsx';
 import { backFromSettings, LargerTextSetting, LoadFailed, Shell, ThemeSetting, useLoad } from '../components/ui.tsx';
 import { useSession } from '../session.tsx';
 import { useToast } from '../toasts.tsx';
+import { insideKeystone } from '../place.ts';
 import { useLocalUrl } from '../localUrl.ts';
 import { useConfirm } from '../components/Dialog.tsx';
 import { useLeaveGuard } from '../components/LeaveGuard.tsx';
@@ -220,6 +221,12 @@ export function CertifySettingsPage() {
                       <HelpTip label="About signatories">Who can sign certificates. Each certificate ticks which of them appear (up to four).</HelpTip>
                     </h2>
                   </div>
+                  {values.signatories.some((item) => item.fromKeystone) ? (
+                    <p className="panel-text">
+                      The ones in dashed boxes come from Keystone, name, title and signature.{' '}
+                      {insideKeystone() ? <a href="/#company">Open Company Details</a> : 'The CEO changes them in Company Details.'}
+                    </p>
+                  ) : null}
                   <div className="signatory-settings">
                     {values.signatories.map((signatory, index) => {
                       const added = isCustomSignatoryKey(signatory.key);
@@ -234,6 +241,7 @@ export function CertifySettingsPage() {
                               form="settings-form"
                               className="input"
                               value={signatory.name}
+                              readOnly={signatory.fromKeystone}
                               placeholder="e.g. MS. JUANA DELA CRUZ"
                               onChange={(event) => updateSignatory(index, { name: event.target.value })}
                             />
@@ -247,6 +255,7 @@ export function CertifySettingsPage() {
                               form="settings-form"
                               className="input"
                               value={signatory.role}
+                              readOnly={signatory.fromKeystone}
                               placeholder={added ? 'e.g. Operations Manager' : undefined}
                               onChange={(event) => updateSignatory(index, { role: event.target.value })}
                             />
@@ -254,7 +263,7 @@ export function CertifySettingsPage() {
                           <SignaturePicture
                             signatory={signatory}
                             saved={savedKeys.has(signatory.key)}
-                            canEdit={isAdmin}
+                            canEdit={isAdmin && !signatory.fromKeystone}
                             onSettings={(next) =>
                               setValues((current) =>
                                 current

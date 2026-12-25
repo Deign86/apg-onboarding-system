@@ -33,6 +33,7 @@ import { loadConfig } from '../src/config.ts';
 import type { AppContext } from '../src/context.ts';
 import { purgeTrash } from '../src/trash.ts';
 import { raiseInternIdFloor } from '../src/records.ts';
+import { keystoneLists } from '../src/keystoneLists.ts';
 
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
@@ -602,6 +603,21 @@ describe('intern records and the checklist', () => {
       expect(up.status).toBe(200);
       const clearance = (up.body as SubmissionView).requirements.find((r) => r.key === 'clearance')!;
       expect(clearance).toMatchObject({ submitted: true, variant: 'nbi', fileName: 'nbi.pdf' });
+    });
+
+    it('tells Keystone a paper came in until HR opens the record, and never which paper', async () => {
+      const waiting = () => keystoneLists(ctx.db).waiting.find((entry) => entry.id === intern.id);
+      expect(waiting()).toMatchObject({ papers: 1, checks: 0, certificate: false });
+      // Sent again before anyone looked: still one paper.
+      await request(app).put(`/api/submit/${token}/requirements/clearance/file`).field('variant', 'nbi').attach('file', PDF, 'nbi-2.pdf');
+      expect(waiting()).toMatchObject({ papers: 1 });
+      expect(JSON.stringify(keystoneLists(ctx.db))).not.toMatch(/clearance|nbi|medical|school|hours/i);
+      expect((await agent.post(`/api/interns/${intern.id}/looked`)).status).toBe(204);
+      expect(waiting()).toBeUndefined();
+      const changes = () => (ctx.db.prepare('SELECT total_changes() AS n').get() as { n: number }).n;
+      const before = changes();
+      await agent.post(`/api/interns/${intern.id}/looked`);
+      expect(changes()).toBe(before);
     });
 
     it('fills internship details the record does not have; others wait for HR to use or keep', async () => {

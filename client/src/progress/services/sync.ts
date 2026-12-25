@@ -219,6 +219,16 @@ async function load(records: SavedRecords, keepLocalChanges: boolean): Promise<v
   if (keepLocalChanges || recordsData() !== lastSaved) void saveNow();
 }
 
+let toldToday = '';
+
+/** How many interns are in today, for Keystone's Home (Backend.shareToday); said once each time it changes. */
+export function shareToday(date: string, present: number, of: number): void {
+  const now = `${date} ${present} ${of}`;
+  if (now === toldToday || state.phase.kind !== 'ready') return;
+  toldToday = now;
+  void backend.shareToday?.(date, present, of);
+}
+
 /** The backend's interns, into the intern directory. A failure only means names are typed. */
 async function bringInInterns(): Promise<void> {
   try {
