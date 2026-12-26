@@ -274,6 +274,9 @@ used last.
 
 What changed in bringing it in:
 
+- **Its papers look like Keystone's.** The progress report, the school report and the turnover share one letterhead and
+  table (`client/src/progress/papers/`): each is described once in `paper.ts` and drawn from that as the PDF
+  (`pdfPaper.ts`) and the Word file (`wordPaper.ts`). The report also prints the listings and inquiries found.
 - **Interns come from Onboard.** Each time the records open, the interns Onboard has with an APG employee ID are brought
   into the report's intern list by that ID (`GET /api/bridge/roster`): new ones are added, names and roles follow
   Onboard, and an intern past their last day, or whom Onboard archived, is archived (having the required hours does not end it). Without Onboard's answer the

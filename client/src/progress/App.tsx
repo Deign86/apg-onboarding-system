@@ -19,10 +19,10 @@ import {
   Users,
   UserPlus,
 } from 'lucide-react';
-import { jsPDF } from 'jspdf';
-import autoTable, { RowInput } from 'jspdf-autotable';
 import { InternProfile, InternStatus, TaskRecord, TaskStatus } from './types';
 import { MONTH_NAMES } from './data/defaultTasks';
+import { downloadPaper } from './papers/download';
+import { progressPaper } from './papers/paper';
 import {
   findInternProfile,
   formatInternApgId,
@@ -320,6 +320,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
   const [newTaskInputs, setNewTaskInputs] = useState<Record<string, string>>({});
 
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
+  const [makingFile, setMakingFile] = useState<'pdf' | 'docx' | null>(null);
   const [downloadScope, setDownloadScope] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [downloadYear, setDownloadYear] = useState<number>(() => new Date().getFullYear());
   const [downloadMonth, setDownloadMonth] = useState<number>(() => new Date().getMonth() + 1);
@@ -1382,18 +1383,18 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
         : `${monthName} ${firstWeekday}–${lastWeekday}, ${downloadYear}`;
 
     const monthShort = monthName.slice(0, 3);
-    const exportFilename =
+    const exportName =
       downloadScope === 'daily'
-        ? `APG-Daily_Progress_Report-${downloadYear}-${String(downloadMonth).padStart(2, '0')}-${String(downloadDay).padStart(2, '0')}.pdf`
+        ? `APG-Daily_Progress_Report-${downloadYear}-${String(downloadMonth).padStart(2, '0')}-${String(downloadDay).padStart(2, '0')}`
         : downloadScope === 'weekly'
-        ? `APG-Weekly_Progress_Report-${monthShort}_${downloadYear}_Week${safeWeekIdx + 1}.pdf`
-        : `APG-Monthly_Progress_Report-${monthShort}_${downloadYear}.pdf`;
+        ? `APG-Weekly_Progress_Report-${monthShort}_${downloadYear}_Week${safeWeekIdx + 1}`
+        : `APG-Monthly_Progress_Report-${monthShort}_${downloadYear}`;
 
     return {
       tasks: filtered,
       activeDaysCount: uniqueDays,
       periodLabel,
-      exportFilename,
+      exportName,
     };
   }, [
     tasks,
@@ -1406,151 +1407,15 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
     downloadWeekdayDays,
   ]);
 
-  const handleDownloadPdf = () => {
-    const { tasks: list, periodLabel, exportFilename } = scopedDownloadData;
-    if (list.length === 0) return;
-
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const marginX = 32;
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
-    doc.setTextColor(17, 24, 39);
-    doc.text('ALPHA PREMIER GROUP OF COMPANIES', marginX, 38);
-
-    doc.setFontSize(10.5);
-    doc.setTextColor(154, 123, 22);
-    doc.text(`DAILY PROGRESS REPORT — ${periodLabel}`, marginX, 55);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(75, 85, 99);
-    doc.text(`Total Tasks: ${list.length}`, marginX, 71);
-
-    doc.setDrawColor(212, 175, 55);
-    doc.setLineWidth(1);
-    doc.line(marginX, 80, pageWidth - marginX, 80);
-
-    const dayMap = new Map<
-      string,
-      { year: number; month: number; day: number; personMap: Map<string, TaskRecord[]> }
-    >();
-    list.forEach((t) => {
-      const dateKey = `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}`;
-      if (!dayMap.has(dateKey)) {
-        dayMap.set(dateKey, { year: t.year, month: t.month, day: t.day, personMap: new Map() });
-      }
-      const personMap = dayMap.get(dateKey)!.personMap;
-      const personKey = t.assignedPerson.trim().toUpperCase();
-      if (!personMap.has(personKey)) personMap.set(personKey, []);
-      personMap.get(personKey)!.push(t);
-    });
-
-    let cursorY = 98;
-
-    Array.from(dayMap.values()).forEach(({ year, month, day, personMap }) => {
-      const weekday = new Date(year, month - 1, day).toLocaleDateString('en-US', {
-        weekday: 'long',
-      });
-      const dayTitle = `${MONTH_NAMES[month - 1]} ${day}, ${year} (${weekday})`;
-
-      if (cursorY > doc.internal.pageSize.getHeight() - 100) {
-        doc.addPage();
-        cursorY = 40;
-      }
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10.5);
-      doc.setTextColor(24, 24, 27);
-      doc.text(dayTitle, marginX, cursorY);
-      cursorY += 8;
-
-      const bodyRows: RowInput[] = [];
-
-      Array.from(personMap.entries()).forEach(([person, pTasks]) => {
-        const sortedTasks = [...pTasks].sort((a, b) => {
-          const score = (task: TaskRecord) => {
-            const lower = task.task.toLowerCase();
-            if (lower.includes('look for') && (lower.includes('listing') || lower.includes('inquir'))) return 3;
-            if ((task.listingsCount || 0) > 0 || (task.inquiriesCount || 0) > 0) return 2;
-            if (lower.includes('listing') || lower.includes('inquir')) return 1;
-            return 0;
-          };
-          return score(b) - score(a);
-        });
-
-        sortedTasks.forEach((t, idx) => {
-          const checklistLines =
-            t.details && t.details.length > 0
-              ? '\n' +
-                t.details
-                  .map((d) => {
-                    const isDone = d.startsWith('[x] ') || d.startsWith('[X] ');
-                    const clean = d.replace(/^\[[xX]\]\s*/, '');
-                    return `  ${isDone ? '[x]' : '[ ]'} ${clean}`;
-                  })
-                  .join('\n')
-              : '';
-
-          const taskCell = `${t.task}${checklistLines}`;
-          const timeCell = t.time || '—';
-
-          if (idx === 0) {
-            bodyRows.push([
-              {
-                content: person,
-                rowSpan: sortedTasks.length,
-                styles: { fontStyle: 'bold', fillColor: [248, 248, 250], valign: 'top' },
-              },
-              taskCell,
-              timeCell,
-              t.status,
-            ]);
-          } else {
-            bodyRows.push([taskCell, timeCell, t.status]);
-          }
-        });
-      });
-
-      autoTable(doc, {
-        startY: cursorY,
-        margin: { left: marginX, right: marginX },
-        head: [['Intern Name', 'Task Description', 'Time', 'Status']],
-        body: bodyRows,
-        theme: 'grid',
-        headStyles: {
-          fillColor: [20, 20, 24],
-          textColor: [248, 226, 148],
-          fontStyle: 'bold',
-          fontSize: 8.5,
-          halign: 'left',
-        },
-        styles: {
-          font: 'helvetica',
-          fontSize: 8.5,
-          cellPadding: 5,
-          textColor: [24, 24, 27],
-          lineColor: [212, 212, 216],
-          lineWidth: 0.5,
-          valign: 'top',
-          overflow: 'linebreak',
-        },
-        columnStyles: {
-          0: { cellWidth: 82 },
-          1: { cellWidth: 305 },
-          2: { cellWidth: 84 },
-          3: { cellWidth: 60, halign: 'center' },
-        },
-      });
-
-      const docWithTable = doc as unknown as { lastAutoTable?: { finalY: number } };
-      cursorY = (docWithTable.lastAutoTable?.finalY ?? cursorY + 40) + 18;
-    });
-
-    doc.save(exportFilename);
-    setDownloadFeedback(`Downloaded ${exportFilename}`);
-    setTimeout(() => setDownloadFeedback(null), 3500);
+  const downloadReport = async (kind: 'pdf' | 'docx') => {
+    const { tasks: list, periodLabel, exportName } = scopedDownloadData;
+    if (list.length === 0 || makingFile) return;
+    setMakingFile(kind);
+    const said = await downloadPaper(progressPaper(list, periodLabel, downloadScope), `${exportName}.${kind}`);
+    setDownloadFeedback(said);
+    setMakingFile(null);
+    // Only this file's message: another may have been downloaded since.
+    setTimeout(() => setDownloadFeedback((now) => (now === said ? null : now)), 3500);
   };
 
   const pickerDayLabel =
@@ -2048,19 +1913,9 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
       {isExportOpen && (
         <Dialog
           title="Download progress report"
-          description="A PDF of the tasks logged for a day, an office week or a month."
+          description="The tasks logged for a day, an office week or a month, as a PDF or a Word file."
           onClose={closeDownload}
           bodyClassName="is-visible"
-          footerStart={
-            downloadFeedback ? (
-              <span className="dpr-ok" role="status">
-                <Check aria-hidden />
-                {downloadFeedback}
-              </span>
-            ) : scopedDownloadData.tasks.length === 0 ? (
-              <span>Nothing is logged for this period.</span>
-            ) : null
-          }
           footer={
             <>
               <button type="button" className="dpr-btn dpr-btn-outline" onClick={closeDownload}>
@@ -2068,12 +1923,21 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
               </button>
               <button
                 type="button"
-                className="dpr-btn dpr-btn-primary"
-                onClick={handleDownloadPdf}
-                disabled={scopedDownloadData.tasks.length === 0}
+                className="dpr-btn dpr-btn-outline"
+                onClick={() => void downloadReport('docx')}
+                disabled={scopedDownloadData.tasks.length === 0 || makingFile !== null}
               >
                 <FileText aria-hidden />
-                Download PDF
+                {makingFile === 'docx' ? 'Making the file…' : 'Download Word'}
+              </button>
+              <button
+                type="button"
+                className="dpr-btn dpr-btn-primary"
+                onClick={() => void downloadReport('pdf')}
+                disabled={scopedDownloadData.tasks.length === 0 || makingFile !== null}
+              >
+                <Download aria-hidden />
+                {makingFile === 'pdf' ? 'Making the file…' : 'Download PDF'}
               </button>
             </>
           }
@@ -2379,9 +2243,18 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
               </div>
               <div>
                 <dt>File name</dt>
-                <dd title={scopedDownloadData.exportFilename}>{scopedDownloadData.exportFilename}</dd>
+                <dd title={scopedDownloadData.exportName}>{scopedDownloadData.exportName}</dd>
               </div>
             </dl>
+
+            {downloadFeedback ? (
+              <p className="dpr-ok" role="status">
+                <Check aria-hidden />
+                {downloadFeedback}
+              </p>
+            ) : scopedDownloadData.tasks.length === 0 ? (
+              <p className="dpr-f-l">Nothing is logged for this period.</p>
+            ) : null}
           </div>
         </Dialog>
       )}

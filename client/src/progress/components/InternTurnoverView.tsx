@@ -11,22 +11,6 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import {
-  AlignmentType,
-  BorderStyle,
-  Document,
-  Packer,
-  Paragraph,
-  ShadingType,
-  Table,
-  TableCell,
-  TableRow,
-  TextRun,
-  VerticalAlign,
-  WidthType,
-} from 'docx';
 import {
   InternProfile,
   InternTurnoverDocument,
@@ -39,6 +23,8 @@ import {
   parseInternApgId,
 } from '../data/internDirectory';
 import { compileInternTurnover } from '../utils/turnoverCompiler';
+import { downloadPaper } from '../papers/download';
+import { turnoverPaper } from '../papers/paper';
 import { ConfirmDialog, Dialog } from './Dialog';
 import {
   loadInternTurnovers,
@@ -86,10 +72,6 @@ function parseBoldSegments(line: string): TextSegment[] {
     segments.push({ text: line.slice(lastIndex), bold: false });
   }
   return segments;
-}
-
-function stripBoldMarkup(text: string): string {
-  return text.replace(/\*\*(.+?)\*\*/g, '$1');
 }
 
 function hydrateEditableElement(el: HTMLDivElement, value: string): void {
@@ -440,126 +422,6 @@ function buildInternFilePrefix(
   return empNo ? `${empNo}-${safeName}` : safeName;
 }
 
-interface PdfWordToken {
-  text: string;
-  bold: boolean;
-  width: number;
-}
-
-interface PdfVisualLine {
-  tokens: PdfWordToken[];
-  isLastInParagraph: boolean;
-  isBlank: boolean;
-}
-
-function layoutJustifiedRichLines(
-  doc: jsPDF,
-  rawText: string,
-  maxW: number,
-  fontSize: number
-): PdfVisualLine[] {
-  doc.setFontSize(fontSize);
-  doc.setFont('helvetica', 'normal');
-  const baseSpaceW = doc.getTextWidth(' ');
-
-  const paragraphs = (rawText || '').split(/\r?\n/);
-  const visualLines: PdfVisualLine[] = [];
-
-  for (const para of paragraphs) {
-    if (!para.trim()) {
-      visualLines.push({ tokens: [], isLastInParagraph: true, isBlank: true });
-      continue;
-    }
-
-    const segments = parseBoldSegments(para);
-    const words: PdfWordToken[] = [];
-
-    for (const seg of segments) {
-      doc.setFont('helvetica', seg.bold ? 'bold' : 'normal');
-      const rawWords = seg.text.split(/\s+/).filter(Boolean);
-      for (const w of rawWords) {
-        const wWidth = doc.getTextWidth(w);
-        if (wWidth <= maxW) {
-          words.push({ text: w, bold: seg.bold, width: wWidth });
-        } else {
-          const chunks = doc.splitTextToSize(w, maxW) as string[];
-          for (const chunk of chunks) {
-            words.push({ text: chunk, bold: seg.bold, width: doc.getTextWidth(chunk) });
-          }
-        }
-      }
-    }
-
-    const wrappedPara: PdfWordToken[][] = [];
-    let currentLine: PdfWordToken[] = [];
-    let currentWidth = 0;
-
-    for (const token of words) {
-      const needed = currentLine.length === 0 ? token.width : baseSpaceW + token.width;
-      if (currentLine.length > 0 && currentWidth + needed > maxW) {
-        wrappedPara.push(currentLine);
-        currentLine = [token];
-        currentWidth = token.width;
-      } else {
-        currentLine.push(token);
-        currentWidth += needed;
-      }
-    }
-    if (currentLine.length > 0) {
-      wrappedPara.push(currentLine);
-    }
-
-    wrappedPara.forEach((tokens, idx) => {
-      visualLines.push({
-        tokens,
-        isLastInParagraph: idx === wrappedPara.length - 1,
-        isBlank: false,
-      });
-    });
-  }
-
-  return visualLines;
-}
-
-function drawJustifiedRichLinesInPdf(
-  doc: jsPDF,
-  visualLines: PdfVisualLine[],
-  x: number,
-  y: number,
-  maxW: number,
-  fontSize: number,
-  lineHeight: number
-): void {
-  doc.setFontSize(fontSize);
-  doc.setTextColor(0, 0, 0);
-  doc.setFont('helvetica', 'normal');
-  const baseSpaceW = doc.getTextWidth(' ');
-
-  let cursorY = y + fontSize * 0.78;
-
-  for (const line of visualLines) {
-    if (line.isBlank || line.tokens.length === 0) {
-      cursorY += lineHeight;
-      continue;
-    }
-
-    const totalWordWidth = line.tokens.reduce((sum, t) => sum + t.width, 0);
-    const gaps = line.tokens.length - 1;
-    const shouldJustify = !line.isLastInParagraph && gaps > 0;
-    const gapWidth = shouldJustify
-      ? Math.min(baseSpaceW * 3.2, (maxW - totalWordWidth) / gaps)
-      : baseSpaceW;
-
-    let cursorX = x;
-    line.tokens.forEach((token, tIdx) => {
-      doc.setFont('helvetica', token.bold ? 'bold' : 'normal');
-      doc.text(token.text, cursorX, cursorY);
-      cursorX += token.width + (tIdx < gaps ? gapWidth : 0);
-    });
-    cursorY += lineHeight;
-  }
-}
-
 export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
   isOpen,
   onClose,
@@ -847,413 +709,19 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
     setSaveFeedback('Re-compiled from historical logs — click Save Turnover to store');
   };
 
-  const handleDownloadDocx = async () => {
+  const downloadTurnover = async (kind: 'pdf' | 'docx') => {
     if (!selectedIntern) return;
-    setIsExporting('docx');
-
-    try {
-      const displayName = (fullName || selectedIntern).trim();
-      const displayRole = (role || 'Intern Associate').trim();
-
-      const blackBorder = {
-        style: BorderStyle.SINGLE,
-        size: 8,
-        color: '000000',
-      };
-      const cellBorders = {
-        top: blackBorder,
-        bottom: blackBorder,
-        left: blackBorder,
-        right: blackBorder,
-      };
-      const cellMargins = { top: 150, bottom: 150, left: 200, right: 200 };
-
-      const headerTitleTable = new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
-        rows: [
-          new TableRow({
-            cantSplit: true,
-            children: [
-              new TableCell({
-                width: { size: 100, type: WidthType.PERCENTAGE },
-                borders: {
-                  top: blackBorder,
-                  left: blackBorder,
-                  right: blackBorder,
-                  bottom: blackBorder,
-                },
-                margins: { top: 180, bottom: 180, left: 200, right: 200 },
-                shading: { fill: 'FBF8EE', type: ShadingType.CLEAR },
-                verticalAlign: VerticalAlign.CENTER,
-                children: [
-                  new Paragraph({
-                    alignment: AlignmentType.CENTER,
-                    spacing: { after: 60 },
-                    children: [
-                      new TextRun({
-                        text: displayName,
-                        bold: true,
-                        size: 28,
-                        font: 'Calibri',
-                        color: '000000',
-                      }),
-                    ],
-                  }),
-                  new Paragraph({
-                    alignment: AlignmentType.CENTER,
-                    spacing: { after: 0 },
-                    children: [
-                      new TextRun({
-                        text: displayRole,
-                        bold: true,
-                        size: 22,
-                        font: 'Calibri',
-                        color: '111111',
-                      }),
-                    ],
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      });
-
-      const columnHeaderRow = new TableRow({
-        tableHeader: true,
-        children: [
-          new TableCell({
-            width: { size: 50, type: WidthType.PERCENTAGE },
-            borders: cellBorders,
-            margins: cellMargins,
-            shading: { fill: 'F3F4F6', type: ShadingType.CLEAR },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: 'JOB TASKS',
-                    bold: true,
-                    size: 22,
-                    font: 'Calibri',
-                    color: '000000',
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 50, type: WidthType.PERCENTAGE },
-            borders: cellBorders,
-            margins: cellMargins,
-            shading: { fill: 'F3F4F6', type: ShadingType.CLEAR },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: 'TURNOVER',
-                    bold: true,
-                    size: 22,
-                    font: 'Calibri',
-                    color: '000000',
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      });
-
-      const dataRows = rows.map((row) => {
-        const rawLines = (row.jobTask || '').split(/\r?\n/);
-        const leftParagraphs: Paragraph[] = rawLines.map((line, idx) => {
-          const segments = parseBoldSegments(line);
-          const trimmedPlain = stripBoldMarkup(line).trim();
-          const isBareUrl = /^https?:\/\/\S+$/i.test(trimmedPlain);
-
-          return new Paragraph({
-            alignment: isBareUrl ? AlignmentType.LEFT : AlignmentType.JUSTIFIED,
-            spacing: {
-              after: idx === rawLines.length - 1 ? 0 : 60,
-              line: 276,
-            },
-            children:
-              segments.length > 0
-                ? segments.map(
-                  (seg) =>
-                    new TextRun({
-                      text: seg.text,
-                      bold: seg.bold,
-                      size: 21,
-                      font: 'Calibri',
-                      color: '000000',
-                    })
-                )
-                : [new TextRun({ text: '', size: 21, font: 'Calibri' })],
-          });
-        });
-
-        if (leftParagraphs.length === 0) {
-          leftParagraphs.push(
-            new Paragraph({ alignment: AlignmentType.JUSTIFIED, text: '' })
-          );
-        }
-
-        const rightLines = (row.turnoverTo || '').trim()
-          ? row.turnoverTo.trim().split(/\r?\n/)
-          : [''];
-        const rightParagraphs = rightLines.map(
-          (line, idx) =>
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              spacing: { after: idx === rightLines.length - 1 ? 0 : 40, line: 276 },
-              children: [
-                new TextRun({
-                  text: line,
-                  size: 21,
-                  font: 'Calibri',
-                  color: '000000',
-                }),
-              ],
-            })
-        );
-
-        return new TableRow({
-          cantSplit: true,
-          children: [
-            new TableCell({
-              width: { size: 50, type: WidthType.PERCENTAGE },
-              borders: cellBorders,
-              margins: cellMargins,
-              verticalAlign: VerticalAlign.TOP,
-              children: leftParagraphs,
-            }),
-            new TableCell({
-              width: { size: 50, type: WidthType.PERCENTAGE },
-              borders: cellBorders,
-              margins: cellMargins,
-              verticalAlign: VerticalAlign.CENTER,
-              children: rightParagraphs,
-            }),
-          ],
-        });
-      });
-
-      const wordDoc = new Document({
-        sections: [
-          {
-            properties: {
-              page: {
-                margin: { top: 900, right: 900, bottom: 900, left: 900 },
-              },
-            },
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                spacing: { after: 40 },
-                children: [
-                  new TextRun({
-                    text: 'ALPHA PREMIER GROUP OF COMPANIES',
-                    bold: true,
-                    size: 22,
-                    font: 'Calibri',
-                    color: '8A650C',
-                  }),
-                ],
-              }),
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                spacing: { after: 220 },
-                children: [
-                  new TextRun({
-                    text: 'INTERN TURNOVER DOCUMENT',
-                    bold: true,
-                    size: 26,
-                    font: 'Calibri',
-                    color: '000000',
-                  }),
-                ],
-              }),
-              headerTitleTable,
-              new Paragraph({
-                spacing: { before: 0, after: 0, line: 20 },
-                children: [new TextRun({ text: '', size: 2 })],
-              }),
-              new Table({
-                width: { size: 100, type: WidthType.PERCENTAGE },
-                rows: [columnHeaderRow, ...dataRows],
-              }),
-            ],
-          },
-        ],
-      });
-
-      const blob = await Packer.toBlob(wordDoc);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const filePrefix = buildInternFilePrefix(selectedIntern, employeeNumbers, internDirectory);
-      const docxFilename = `${filePrefix}-Turnover.docx`;
-      a.href = url;
-      a.download = docxFilename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      setSaveFeedback(`Downloaded ${docxFilename}`);
-      window.setTimeout(() => setSaveFeedback(null), 2600);
-    } finally {
-      setIsExporting(null);
-    }
-  };
-
-  const handleDownloadPdf = () => {
-    if (!selectedIntern) return;
-    setIsExporting('pdf');
-
-    try {
-      const displayName = (fullName || selectedIntern).trim();
-      const displayRole = (role || 'Intern Associate').trim();
-
-      const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const marginX = 42;
-      const tableWidth = pageWidth - marginX * 2;
-      const colWidth = tableWidth / 2;
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      doc.setTextColor(138, 101, 12);
-      doc.text('ALPHA PREMIER GROUP OF COMPANIES', pageWidth / 2, 40, { align: 'center' });
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(13);
-      doc.setTextColor(0, 0, 0);
-      doc.text('INTERN TURNOVER DOCUMENT', pageWidth / 2, 58, { align: 'center' });
-
-      const titleBoxY = 72;
-      const titleBoxHeight = 46;
-      doc.setFillColor(251, 248, 238);
-      doc.setDrawColor(0, 0, 0);
-      doc.setLineWidth(0.75);
-      doc.rect(marginX, titleBoxY, tableWidth, titleBoxHeight, 'FD');
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11.5);
-      doc.setTextColor(0, 0, 0);
-      doc.text(displayName, pageWidth / 2, titleBoxY + 19, { align: 'center' });
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9.5);
-      doc.setTextColor(35, 35, 35);
-      doc.text(displayRole, pageWidth / 2, titleBoxY + 35, { align: 'center' });
-
-      const padX = 11;
-      const padTop = 10;
-      const padBottom = 11;
-      const bodyFontSize = 9.5;
-      const bodyLineHeight = 13;
-      const textMaxW = colWidth - padX * 2;
-
-      const precomputedLayouts = rows.map((row) => {
-        const rawTask = (row.jobTask || '').trim();
-        const visualLines = rawTask
-          ? layoutJustifiedRichLines(doc, rawTask, textMaxW, bodyFontSize)
-          : [];
-        const lineCount = Math.max(1, visualLines.length);
-        const exactHeight = padTop + lineCount * bodyLineHeight + padBottom;
-        return { visualLines, exactHeight };
-      });
-
-      const tableBody = rows.map((row) => [
-        '',
-        (row.turnoverTo || '').trim(),
-      ]);
-
-      autoTable(doc, {
-        startY: titleBoxY + titleBoxHeight,
-        margin: { left: marginX, right: marginX, top: 44, bottom: 44 },
-        theme: 'grid',
-        showHead: 'everyPage',
-        rowPageBreak: 'avoid',
-        styles: {
-          font: 'helvetica',
-          fontSize: bodyFontSize,
-          cellPadding: { top: padTop, right: padX, bottom: padBottom, left: padX },
-          lineColor: [0, 0, 0],
-          lineWidth: 0.75,
-          textColor: [0, 0, 0],
-          valign: 'top',
-          overflow: 'linebreak',
-        },
-        head: [
-          [
-            {
-              content: 'JOB TASKS',
-              styles: {
-                halign: 'center',
-                valign: 'middle',
-                fontStyle: 'bold',
-                fontSize: 10,
-                fillColor: [243, 244, 246],
-                textColor: [0, 0, 0],
-                cellPadding: { top: 8, right: 10, bottom: 8, left: 10 },
-              },
-            },
-            {
-              content: 'TURNOVER',
-              styles: {
-                halign: 'center',
-                valign: 'middle',
-                fontStyle: 'bold',
-                fontSize: 10,
-                fillColor: [243, 244, 246],
-                textColor: [0, 0, 0],
-                cellPadding: { top: 8, right: 10, bottom: 8, left: 10 },
-              },
-            },
-          ],
-        ],
-        body: tableBody,
-        columnStyles: {
-          0: { cellWidth: colWidth, valign: 'top' },
-          1: { cellWidth: colWidth, halign: 'center', valign: 'middle' },
-        },
-        didParseCell: (data) => {
-          if (data.section === 'body' && data.column.index === 0) {
-            const layout = precomputedLayouts[data.row.index];
-            if (layout) {
-              data.cell.styles.minCellHeight = layout.exactHeight;
-            }
-          }
-        },
-        didDrawCell: (data) => {
-          if (data.section === 'body' && data.column.index === 0) {
-            const layout = precomputedLayouts[data.row.index];
-            if (!layout || layout.visualLines.length === 0) return;
-            drawJustifiedRichLinesInPdf(
-              doc,
-              layout.visualLines,
-              data.cell.x + padX,
-              data.cell.y + padTop,
-              data.cell.width - padX * 2,
-              bodyFontSize,
-              bodyLineHeight
-            );
-          }
-        },
-      });
-
-      const filePrefix = buildInternFilePrefix(selectedIntern, employeeNumbers, internDirectory);
-      const pdfFilename = `${filePrefix}-Turnover.pdf`;
-      doc.save(pdfFilename);
-      setSaveFeedback(`Downloaded ${pdfFilename}`);
-      window.setTimeout(() => setSaveFeedback(null), 2600);
-    } finally {
-      setIsExporting(null);
-    }
+    setIsExporting(kind);
+    const paper = turnoverPaper(
+      (fullName || selectedIntern).trim(),
+      (role || 'Intern Associate').trim(),
+      rows
+    );
+    const filePrefix = buildInternFilePrefix(selectedIntern, employeeNumbers, internDirectory);
+    const said = await downloadPaper(paper, `${filePrefix}-Turnover.${kind}`);
+    setSaveFeedback(said);
+    setIsExporting(null);
+    window.setTimeout(() => setSaveFeedback((now) => (now === said ? null : now)), 2600);
   };
 
   if (!isOpen) return null;
@@ -1296,7 +764,7 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
           <button
             type="button"
             className="dpr-btn dpr-btn-outline"
-            onClick={handleDownloadDocx}
+            onClick={() => void downloadTurnover('docx')}
             disabled={!selectedIntern || isExporting !== null}
           >
             <FileText aria-hidden />
@@ -1305,7 +773,7 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
           <button
             type="button"
             className="dpr-btn dpr-btn-primary"
-            onClick={handleDownloadPdf}
+            onClick={() => void downloadTurnover('pdf')}
             disabled={!selectedIntern || isExporting !== null}
           >
             <Download aria-hidden />
