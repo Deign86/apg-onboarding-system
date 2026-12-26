@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { errorMessage } from '../api.ts';
+import { holdUnsaved } from '../stage.ts';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
@@ -144,7 +145,11 @@ export function useUnsavedWarning(on: boolean): void {
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    const letGo = holdUnsaved();
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      letGo();
+    };
   }, [on]);
 }
 

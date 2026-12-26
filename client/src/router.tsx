@@ -35,6 +35,11 @@ export function historyDepth(): number {
   return typeof depth === 'number' ? depth : 0;
 }
 
+let onLeavePage: ((proceed: () => void) => void) | null = null;
+
+/** What the page being left asks about its unsaved changes, for a move that is not this router's (desktop/stage.tsx). */
+export const pageGuard = (): ((proceed: () => void) => void) | null => onLeavePage;
+
 export function RouterProvider({ children }: { children: ReactNode }) {
   const [path, setPath] = useState(currentPath);
 
@@ -62,8 +67,10 @@ export function RouterProvider({ children }: { children: ReactNode }) {
   }, []);
   const guard = useCallback((onLeave: (proceed: () => void) => void) => {
     guardRef.current = onLeave;
+    onLeavePage = onLeave;
     return () => {
       if (guardRef.current === onLeave) guardRef.current = null;
+      if (onLeavePage === onLeave) onLeavePage = null;
     };
   }, []);
 

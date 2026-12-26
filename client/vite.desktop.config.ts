@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type Plugin, defineConfig } from 'vite';
+import { type Plugin, type Rollup, defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -96,10 +96,53 @@ function splashInThePage(): Plugin {
   };
 }
 
+/** The file each system's screens start from, for the page they share inside Keystone (src/desktop/stage.tsx). */
+const SYSTEM_FILES = { onboard: desktop('onboard/main.tsx'), progress: desktop('progress.tsx'), certify: desktop('certify/main.tsx') };
+
+/**
+ * Writes into the page which stylesheets each system uses, where it says <!-- system-styles -->: the ones its own code
+ * brings, and what that code loads later. The page keeps only the open system's on.
+ */
+function systemStyles(): Plugin {
+  return {
+    name: 'system-styles',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const page = bundle['index.html'] ?? bundle['desktop.html'];
+      if (page?.type !== 'asset') throw new Error('The page was not built.');
+      const chunks = Object.values(bundle).filter((it): it is Rollup.OutputChunk => it.type === 'chunk');
+      const base = insideKeystone ? '/interns/' : '/';
+      const holding = (file: string) => chunks.find((chunk) => Object.keys(chunk.modules).some((id) => path.resolve(id) === path.resolve(file)));
+      const starts = Object.values(SYSTEM_FILES).map(holding);
+      // The page itself opens every system: its styles are nobody's, and what it opens is not one system's.
+      const shared = [...chunks.filter((chunk) => chunk.isEntry), holding(desktop('stage.tsx'))];
+      const styles = Object.fromEntries(
+        Object.entries(SYSTEM_FILES).map(([key, file]) => {
+          const start = holding(file);
+          if (!start) throw new Error(`${file} is not in the build.`);
+          const seen = new Set<string>();
+          const found = new Set<string>();
+          const visit = (name: string) => {
+            const chunk = bundle[name];
+            if (seen.has(name) || chunk?.type !== 'chunk') return;
+            if (shared.includes(chunk) || (chunk !== start && starts.includes(chunk))) return;
+            seen.add(name);
+            for (const css of chunk.viteMetadata?.importedCss ?? []) found.add(base + css);
+            for (const next of [...chunk.imports, ...chunk.dynamicImports]) visit(next);
+          };
+          visit(start.fileName);
+          return [key, [...found]];
+        }),
+      );
+      page.source = String(page.source).replace('<!-- system-styles -->', () => `<script type="application/json" id="system-styles">${JSON.stringify(styles)}</script>`);
+    },
+  };
+}
+
 const insideKeystone = process.env.VITE_INSIDE_KEYSTONE === '1';
 
 export default defineConfig({
-  plugins: [serversInThePage(), onePage(), splashInThePage(), react(), tailwindcss()],
+  plugins: [serversInThePage(), onePage(), splashInThePage(), systemStyles(), react(), tailwindcss()],
   appType: 'mpa',
   cacheDir: 'node_modules/.vite-desktop',
   // Daily Progress's files under their own settings (tsconfig.progress.json), not Onboard's verbatimModuleSyntax, which

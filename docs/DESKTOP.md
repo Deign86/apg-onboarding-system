@@ -184,3 +184,19 @@ Whether they are inside it or this desktop app:
   (how many are in today). Never a paper, hours or a reason.
 - **Days HR excused** come from `keystone/apg/excused` (`client/src/excused.ts`): who and when. The pace does not count them.
 - **Signatories named in Keystone's Company Details** take the place of Certify's own (`certify/src/keystoneSignatories.ts`).
+
+Inside Keystone the three systems share **one page** (`client/src/desktop/stage.tsx`), so moving between them signs in,
+connects and reads the records only once:
+
+- **Each system opens once and is kept.** The other two open by themselves a moment after the first. Onboard's and
+  Certify's screens are drawn again at the address, filters and scroll they were left at; Daily Progress's screen is
+  hidden, not closed, and goes on saving. A red dot on its tab says that a save failed.
+- **The tabs belong to the page**, not to a system's header (`client/src/components/KeystoneBar.tsx` keeps their room
+  free), so they are in the same place in all three.
+- **Only the open system's stylesheets are on.** Onboard's and Certify's styles and Daily Progress's say different things
+  of the same elements. The build writes which stylesheet is whose into the page (`systemStyles` in
+  `client/vite.desktop.config.ts`), and `stagePlan.ts` decides from it.
+- **Another system is opened with `appUrl` in a link, or `goToSystem` (`client/src/stage.ts`) from code.** A form with
+  unsaved changes uses `useUnsavedWarning` or `useLeaveGuard`, and is then asked about before a move too.
+
+In the desktop app each system is still a page of its own.

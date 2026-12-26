@@ -1,7 +1,7 @@
-import { type ComponentType, StrictMode } from 'react';
+import { type ComponentType, type ReactNode, StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GatePanel } from '../components/Gate.tsx';
-import { Splash } from '../components/Splash.tsx';
+import { Opening } from '../components/Opening.tsx';
 import { CLOSED, opensOnboard } from '../access.ts';
 import { appUrl } from '../apps.ts';
 import { applySavedTextSize } from '../components/ui.tsx';
@@ -11,7 +11,7 @@ import { applySavedTheme } from '../theme.ts';
 import { ToastProvider } from '../toasts.tsx';
 import '../styles.css';
 import { signedIn } from './cloud.ts';
-import { type SystemKey, answerRequestsInThePage, system } from './systems.ts';
+import { type SystemKey, answerRequestsInThePage, setOpenSystem, system } from './systems.ts';
 
 const NAMES: Record<SystemKey, string> = { onboard: 'Onboard', certify: 'Certify' };
 
@@ -32,34 +32,46 @@ function Closed({ system }: { system: SystemKey }) {
 }
 
 /**
- * Opens APG Onboard or APG Certify in the desktop app: its own screens at /<system>, its server in the page
- * (systems.ts), its records in Keystone's Firebase. Nobody signed in goes back to the first page to sign in.
+ * APG Onboard or APG Certify on Keystone's records: its own screens, its server in the page (systems.ts). Nobody signed
+ * in goes back to the first page to sign in.
  */
-export function openSystem(key: SystemKey, App: ComponentType): void {
-  useDesktopPlace(`/${key}`);
-  answerRequestsInThePage(key);
-  applySavedTheme();
-  applySavedTextSize();
-
-  const root = createRoot(document.getElementById('root')!);
-  // The loading screen says which system is opening while the sign-in is checked (the screens then say it themselves).
-  root.render(<Splash title={NAMES[key]} message="Checking your sign-in…" />);
-  signedIn().then(
-    (answer) => {
-      if (!answer.user) return window.location.assign('/');
-      if (!opensOnboard()) return root.render(<Closed system={key} />);
-      // Starts loading the records now; the screens' first requests wait for them.
-      void system(key).catch(() => undefined);
-      root.render(
-        <StrictMode>
-          <RouterProvider>
-            <ToastProvider>
-              <App />
-            </ToastProvider>
-          </RouterProvider>
-        </StrictMode>,
-      );
-    },
-    () => window.location.assign('/'),
+function OnRecords({ system: key, App }: { system: SystemKey; App: ComponentType }) {
+  const [who, setWho] = useState<'checking' | 'in' | 'closed'>('checking');
+  useEffect(() => {
+    signedIn().then(
+      (answer) => {
+        if (!answer.user) return window.location.assign('/');
+        // Starts loading the records now; the screens' first requests wait for them.
+        if (opensOnboard()) void system(key).catch(() => undefined);
+        setWho(opensOnboard() ? 'in' : 'closed');
+      },
+      () => window.location.assign('/'),
+    );
+  }, [key]);
+  // Says which system is opening while the sign-in is checked (the screens then say it themselves).
+  if (who === 'checking') return <Opening system={key} title={NAMES[key]} message="Checking your sign-in…" />;
+  if (who === 'closed') return <Closed system={key} />;
+  return (
+    <StrictMode>
+      <RouterProvider>
+        <ToastProvider>
+          <App />
+        </ToastProvider>
+      </RouterProvider>
+    </StrictMode>
   );
 }
+
+/** The system's page, for whoever shows it: a page of its own (`openSystem`), or the one all three share (stage.tsx). */
+export const systemPage = (key: SystemKey, App: ComponentType): ReactNode => <OnRecords system={key} App={App} />;
+
+/** Opens the system as the page itself, at /<system>. */
+export function openSystem(key: SystemKey, page: ReactNode): void {
+  useDesktopPlace(`/${key}`);
+  setOpenSystem(key);
+  createRoot(document.getElementById('root')!).render(page);
+}
+
+answerRequestsInThePage();
+applySavedTheme();
+applySavedTextSize();

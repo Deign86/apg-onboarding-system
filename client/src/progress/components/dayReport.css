@@ -1123,12 +1123,12 @@
 
 .dpr-rail {
   position: sticky;
-  top: 16px;
+  top: calc(16px + var(--bar, 0px));
   display: flex;
   flex: 0 0 300px;
   flex-direction: column;
   gap: 6px;
-  max-height: calc(100vh - 32px);
+  max-height: calc(100vh - 32px - var(--bar, 0px));
   padding: 12px;
   overflow: auto;
   background: var(--surface-well);

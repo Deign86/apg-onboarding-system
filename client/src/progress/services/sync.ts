@@ -15,6 +15,7 @@
  * employee ID. Without its answer the page still opens, and names are typed as before.
  */
 import { type Backend, ConflictError, type SavedRecords, SignedOutError } from './backend';
+import { setNotSaved } from '../../stage';
 import { type LiveSession, openLive } from './liveSync';
 import { DprModuleBackup, exportModuleBackup, mergeOnboardInterns, onRecordsChanged, openRecords, parseModuleBackupJson } from './storage';
 
@@ -77,6 +78,7 @@ export function words(): Backend['words'] {
 
 function set(patch: Partial<SyncState>): void {
   state = { ...state, ...patch };
+  setNotSaved(state.save.kind === 'failed' || state.save.kind === 'conflict' || state.save.kind === 'sign-in');
   listeners.forEach((l) => l());
 }
 
@@ -117,8 +119,19 @@ const savedAtNow = (): string => new Date().toLocaleTimeString('en-US', { hour: 
 const message = (error: unknown): string => (error instanceof Error ? error.message : 'Something went wrong.');
 const signedOut = (error: unknown): boolean => error instanceof SignedOutError;
 
-/** On page load: if this computer is signed in already, open the records. */
-export async function start(): Promise<void> {
+let started: Promise<void> | null = null;
+
+/**
+ * If this computer is signed in already, open the records. Once: the page the systems share opens them ahead of their
+ * screen (desktop/stage.tsx), which then finds them open. What failed is tried again.
+ */
+export function start(): Promise<void> {
+  if (!started || state.phase.kind === 'failed') started = openNow();
+  return started;
+}
+
+async function openNow(): Promise<void> {
+  if (state.phase.kind === 'failed') set({ phase: { kind: 'opening' } });
   try {
     const auth = await backend.signedIn();
     if (auth.user === null) {

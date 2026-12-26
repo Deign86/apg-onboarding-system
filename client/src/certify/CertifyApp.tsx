@@ -19,7 +19,7 @@ const CERTIFY_SEARCH: SearchSource = {
   pages: [
     { key: 'p-certs', group: 'Pages', icon: <Award aria-hidden />, title: 'Certificates', sub: 'Make one, or open one made', to: '/', haystack: 'certificates home make designs' },
     { key: 'p-settings', group: 'Pages', icon: <Settings aria-hidden />, title: 'Settings', sub: 'Signatories, signature pictures, backups', to: '/settings', haystack: 'settings signatories signature backups company address' },
-    { key: 'p-onboard', group: 'Pages', icon: <Users aria-hidden />, title: 'Interns', sub: 'Opens APG Onboard', to: appUrl('onboard', '/'), haystack: 'interns onboard records' },
+    { key: 'p-onboard', group: 'Pages', icon: <Users aria-hidden />, title: 'Interns', sub: 'Opens APG Onboard', to: appUrl('onboard', '/'), away: true, haystack: 'interns onboard records' },
   ],
   load: async (signal) => {
     const [certificates, interns] = await Promise.all([api<CertificateSummary[]>('/certificates', { signal }), api<CertifyIntern[]>('/interns', { signal })]);

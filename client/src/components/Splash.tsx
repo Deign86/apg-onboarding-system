@@ -21,7 +21,7 @@ export function Splash({ title = 'APG Intern Systems', message }: { title?: stri
   }, []);
 
   return (
-    <div className="splash">
+    <div className="splash" data-opening>
       <div className="splash-body">
         <div className="splash-mark">
           <span className="splash-ring" style={{ animationDelay: ringDelay }} aria-hidden />
