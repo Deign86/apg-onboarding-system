@@ -5,6 +5,7 @@ import type { InternSummary, SchoolEntry } from '@apg/shared';
 import { api } from '../api.ts';
 import { appUrl } from '../apps.ts';
 import { useRouter } from '../router.tsx';
+import { goToSystem } from '../stage.ts';
 
 export interface SearchResult {
   key: string;
@@ -12,8 +13,9 @@ export interface SearchResult {
   icon: ReactNode;
   title: string;
   sub: string;
-  /** A page in this app, or a full address in the other app. */
+  /** A page in this app, or with `away` a page in another (apps.ts, appUrl). */
   to: string;
+  away?: boolean;
   haystack: string;
 }
 type Result = SearchResult;
@@ -29,7 +31,7 @@ export interface SearchSource {
 const PAGES: Result[] = [
   { key: 'p-interns', group: 'Pages', icon: <Users aria-hidden />, title: 'Interns', sub: 'The list of interns', to: '/', haystack: 'interns list home' },
   // Certificates are in APG Certify (opens there).
-  { key: 'p-certs', group: 'Pages', icon: <Award aria-hidden />, title: 'Certificates', sub: 'Opens APG Certify', to: appUrl('certify', '/'), haystack: 'certificates awards completion custom certify signatories' },
+  { key: 'p-certs', group: 'Pages', icon: <Award aria-hidden />, title: 'Certificates', sub: 'Opens APG Certify', to: appUrl('certify', '/'), away: true, haystack: 'certificates awards completion custom certify signatories' },
   { key: 'p-settings', group: 'Pages', icon: <Settings aria-hidden />, title: 'Settings', sub: 'Accounts, intern links, backups', to: '/settings', haystack: 'settings accounts backups password link' },
   { key: 'p-activity', group: 'Pages', icon: <History aria-hidden />, title: 'Activity log', sub: 'Who changed what', to: '/activity', haystack: 'activity log history changes' },
 ];
@@ -127,7 +129,7 @@ export function SearchPalette({ source = ONBOARD_SEARCH }: { source?: SearchSour
   const go = (result: Result | undefined) => {
     if (!result) return;
     setOpen(false);
-    if (/^https?:/.test(result.to)) window.location.assign(result.to);
+    if (result.away) goToSystem(result.to);
     else navigate(result.to);
   };
 

@@ -148,13 +148,52 @@ export function system(key: SystemKey): Promise<LocalSystem> {
   return running;
 }
 
+let openNow: SystemKey = 'onboard';
+
+/** The system whose screens are open: the page's own `/api/…` requests are its. */
+export function setOpenSystem(key: SystemKey): void {
+  openNow = key;
+}
+
+let answering = 0;
+const waitingForAnswers = new Set<() => void>();
+
 /**
- * Sends the page's `/api/…` requests to `current`, and `http://<system>.desktop/api/…` to that system. Everything else
+ * Until every request of the open system's screens is answered, and any that an answer led to. False when that takes
+ * longer than `ms`: a save may still be on its way.
+ */
+export async function requestsAnswered(ms: number): Promise<boolean> {
+  const until = Date.now() + ms;
+  do {
+    if (answering > 0) {
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          window.clearTimeout(timer);
+          waitingForAnswers.delete(done);
+          resolve();
+        };
+        const timer = window.setTimeout(done, Math.max(0, until - Date.now()));
+        waitingForAnswers.add(done);
+      });
+    }
+    // What the answer is for reads it now, and may ask for more.
+    await new Promise((resolve) => window.setTimeout(resolve));
+    if (Date.now() > until) return false;
+  } while (answering > 0);
+  return true;
+}
+
+/**
+ * Sends the page's `/api/…` requests to the open system, and `http://<system>.desktop/api/…` to that system. Everything else
  * goes out as before (Firebase, fonts).
  */
 const IN_THE_PAGE = 'http://page.desktop';
 
-export function answerRequestsInThePage(current: SystemKey): void {
+let answersHere = false;
+
+export function answerRequestsInThePage(): void {
+  if (answersHere) return;
+  answersHere = true;
   const outside = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : null;
@@ -162,16 +201,22 @@ export function answerRequestsInThePage(current: SystemKey): void {
     const local = url.origin === window.location.origin && url.pathname.startsWith('/api/');
     const other = /^http:\/\/(onboard|certify)\.desktop$/.exec(url.origin);
     if (!local && !other) return outside(input, init);
-    const key = (other ? other[1] : current) as SystemKey;
+    const key = (other ? other[1] : openNow) as SystemKey;
     // Answered here and never sent, so it gets a plain http address: the installed app's own origin is tauri://localhost
     // on macOS, which a Request may not take.
     const target = new Request(new URL(url.pathname + url.search, IN_THE_PAGE), request ? request : init);
     if (request && init) Object.assign(target, init);
     if (!opensOnboard()) return Response.json({ error: CLOSED[key] }, { status: 403 });
+    if (local) answering += 1;
     try {
       return await (await system(key)).fetch(target);
     } catch (error) {
       return Response.json({ error: error instanceof Error ? error.message : "Couldn't open the records." }, { status: 503 });
+    } finally {
+      if (local) {
+        answering -= 1;
+        if (answering === 0) for (const done of [...waitingForAnswers]) done();
+      }
     }
   };
 }

@@ -1,4 +1,5 @@
 import { CertifyApp } from '../../certify/CertifyApp.tsx';
-import { openSystem } from '../openSystem.tsx';
+import { openSystem, systemPage } from '../openSystem.tsx';
 
-openSystem('certify', CertifyApp);
+export const page = systemPage('certify', CertifyApp);
+export const open = (): void => openSystem('certify', page);

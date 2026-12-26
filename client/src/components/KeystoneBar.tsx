@@ -1,38 +1,29 @@
 import { ChevronLeft } from 'lucide-react';
-import { opensOnboard } from '../access.ts';
-import { type AppKey, appUrl } from '../apps.ts';
-import { insideKeystone } from '../place.ts';
+import { type ReactNode, useLayoutEffect } from 'react';
+import type { AppKey } from '../apps.ts';
+import { headerShown } from '../stage.ts';
+import '../fonts.css';
 import './keystoneBar.css';
 
-/** Inside Keystone, the way back to it, before each system's own name. Nothing anywhere else. */
-export function BackToKeystone() {
-  if (!insideKeystone()) return null;
+/**
+ * The top of every page inside Keystone: the way back to it and the system's own name on the left, what the system has
+ * on the right. The middle is kept free for the systems' tabs, which are not in here: they belong to the page the
+ * systems share (desktop/stage.tsx), so they stay where they are when one system takes the place of another.
+ */
+export function KeystoneBar({ system, className = '', brand, children }: { system: AppKey; className?: string; brand: ReactNode; children?: ReactNode }) {
+  useLayoutEffect(() => headerShown(system), [system]);
   return (
-    <>
-      <a href="/" className="keystone-back" title="Back to Keystone">
-        <ChevronLeft aria-hidden />
-        <svg viewBox="0 0 125 160" aria-hidden="true" className="keystone-mark">
-          <path d="M24 0h77l-5 24h29L89 160H36L0 24h29z" />
-        </svg>
-        Keystone
-      </a>
-      <span className="keystone-rule" aria-hidden />
-    </>
-  );
-}
-
-const SYSTEMS: [AppKey, string][] = [['onboard', 'Onboard'], ['progress', 'Daily Progress'], ['certify', 'Certify']];
-
-/** Inside Keystone, the three systems side by side, in place of the page to choose one. Nothing for who opens only one. */
-export function InternSystemsNav({ current }: { current: AppKey }) {
-  if (!insideKeystone() || !opensOnboard()) return null;
-  return (
-    <nav className="keystone-nav" aria-label="Interns' systems">
-      {SYSTEMS.map(([key, name]) => (
-        <a key={key} href={appUrl(key, '/')} aria-current={key === current ? 'page' : undefined}>
-          {name}
+    <div className={`keystone-bar ${className}`.trim()}>
+      <div className="keystone-bar-side">
+        <a href="/" className="keystone-back">
+          <ChevronLeft aria-hidden />
+          Keystone
         </a>
-      ))}
-    </nav>
+        <span className="keystone-rule" aria-hidden />
+        {brand}
+      </div>
+      <span className="keystone-tabs-room" aria-hidden />
+      <div className="keystone-bar-side is-end">{children}</div>
+    </div>
   );
 }

@@ -33,6 +33,7 @@ import { BatchLinksDialog } from './BatchLinksDialog.tsx';
 import { ExportDialog } from './ExportDialog.tsx';
 import { Link, useQueryState, useRouter } from '../router.tsx';
 import { useReloadOnChanges } from '../recordsChanged.ts';
+import { goToSystem } from '../stage.ts';
 import { ProfileDialog } from './ProfileDialog.tsx';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -431,7 +432,7 @@ export function InternList() {
           version={interns}
           active={attentionFilter}
           onAction={(key) => {
-            if (key === 'certificate') return window.location.assign(appUrl('certify', '/'));
+            if (key === 'certificate') return goToSystem(appUrl('certify', '/'));
             // Pressing the count that is already on shows everyone again.
             if (key === attentionFilter) update(key === 'physical' || key === 'scan' || key === 'reviews' ? { req: 'any' } : { internship: 'any' });
             else if (key === 'physical') quick({ req: 'physical' });

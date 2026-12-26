@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { LogIn, TriangleAlert, Users } from 'lucide-react';
 import { GatePanel, GateProblem } from '../../components/Gate';
+import { Opening } from '../../components/Opening';
 import { Splash } from '../../components/Splash';
 import { insideKeystone } from '../../place';
 import {
@@ -160,7 +161,7 @@ export function ProgressGate({ children }: { children: React.ReactNode }) {
   }
 
   if (phase.kind === 'checking' || phase.kind === 'opening') {
-    return <Splash title="Daily Progress" message={phase.kind === 'checking' ? 'Checking your sign-in…' : 'Opening the records…'} />;
+    return <Opening system="progress" title="Daily Progress" message={phase.kind === 'checking' ? 'Checking your sign-in…' : 'Opening the records…'} />;
   }
 
   if (phase.kind === 'failed') {

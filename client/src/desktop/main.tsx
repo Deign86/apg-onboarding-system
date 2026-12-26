@@ -23,7 +23,7 @@ if (isTauri() && !insideKeystone()) {
 /**
  * The desktop app's one page. Each system opens at its own address, and each address loads only its own screens and
  * styles: APG Onboard at /onboard, APG Certify at /certify, and the chooser and APG Daily Progress everywhere else
- * (Shell.tsx). Tauri answers this page for any address it does not have, so a reload stays where it was.
+ * (Shell.tsx). Inside Keystone the page stays when another system is opened (stage.tsx). Tauri answers this page for any address it does not have, so a reload stays where it was.
  */
 // Inside Keystone a page is asked for as `?at=/onboard/interns/3`: Keystone's own page answers any address it does not
 // have, so only this one is sure to open (docs/DESKTOP.md). The address then reads as the page it is.
@@ -32,7 +32,10 @@ if (at?.startsWith('/') && !at.startsWith('//')) window.history.replaceState(nul
 
 const path = window.location.pathname.slice(ROOT.length) || '/';
 const under = (prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
-if (insideKeystone()) void import('./keystoneSession.ts').then((m) => m.keepKeystoneSession());
-if (under('/onboard')) void import('./onboard/main.tsx');
-else if (under('/certify')) void import('./certify/main.tsx');
+if (insideKeystone()) {
+  void import('./keystoneSession.ts').then((m) => m.keepKeystoneSession());
+  // The three systems share the page, so moving between them opens nothing again.
+  void import('./stage.tsx').then((m) => m.openStage());
+} else if (under('/onboard')) void import('./onboard/main.tsx').then((m) => m.open());
+else if (under('/certify')) void import('./certify/main.tsx').then((m) => m.open());
 else void import('./home.tsx');

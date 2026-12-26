@@ -1,5 +1,5 @@
 import { insideKeystone } from '../place.ts';
-import { BackToKeystone, InternSystemsNav } from './KeystoneBar.tsx';
+import { KeystoneBar } from './KeystoneBar.tsx';
 import { LayoutGrid, type LucideIcon, LogOut, RefreshCw, Settings, SunMoon, Type } from 'lucide-react';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
@@ -284,22 +284,18 @@ export function AppFrame({ app, children }: { app: AppInfo; children: ReactNode 
     hereRef.current = currentPath() + window.location.search;
   });
   const frame = useMemo(() => ({ title: titleSlot }), [titleSlot]);
-  return (
-    <div className="app-shell has-inline-head">
-      <header className="app-header is-inline">
-        <div className="header-title">
-          <div className="brand-row">
-            <BackToKeystone />
-            <Link to="/" className="brand" aria-label={`${app.title} home`}>
-              <img src={APP_ICONS[app.key]} alt="" />
-              <Wordmark name={app.title} />
-            </Link>
-            {/* The app's pages as tabs beside its name; an app with one page (both, today) shows none. */}
-            <SectionTabs sections={app.sections} />
-            <InternSystemsNav current={app.key} />
-          </div>
-        </div>
-        {/* Top right: Help (?), Settings, Systems, and the signed-in name, whose menu has Sign out. */}
+  const brand = (
+    <>
+      <Link to="/" className="brand" aria-label={`${app.title} home`}>
+        <img src={APP_ICONS[app.key]} alt="" />
+        <Wordmark name={app.title} />
+      </Link>
+      {/* The app's pages as tabs beside its name; an app with one page (both, today) shows none. */}
+      <SectionTabs sections={app.sections} />
+    </>
+  );
+  // Top right: Help (?), Settings, Systems, and the signed-in name, whose menu has Sign out.
+  const links = (
         <div className="header-links">
           {app.tools}
           {app.settings ? (
@@ -326,12 +322,27 @@ export function AppFrame({ app, children }: { app: AppInfo; children: ReactNode 
             />
           </span>
         </div>
+  );
+  // Inside Keystone the bar is every system's (KeystoneBar.tsx), and this header only the page's title.
+  const inKeystone = insideKeystone();
+  return (
+    <div className={`app-shell has-inline-head${inKeystone ? ' has-keystone-bar' : ''}`}>
+      {inKeystone ? <KeystoneBar system={app.key} brand={brand}>{links}</KeystoneBar> : null}
+      <header className="app-header is-inline">
+        {inKeystone ? null : (
+          <>
+            <div className="header-title">
+              <div className="brand-row">{brand}</div>
+            </div>
+            {links}
+          </>
+        )}
         {/* The page's title (with a Back button on inner pages) and its buttons on the same line, across the full width. */}
-        <div className="header-page" ref={setTitleSlot} />
+        <div className="header-page" ref={setTitleSlot} data-moves />
       </header>
       <AppInfoContext.Provider value={app}>
         <FrameContext.Provider value={frame}>
-          <main>{children}</main>
+          <main data-moves>{children}</main>
         </FrameContext.Provider>
       </AppInfoContext.Provider>
     </div>

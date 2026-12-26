@@ -19,7 +19,7 @@ import {
   signOut as firebaseSignOut,
 } from 'firebase/auth';
 import { connectFirestoreEmulator, doc, type DocumentReference, type Firestore, getDocFromServer, initializeFirestore } from 'firebase/firestore';
-import { setRole } from '../access.ts';
+import { opensOnboard, setRole } from '../access.ts';
 import { connectStorageEmulator, type FirebaseStorage, getStorage } from 'firebase/storage';
 
 /** The company's document in Keystone's project (Keystone's platform/firestore.ts, COMPANY). */
@@ -103,8 +103,47 @@ export function sentence(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong.';
 }
 
-/** The member signed in on this computer, or null. A sign-in that is not a member is signed out, with why. */
-export async function signedIn(): Promise<{ user: string | null; error?: string }> {
+interface SignedIn {
+  user: string | null;
+  error?: string;
+}
+
+let known: Promise<SignedIn> | null = null;
+let checkedAt = 0;
+
+/**
+ * The member signed in on this computer, or null. A sign-in that is not a member is signed out, with why. Asked once for
+ * the page: the systems that share it (stage.tsx) need not each ask again.
+ */
+export function signedIn(): Promise<SignedIn> {
+  if (known) return known;
+  const asked = askSignedIn();
+  known = asked;
+  const forget = () => {
+    if (known === asked) known = null;
+  };
+  asked.then((answer) => answer.user === null && forget(), forget);
+  return asked;
+}
+
+/** How long an answer about the member stands before a move between systems asks again. */
+const CHECK_EVERY_MS = 60_000;
+
+/** Asks again, behind the page, whether the member may still open what is open; if not, back to Keystone. */
+export async function checkMemberAgain(): Promise<void> {
+  if (Date.now() - checkedAt < CHECK_EVERY_MS) return;
+  const before = opensOnboard();
+  try {
+    await memberName();
+  } catch (error) {
+    // Out of reach is not refused: the records say so themselves when they are asked for.
+    if (error instanceof FirebaseError && error.code !== 'permission-denied') return;
+    return window.location.assign('/');
+  }
+  if (opensOnboard() !== before) window.location.reload();
+}
+
+async function askSignedIn(): Promise<SignedIn> {
   const { auth } = open();
   await auth.authStateReady();
   if (!auth.currentUser) return { user: null };
@@ -129,6 +168,7 @@ export async function signIn(email: string, password: string): Promise<string> {
 }
 
 export async function signOut(): Promise<void> {
+  known = null;
   await firebaseSignOut(open().auth);
 }
 
@@ -164,6 +204,7 @@ async function memberName(): Promise<string> {
   // As Keystone's rules read it: a member without a role opens no Onboard.
   const role = member.get('role');
   setRole(typeof role === 'string' ? role : '');
+  checkedAt = Date.now();
   const name = member.get('name');
   return typeof name === 'string' && name.trim() ? name.trim() : (user.email ?? 'A member');
 }

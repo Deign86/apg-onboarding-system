@@ -545,6 +545,11 @@ function Editor({ initial }: { initial: CertificateEditorData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
 
+  // Leaving within that moment saves at once: the last words typed would be lost.
+  const saveOnLeaving = useRef(saveNow);
+  saveOnLeaving.current = saveNow;
+  useEffect(() => () => void saveOnLeaving.current(), []);
+
   function setText(field: CertificateField, value: string) {
     const original = resolveTemplateText(field.source, values);
     setOverrides((current) => {

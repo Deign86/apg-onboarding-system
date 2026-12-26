@@ -37,7 +37,8 @@ import { displayName, groupByPerson } from './utils/dayReport';
 import { WeeklySchoolReportModal } from './components/WeeklySchoolReport';
 import { InternTurnoverView } from './components/InternTurnoverView';
 import progressIcon from '../assets/progress-icon.png';
-import { BackToKeystone, InternSystemsNav } from '../components/KeystoneBar';
+import { KeystoneBar } from '../components/KeystoneBar';
+import { insideKeystone } from '../place';
 import { HeaderLinks } from './components/HeaderLinks';
 import { excusedOn, useExcused } from '../excused';
 import { shareToday } from './services/sync';
@@ -1698,9 +1699,20 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
     </>
   );
 
+  // Inside Keystone the bar is every system's (components/KeystoneBar.tsx).
+  const inKeystone = insideKeystone();
+  const brand = (
+    <span className="flex items-center gap-[13px]">
+      <img src={progressIcon} alt="" className="h-[34px] w-[34px] shrink-0 object-contain" />
+      <span className="dpr-wordmark">
+        <span className="text-(--gold-bright)">APG</span> Daily Progress
+      </span>
+    </span>
+  );
+
   return (
     <div
-      className={`apg-dpr-root min-h-screen bg-(--surface-input) text-(--ink) font-sans antialiased flex flex-col relative overflow-x-hidden ${className}`.trim()}
+      className={`apg-dpr-root min-h-screen bg-(--surface-input) text-(--ink) font-sans antialiased flex flex-col relative overflow-x-clip ${className}`.trim()}
     >
       <div
         aria-hidden="true"
@@ -1713,21 +1725,21 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
       {/* The same header as APG Onboard and APG Certify (components/ui.tsx AppFrame): the app's icon and name with the
           save status, Systems and the signed-in name on the right; then the page's title and its buttons on one line,
           closed by a fading gold hairline. */}
-      <header className="dpr-shell dpr-header relative z-20 mt-3.5">
-        {/* On a phone the links wrap under the name, on the right, as Onboard's do. */}
-        <div className="mb-3.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <BackToKeystone />
-          <span className="flex items-center gap-[13px]">
-            <img src={progressIcon} alt="" className="h-[34px] w-[34px] shrink-0 object-contain" />
-            <span className="dpr-wordmark">
-              <span className="text-(--gold-bright)">APG</span> Daily Progress
-            </span>
-          </span>
-          <InternSystemsNav current="progress" />
+      {inKeystone && (
+        <KeystoneBar system="progress" className="dpr-shell" brand={brand}>
           <HeaderLinks />
-        </div>
+        </KeystoneBar>
+      )}
+      <header className={`dpr-shell dpr-header relative z-20 ${inKeystone ? '' : 'mt-3.5'}`}>
+        {/* On a phone the links wrap under the name, on the right, as Onboard's do. */}
+        {!inKeystone && (
+          <div className="mb-3.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+            {brand}
+            <HeaderLinks />
+          </div>
+        )}
 
-        <div>
+        <div data-moves>
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
             <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 min-w-0">
               <h1 className="dpr-title mr-1.5 sm:mr-2.5">Daily Report</h1>
@@ -1969,7 +1981,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
         </div>
       </header>
 
-      <main className="dpr-shell relative z-10 flex-1 pt-[22px] pb-10">
+      <main className="dpr-shell relative z-10 flex-1 pt-[22px] pb-10" data-moves>
         <DayReport
           year={selectedYear}
           month={selectedMonth}
