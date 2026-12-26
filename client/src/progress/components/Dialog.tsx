@@ -69,6 +69,8 @@ export function Dialog({
   const titleId = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const escapeBlockedRef = useRef(escapeBlocked);
+  escapeBlockedRef.current = escapeBlocked;
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -92,6 +94,30 @@ export function Dialog({
     };
     // Focus moves in once, as the pop-up opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A button that turns itself off when pressed (a download being made), or goes away, takes the focus with it: keys
+  // then go to the page and not to the pop-up. The pop-up on top still answers them.
+  useEffect(() => {
+    const onLostKey = (event: KeyboardEvent) => {
+      const node = ref.current;
+      if (!node || event.defaultPrevented || (event.key !== 'Escape' && event.key !== 'Tab')) return;
+      if (event.target !== document.body && event.target !== document.documentElement) return;
+      // Not one under another pop-up, nor one in a Daily Progress that another system hides (desktop/stage.tsx).
+      const shown = Array.from(document.querySelectorAll<HTMLElement>('.dpr-dlg')).filter((el) => el.getClientRects().length > 0);
+      if (shown[shown.length - 1] !== node) return;
+      if (event.key === 'Escape') {
+        if (escapeBlockedRef.current) return;
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      event.preventDefault();
+      const items = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null);
+      (items[event.shiftKey ? items.length - 1 : 0] ?? node).focus();
+    };
+    document.addEventListener('keydown', onLostKey);
+    return () => document.removeEventListener('keydown', onLostKey);
   }, []);
 
   // React's keydown, so a field or list inside that handles Escape itself (and says so) comes first, and a pop-up

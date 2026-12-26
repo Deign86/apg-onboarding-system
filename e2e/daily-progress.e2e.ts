@@ -55,7 +55,15 @@ test('the progress report, the school report and the turnover download as PDF an
   await screen.getByText(/^Downloaded APG-Daily_Progress_Report-.*\.pdf$/).waitFor();
   expect(await download('Download Word')).toBe('docx PK');
   await screen.getByText(/^Downloaded APG-Daily_Progress_Report-.*\.docx$/).waitFor();
-  await screen.getByRole('button', 'Close').first().tap();
+
+  // The button pressed is off while the file is made, so it loses the focus: the keys still belong to the pop-up.
+  const report = screen.getByRole('dialog', 'Download progress report');
+  await browser.keyboard.press('Tab');
+  await expect(report.getByRole('button', 'Close').first()).toBeFocused();
+  expect(await download('Download PDF')).toBe('pdf %PDF');
+  await screen.getByText(/^Downloaded APG-Daily_Progress_Report-.*\.pdf$/).waitFor();
+  await browser.keyboard.press('Escape');
+  await expect(report).toHaveCount(0);
 
   await screen.getByRole('button', 'Weekly School Report').tap();
   expect(await download('Download PDF')).toBe('pdf %PDF');
