@@ -19,12 +19,28 @@ npm run dev          # Onboard :5180, Certify :5181, Daily Progress :5182 (APIs 
 npm run typecheck    # every workspace
 npm test             # every workspace; add -w server (or shared, certify, progress, client) for one
 npm run build
+npm run test:e2e     # the three apps in a real browser, on made-up data; run npm run build first
 npm run desktop      # the desktop app, needs Rust
 ```
 
-CI runs typecheck, test and build on every pull request. Run typecheck and tests before calling a change done.
+CI runs typecheck, test, build and test:e2e on every pull request. Run typecheck and tests before calling a change done.
 On a busy PC a slow Onboard test can hit the 5-second limit; rerun in `server/` with `npx vitest run --testTimeout 30000`
 before treating a timeout as a bug.
+
+## End-to-end tests
+
+Load the `e2e` skill (`.claude/skills/e2e`, the upstream text, unchanged) before writing, running or debugging one. What is
+particular to this repo:
+
+- `e2e/*.e2e.ts` drive the built screens on the real servers. `e2e/support/start.mjs` starts the three apps together, seeded, in
+  a temporary folder it deletes after. It never opens `data/`. It needs ports 4310, 4320 and 4330, so stop a running copy first.
+- `npx e2e run e2e/onboard.e2e.ts` runs one file. The first time, `npx @e2e-dev/web install chromium`. After a failure, read
+  `.e2e/results/<test>/trace.md` before changing anything.
+- Tests share one set of records in a run: change a different made-up intern than the other tests do, or add one.
+- Exact locators by role and label, and assertions on what HR or the intern sees. No `agent.*` steps (there is no model key), no
+  sleeps, no skips.
+- They do not cover the desktop app. A server change is still checked in both (Rules).
+- A new screen or flow gets a test here, and a bug fix gets the test that would have caught it.
 
 ## Layout
 
