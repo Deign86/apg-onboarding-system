@@ -15,3 +15,6 @@ dist-link/
 *.log
 .DS_Store
 .claude/settings.local.json
+
+# End-to-end test output
+.e2e/

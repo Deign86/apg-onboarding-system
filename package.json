@@ -19,8 +19,9 @@
     "start:certify": "npm run start -w certify",
     "seed": "npm run seed -w server",
     "move-certificates": "npm run move-from-onboard -w certify",
-    "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w certify && npm run typecheck -w progress && npm run typecheck -w client",
+    "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w certify && npm run typecheck -w progress && npm run typecheck -w client && tsc -p e2e/tsconfig.json",
     "test": "npm run test -w shared && npm run test -w server && npm run test -w certify && npm run test -w progress && npm run test -w client",
+    "test:e2e": "e2e run",
     "start:progress": "npm run start -w progress",
     "desktop": "tauri dev",
     "build:desktop": "tauri build",
@@ -31,6 +32,8 @@
     "node": ">=22.13"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.1"
+    "@e2e-dev/web": "^0.15.5",
+    "@tauri-apps/cli": "^2.13.1",
+    "e2e": "^0.23.1"
   }
 }

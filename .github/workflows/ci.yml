@@ -1,4 +1,4 @@
-# Checks every pull request and main: types, every app's tests, and the pages of every app, the desktop app's included.
+# Checks every pull request and main: types, every app's tests, the end-to-end tests, and the pages of every app, the desktop app's included.
 # The desktop app's installers are built only for a release (release.yml).
 name: Checks
 
@@ -27,8 +27,17 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npx @e2e-dev/web install chromium --with-deps
+      - run: npm run test:e2e
       # tauri-action builds the release with `npm run tauri build`, so the script must exist.
       - run: npm run tauri -- --version
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-results
+          path: .e2e/
+          include-hidden-files: true
+          if-no-files-found: ignore
 
   # The installers are built on Windows and macOS, so the desktop page is built on Windows here too: a path that only
   # works on Linux fails a pull request, not a release.
