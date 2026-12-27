@@ -602,12 +602,12 @@
 }
 
 .dpr-row--focus {
-  grid-template-columns: minmax(0, 1fr) 112px auto 64px;
+  grid-template-columns: minmax(0, 1fr) 144px auto 64px;
   padding: 13px 20px 13px 24px;
 }
 
 .dpr-row--sheet {
-  grid-template-columns: minmax(0, 1fr) 128px 176px 64px;
+  grid-template-columns: minmax(0, 1fr) 144px 176px 64px;
   padding: 9px 16px 9px 20px;
 }
 
@@ -1542,7 +1542,7 @@
   }
 
   .dpr-time {
-    width: 120px;
+    width: 144px;
     margin-top: 0;
   }
 
@@ -1626,6 +1626,26 @@
 
   .dpr-search {
     flex: 1 1 200px;
+  }
+
+  /* The list of interns to add is as wide as the tools and under them all, wherever its button wrapped to. */
+  .dpr-tools {
+    position: relative;
+  }
+
+  .dpr-addwrap {
+    position: static;
+  }
+
+  .dpr-picker {
+    right: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+  }
+
+  .dpr-picker .dpr-search {
+    flex: none;
   }
 
   .dpr-picker-list {

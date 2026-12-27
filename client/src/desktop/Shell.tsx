@@ -213,15 +213,17 @@ export function Shell() {
   // Moving between the chooser and a system opens the page afresh (links, not in-page moves), so a system's records
   // are opened and saved by that system alone. Leaving Daily Progress with changes not saved yet asks first.
   const [page] = useState(route);
-  const [who, setWho] = useState<{ kind: 'checking' } | { kind: 'out'; error?: string } | { kind: 'in'; name: string }>({ kind: 'checking' });
+  const [who, setWho] = useState<{ kind: 'checking' } | { kind: 'unreached'; error: string } | { kind: 'out'; error?: string } | { kind: 'in'; name: string }>({ kind: 'checking' });
+
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     if (!configured() || route() === 'progress') return;
     signedIn().then(
       (answer) => setWho(answer.user === null ? { kind: 'out', error: answer.error } : { kind: 'in', name: answer.user }),
-      (e: Error) => setWho({ kind: 'out', error: e.message }),
+      (e: Error) => setWho({ kind: 'unreached', error: e.message }),
     );
-  }, []);
+  }, [tries]);
 
   if (!configured()) {
     return (
@@ -247,6 +249,25 @@ export function Shell() {
   }
 
   if (who.kind === 'checking') return <Splash message="Checking your sign-in…" />;
+  if (who.kind === 'unreached') {
+    return (
+      <GatePanel kicker="APG Intern Systems" title="The records did not open">
+        <GateProblem>{who.error}</GateProblem>
+        <div className="gate-actions">
+          <button
+            type="button"
+            className="gate-button"
+            onClick={() => {
+              setWho({ kind: 'checking' });
+              setTries((n) => n + 1);
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      </GatePanel>
+    );
+  }
   if (who.kind === 'out') return <SignIn error={who.error} onSignedIn={(name) => setWho({ kind: 'in', name })} />;
   return <Systems name={who.name} />;
 }

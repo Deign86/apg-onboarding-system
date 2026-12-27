@@ -1,4 +1,5 @@
 import {
+  type FileKind,
   INTERN_EDITABLE_FIELDS,
   INTERN_INTERNSHIP_FIELDS,
   type InternInternshipField,
@@ -40,14 +41,13 @@ export const intakePath = (token: string, name: string) => `keystone/apg/intake/
 /** A link's token: what intern_links.token holds (records.ts › internForToken checks the same). */
 export const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
 
+export { linkEmail } from '@apg/shared';
+
 /**
- * The address an intern signs in with, as the link document keeps it and Keystone's rules compare it with the signed-in
- * account's: trimmed and in lower case, or null when the record has none that could receive a sign-in link.
+ * What files the intern may send for a requirement. The link page sends them straight to Keystone, whose storage.rules
+ * take PDFs and pictures from interns, not Word; the office server takes a CV as Word too.
  */
-export function linkEmail(email: string | null | undefined): string | null {
-  const address = String(email ?? '').trim().toLowerCase();
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(address) && address.length <= 254 ? address : null;
-}
+export const internAccepts = (accepts: FileKind, onLinkPage: boolean): FileKind => (onLinkPage && accepts === 'document' ? 'scan' : accepts);
 
 /** How many of the intern's requests the link document remembers as taken in or refused. */
 export const REMEMBERED = 50;

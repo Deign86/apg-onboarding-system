@@ -323,6 +323,8 @@ export interface InternSummary {
   suspensions: Suspension[];
   /** When the intern's link stops working, while it is open (made, not turned off, not past its last day); else null. */
   linkOpenUntil: string | null;
+  /** Whether the record has an email address, which the intern link page signs the intern in with. */
+  hasEmail: boolean;
   /** How many details an intern link asks for are still blank (mobile number, school, course, emergency contact). */
   detailsMissing: number;
   /** Where the intern stands on the Google reviews asked for before their Certificate of Completion. */

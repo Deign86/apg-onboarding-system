@@ -29,7 +29,8 @@ The desktop app started empty: nothing is copied in from the office computer's S
 - **Signing in** (`client/src/desktop/cloud.ts`) is a Keystone account: an email and password the CEO made in Keystone's
   User Accounts. A sign-in opens the records only when it is a member of APG's records (`keystone/apg/members/{uid}`),
   as in Keystone and the attendance tracker. "Forgot your password" sends Firebase's reset email, the same one Keystone
-  sends. The sign-in stays on the computer until Sign out. Onboard's and Certify's own accounts, passwords and backups
+  sends. The sign-in stays on the computer until Sign out: only an account Keystone refuses is signed out, never one
+  that could not be checked, as on weak Wi-Fi, where the page says that the records did not open and offers to try again. Onboard's and Certify's own accounts, passwords and backups
   are Keystone's here: their screens say so instead.
 - **APG Daily Progress** (`client/src/progress/`) is the same screens as the web version, with the same saving
   (`services/sync.ts`): one records file with a version, saved a few seconds after each change, and a save that never
@@ -66,6 +67,8 @@ The desktop app started empty: nothing is copied in from the office computer's S
   computer's changes appear without a reload.
 - **Their files** (scanned papers, ID pictures, certificates, signatures) go to Firebase Storage before the version that
   names them is saved, and are removed after the version that dropped them is. Only members read them.
+  An upload that stands still for 45 seconds is given up with a word about the internet, since every other request
+  waits behind it; one that is only slow goes on, and the page says how far it is (`Sending.tsx`).
 - **The interns** for Daily Progress come from APG Onboard, as on the office computer: each time the records open,
   Onboard's roster (`GET /api/bridge/roster`, every intern with an APG employee ID) is brought into the intern list by
   employee ID (`progress/services/roster.ts`). Daily Progress has no server here, so it starts Onboard in its page and
@@ -102,7 +105,8 @@ for a phone to reach, so its links open **the intern link page** instead: the sa
 - **What the link shows.** After each saved version, any computer with Onboard open publishes each open link's view
   (what Onboard's own `GET /api/submit/<token>` answers) to `keystone/apg/isys_links/<token>`, with the intern's email
   address and the link's expiry. It removes the documents of links that were turned off, expired or archived
-  (`desktop/onboard/links.ts`). A link is made only once the intern's record has an email address.
+  (`desktop/onboard/links.ts`). A link is made only once the intern's record has an email address, one by one or for
+  many interns at once. Files come as PDFs or pictures: Keystone's `storage.rules` take no Word file from an intern.
 - **Signing in.** Having the link opens nothing. The page asks for the intern's email address and Firebase emails a
   sign-in link to it (`client/src/link/SignIn.tsx`). Signed in with the address on the record, the intern reads that
   one document until the link expires; any other address, or none, is refused by Keystone's rules. The page never says

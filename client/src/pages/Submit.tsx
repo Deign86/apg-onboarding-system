@@ -29,6 +29,7 @@ import { ApiError, api, errorMessage, uploadWithProgress } from '../api.ts';
 import { Brand, formatTimestamp } from '../components/ui.tsx';
 import { useUnsavedWarning } from '../components/Dialog.tsx';
 import { WorkDaysPicker } from '../components/WorkDaysPicker.tsx';
+import { internAccepts } from '../internLink.ts';
 import { signedInAs } from '../place.ts';
 import { useToast } from '../toasts.tsx';
 import './submit.css';
@@ -443,6 +444,7 @@ function RequirementUpload({
   item: SubmissionView['requirements'][number];
   onView: (view: SubmissionView) => void;
 }) {
+  const accepts = internAccepts(def.accepts, signedInAs() !== null);
   const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -573,7 +575,7 @@ function RequirementUpload({
           </p>
         ) : (
           <p className="submit-hint">
-            {def.hint} {ACCEPT_DESCRIPTION[def.accepts]}, up to 15 MB. Or take photos of the paper, up to {MAX_PHOTO_PAGES} pages.
+            {def.hint} {ACCEPT_DESCRIPTION[accepts]}, up to 15 MB. Or take photos of the paper, up to {MAX_PHOTO_PAGES} pages.
           </p>
         )}
         {busy && progress !== null ? (
@@ -650,7 +652,7 @@ function RequirementUpload({
             ref={inputRef}
             type="file"
             hidden
-            accept={ACCEPT_ATTRIBUTE[def.accepts]}
+            accept={ACCEPT_ATTRIBUTE[accepts]}
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = '';

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, Cloud, CloudUpload, LayoutGrid, LogOut, Settings, TriangleAlert } from 'lucide-react';
+import { ChevronDown, Cloud, CloudOff, CloudUpload, LayoutGrid, LogOut, Settings, TriangleAlert } from 'lucide-react';
 import { getState, signOut, subscribe, words, type SyncState } from '../services/sync';
 import { insideKeystone } from '../../place';
 import { SettingsDialog } from './SettingsDialog';
@@ -15,7 +15,7 @@ export function HeaderLinks() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1">
-      <SaveStatus save={s.save} interns={s.interns} live={s.live} />
+      <SaveStatus save={s.save} interns={s.interns} live={s.live} offline={s.offline} />
       <button
         type="button"
         onClick={() => setSettingsOpen(true)}
@@ -44,14 +44,16 @@ export function HeaderLinks() {
   );
 }
 
-function SaveStatus({ save, interns, live }: Pick<SyncState, 'save' | 'interns' | 'live'>) {
+function SaveStatus({ save, interns, live, offline }: Pick<SyncState, 'save' | 'interns' | 'live' | 'offline'>) {
   const from = [
-    live ? "Live: other computers' changes show here as they are made." : '',
+    live && !offline ? "Live: other computers' changes show here as they are made." : '',
     interns.kind === 'merged' ? `${interns.count} interns from ${words().internsFrom}` : '',
   ]
     .filter(Boolean)
     .join(' ') || undefined;
   const label = (text: string) => <span className="sr-only sm:not-sr-only">{text}</span>;
+  // A sign-in that ran out or a conflict still needs the person, internet or not.
+  const away = offline && save.kind !== 'sign-in' && save.kind !== 'conflict';
   return (
     <span
       role="status"
@@ -59,19 +61,27 @@ function SaveStatus({ save, interns, live }: Pick<SyncState, 'save' | 'interns' 
       title={from}
       className="mr-2 inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-(--quiet)"
     >
-      {save.kind === 'saved' && (
+      {away && (
+        <>
+          <CloudOff className="h-4 w-4 shrink-0 text-(--danger)" aria-hidden />
+          <span className="text-(--danger)">
+            No internet{label(': your changes are kept here')}
+          </span>
+        </>
+      )}
+      {!away && save.kind === 'saved' && (
         <>
           <Cloud className="h-4 w-4 shrink-0 text-(--gold)" aria-hidden />
           {label(`${live ? 'Live · ' : ''}${save.at ? `Saved at ${save.at}` : 'Up to date'}`)}
         </>
       )}
-      {(save.kind === 'waiting' || save.kind === 'saving') && (
+      {!away && (save.kind === 'waiting' || save.kind === 'saving') && (
         <>
           <CloudUpload className="h-4 w-4 shrink-0 text-(--gold)" aria-hidden />
           {label('Saving…')}
         </>
       )}
-      {(save.kind === 'sign-in' || save.kind === 'failed' || save.kind === 'conflict') && (
+      {!away && (save.kind === 'sign-in' || save.kind === 'failed' || save.kind === 'conflict') && (
         <>
           <TriangleAlert className="h-4 w-4 shrink-0 text-(--danger)" aria-hidden />
           <span className="text-(--danger)">{label('Not saved')}</span>

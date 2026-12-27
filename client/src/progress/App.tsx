@@ -62,6 +62,7 @@ import {
   saveInternDirectory,
   upsertTaskRow,
 } from './services/storage';
+import { checklistFor } from './utils/checklist';
 
 export interface DailyProgressAppProps {
   className?: string;
@@ -69,18 +70,6 @@ export interface DailyProgressAppProps {
 
 /** The calendars' weekday heads, Sunday first. */
 const CALENDAR_WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-
-const checkAllDetails = (details?: string[]): string[] | undefined => {
-  if (!details || details.length === 0) return details;
-  return details.map((d) =>
-    d.startsWith('[x] ') || d.startsWith('[X] ') ? d : `[x] ${d}`
-  );
-};
-
-const uncheckAllDetails = (details?: string[]): string[] | undefined => {
-  if (!details || details.length === 0) return details;
-  return details.map((d) => d.replace(/^\[[xX]\]\s*/, ''));
-};
 
 /** The interns the page lists: not the old employee numbers, and not the names that were never interns. */
 const showInDirectory = (p: InternProfile): boolean => {
@@ -1014,21 +1003,20 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
     []
   );
 
+  /** Each checklist as it was before its task was marked Completed, to give back when that is taken back. */
+  const checklistsBefore = useRef(new Map<string, string[]>());
+
   const handleUpdateStatus = useCallback((taskId: string, status: TaskStatus) => {
     setTasks((prev) =>
       prev.map((t) => {
         if (t.id !== taskId) return t;
-        if (t.details && t.details.length > 0) {
-          const nextDetails =
-            status === 'Completed'
-              ? checkAllDetails(t.details)
-              : uncheckAllDetails(t.details);
-          patchTaskRow(taskId, { status, details: nextDetails }, 200);
-          return {
-            ...t,
-            status,
-            details: nextDetails,
-          };
+        if (status === 'Completed' && t.status !== 'Completed' && t.details) checklistsBefore.current.set(taskId, t.details);
+        const before = t.status === 'Completed' ? checklistsBefore.current.get(taskId) : undefined;
+        const details = checklistFor(status, t.details, before);
+        // The ticks go along only when they change, so ones another person made meanwhile stay.
+        if (details !== t.details) {
+          patchTaskRow(taskId, { status, details }, 200);
+          return { ...t, status, details };
         }
         patchTaskRow(taskId, { status }, 200);
         return { ...t, status };

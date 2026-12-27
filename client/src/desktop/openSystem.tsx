@@ -1,6 +1,6 @@
 import { type ComponentType, type ReactNode, StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { GatePanel } from '../components/Gate.tsx';
+import { GatePanel, GateProblem } from '../components/Gate.tsx';
 import { Opening } from '../components/Opening.tsx';
 import { CLOSED, opensOnboard } from '../access.ts';
 import { appUrl } from '../apps.ts';
@@ -11,9 +11,24 @@ import { applySavedTheme } from '../theme.ts';
 import { ToastProvider } from '../toasts.tsx';
 import '../styles.css';
 import { signedIn } from './cloud.ts';
+import { Sending } from './Sending.tsx';
 import { type SystemKey, answerRequestsInThePage, setOpenSystem, system } from './systems.ts';
 
 const NAMES: Record<SystemKey, string> = { onboard: 'Onboard', certify: 'Certify' };
+
+/** The sign-in could not be checked, as on weak Wi-Fi. */
+function OutOfReach({ name, problem, onRetry }: { name: string; problem: string; onRetry: () => void }) {
+  return (
+    <GatePanel kicker={name} title="The records did not open">
+      <GateProblem>{problem}</GateProblem>
+      <div className="gate-actions">
+        <button type="button" className="gate-button" onClick={onRetry}>
+          Try again
+        </button>
+      </div>
+    </GatePanel>
+  );
+}
 
 /** For a member whose role opens neither Onboard nor Certify (access.ts). */
 function Closed({ system }: { system: SystemKey }) {
@@ -36,7 +51,8 @@ function Closed({ system }: { system: SystemKey }) {
  * in goes back to the first page to sign in.
  */
 function OnRecords({ system: key, App }: { system: SystemKey; App: ComponentType }) {
-  const [who, setWho] = useState<'checking' | 'in' | 'closed'>('checking');
+  const [who, setWho] = useState<'checking' | 'in' | 'closed' | { problem: string }>('checking');
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     signedIn().then(
       (answer) => {
@@ -45,17 +61,30 @@ function OnRecords({ system: key, App }: { system: SystemKey; App: ComponentType
         if (opensOnboard()) void system(key).catch(() => undefined);
         setWho(opensOnboard() ? 'in' : 'closed');
       },
-      () => window.location.assign('/'),
+      (error: Error) => setWho({ problem: error.message }),
     );
-  }, [key]);
+  }, [key, tries]);
   // Says which system is opening while the sign-in is checked (the screens then say it themselves).
   if (who === 'checking') return <Opening system={key} title={NAMES[key]} message="Checking your sign-in…" />;
   if (who === 'closed') return <Closed system={key} />;
+  if (who !== 'in') {
+    return (
+      <OutOfReach
+        name={NAMES[key]}
+        problem={who.problem}
+        onRetry={() => {
+          setWho('checking');
+          setTries((n) => n + 1);
+        }}
+      />
+    );
+  }
   return (
     <StrictMode>
       <RouterProvider>
         <ToastProvider>
           <App />
+          <Sending />
         </ToastProvider>
       </RouterProvider>
     </StrictMode>

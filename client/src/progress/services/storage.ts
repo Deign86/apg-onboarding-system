@@ -478,13 +478,6 @@ class IndexedTaskRepository {
           next = { ...next, details: checkAllDetails(next.details) };
         }
       }
-      const lower = next.task.toLowerCase();
-      const isDefaultListing =
-        /\blook(?:ing)?\s+for\b/.test(lower) &&
-        (lower.includes('listing') || lower.includes('inquir'));
-      if (isDefaultListing && (next.time || '').trim() === '9:00 AM - 5:00 PM') {
-        next = { ...next, time: '' };
-      }
       return next;
     };
 

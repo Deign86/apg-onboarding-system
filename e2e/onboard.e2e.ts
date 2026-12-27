@@ -40,6 +40,31 @@ describe('signed in', () => {
     await expect(screen.getByRole('checkbox', 'CV or Résumé: physical copy received')).toBeChecked();
   });
 
+  test('the day a physical copy came in is saved as typed, and a day still to come is refused', async ({ app, screen, browser }) => {
+    await app.open('/interns/2');
+    const day = screen.getByLabel('Memorandum of Understanding (MOU): day the physical copy came in');
+    const asked: string[] = [];
+    await browser.route('**/api/interns/2/requirements/*', async (route) => {
+      asked.push(route.request.postData ?? '');
+      await route.continue();
+    });
+
+    // Over a whole date, so nearly every key makes another valid one: month 1, then 11, and so on.
+    await day.focus();
+    await browser.keyboard.type('11122026');
+    await browser.keyboard.press('Enter');
+    await expect.poll(() => asked).toEqual(['{"receivedOn":"2026-11-12"}']);
+    await expect(day).toHaveValue('2026-11-12');
+    await expect(day).not.toHaveAttribute('readonly');
+
+    await day.focus();
+    await browser.keyboard.type('01012090');
+    await screen.getByRole('heading', 'Maria R. Bautista').tap();
+    await expect(screen.getByText('That day has not come yet, so it is still November 12, 2026.')).toBeVisible();
+    await browser.reload();
+    await expect(day).toHaveValue('2026-11-12');
+  });
+
   test('a scan that is not really a PDF is refused; a real one is stored', async ({ app, screen, browser }) => {
     const card = screen.getByRole('article', 'Recommendation or Endorsement Letter');
     const upload = card.getByRole('button', /^Upload the scanned copy/);

@@ -201,7 +201,90 @@ test('a removed task comes back with Undo, and stays after a reload', async ({ a
   await expect(screen.getByRole('button', /Carlo/).first()).toBeVisible();
 });
 
-// Follows the test above, which logs Carlo's work. No later test needs Carlo active.
+// Follows the test above, which logs Carlo's work.
+test('a time and the ticks of a checklist stay as they were entered, whatever the status and after a reload', async ({ app, screen, browser }) => {
+  await onSaturday(browser);
+  await signIn(app, screen);
+  await browser.goto(PROGRESS);
+  const carlo = screen.getByRole('complementary', 'Present today').getByRole('button', /^Carlo /);
+  await carlo.tap();
+  const tasks = screen.getByRole('region', "Carlo's tasks");
+
+  // The task every intern starts with, and the hours people write most.
+  await tasks.getByRole('textbox', 'Time for Look for listing and inquiries').fill('9:00 AM - 5:00 PM');
+  await browser.keyboard.press('Enter');
+  // A line under the task's own becomes an item of its checklist.
+  await tasks.getByRole('textbox', 'New task for Carlo').fill('Post the units\nMarketplace\nGroups\nPage');
+  await browser.keyboard.press('Enter');
+
+  const item = (name: string) => tasks.getByRole('checkbox', name);
+  const mark = (status: string) => tasks.getByRole('group', 'Status').last().getByRole('button', status).tap();
+  const oneTicked = async () => {
+    await expect(item('Marketplace')).toBeChecked();
+    await expect(item('Groups')).not.toBeChecked();
+    await expect(item('Page')).not.toBeChecked();
+  };
+  await item('Marketplace').tap();
+  await mark('Blocked');
+  await oneTicked();
+  await mark('In progress');
+  await oneTicked();
+  // Completed by mistake, then taken back.
+  await mark('Completed');
+  await expect(item('Page')).toBeChecked();
+  const saved = browser.waitForResponse('**/api/records');
+  await mark('In progress');
+  await oneTicked();
+  await saved;
+  await screen.getByText(/^Saved at/).waitFor();
+  await browser.reload();
+  await carlo.tap();
+  await oneTicked();
+  await expect(tasks.getByRole('textbox', 'Time for Look for listing and inquiries')).toHaveValue('9:00 AM - 5:00 PM');
+  // All of it can be read: cut off, it looked erased.
+  expect(await browser.evaluate<boolean>(`(() => { const time = document.querySelector('.dpr-time'); return time.scrollWidth <= time.clientWidth; })()`)).toBe(true);
+});
+
+test('on a phone, the list of interns to add is on the screen', async ({ app, screen, browser }) => {
+  await browser.setViewport({ width: 375, height: 812 });
+  await signIn(app, screen);
+  await browser.goto(PROGRESS);
+  await screen.getByRole('button', 'Add intern present today').first().tap();
+  await expect(screen.getByRole('group', 'Active interns')).toBeVisible();
+
+  const { left, right, search } = await browser.evaluate<{ left: number; right: number; search: number }>(`(() => {
+    const list = document.querySelector('.dpr-picker');
+    const box = list.getBoundingClientRect();
+    return { left: box.left, right: box.right, search: list.querySelector('.dpr-search').getBoundingClientRect().height };
+  })()`);
+  expect(left >= 0 && right <= 375).toBe(true);
+  expect(search < 60).toBe(true);
+});
+
+test('without internet the page says so, and what is typed goes once it is back', async ({ app, screen, browser }) => {
+  await signIn(app, screen);
+  await browser.goto(PROGRESS);
+  await screen.getByRole('button', 'Weekly School Report').waitFor();
+  const internet = (on: boolean) =>
+    browser.evaluate<boolean>(`(() => {
+      Object.defineProperty(navigator, 'onLine', { value: ${on}, configurable: true });
+      return window.dispatchEvent(new Event('${on ? 'online' : 'offline'}'));
+    })()`);
+
+  await browser.route('**/api/records', (route) => route.abort());
+  await internet(false);
+  await markPresent(screen, 'Juan');
+  await expect(screen.getByText(/^Not saved: /)).toBeVisible();
+  await expect(screen.getByText('No internet: your changes are kept here')).toBeVisible();
+
+  await browser.unroute('**/api/records');
+  await internet(true);
+  await screen.getByText(/^Saved at/).waitFor();
+  await browser.reload();
+  await expect(screen.getByRole('complementary', 'Present today').getByRole('button', /^Juan /)).toBeVisible();
+});
+
+// No later test needs Carlo active.
 test('an archived intern still has a school report and a turnover', async ({ app, screen, browser }) => {
   await onSaturday(browser);
   await signIn(app, screen);

@@ -363,6 +363,7 @@ export function internRoutes(ctx: AppContext): Router {
       if (body.receivedOn !== undefined) {
         const next = body.receivedOn === null || body.receivedOn === '' ? null : body.receivedOn;
         if (next !== null && !isIsoDate(next)) throw badRequest('Enter a valid date.', 'receivedOn');
+        if (next !== null && (next as string) > todayIso()) throw badRequest('That day has not come yet.', 'receivedOn');
         if (next !== null && !def.needsOriginal) throw badRequest('This item needs no physical copy.');
         if (next !== receivedOn) {
           receivedOn = next as string | null;
@@ -414,6 +415,7 @@ export function internRoutes(ctx: AppContext): Router {
       const raw = (req.body as { issuedOn?: unknown } | undefined)?.issuedOn;
       const issuedOn = raw === undefined || raw === null || raw === '' ? null : raw;
       if (issuedOn !== null && !isIsoDate(issuedOn)) throw badRequest('Enter a valid date.', 'issuedOn');
+      if (issuedOn !== null && (issuedOn as string) > todayIso()) throw badRequest('That day has not come yet.', 'issuedOn');
       run(db, 'UPDATE interns SET coc_outside = 1, coc_outside_on = :on, updated_at = :now WHERE id = :id', { on: issuedOn, now: nowIso(), id });
       logActivity(
         db,

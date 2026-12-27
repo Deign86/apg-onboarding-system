@@ -6,6 +6,7 @@ import { Dialog } from '../components/Dialog.tsx';
 import { QrBigView } from '../components/QrBigView.tsx';
 import { type QrCard, QrCode, downloadQrPng, downloadQrSheet } from '../components/QrCode.tsx';
 import { Segmented } from '../components/ui.tsx';
+import { inDesktopApp } from '../place.ts';
 import { Link } from '../router.tsx';
 import { useSession } from '../session.tsx';
 import { useToast } from '../toasts.tsx';
@@ -28,6 +29,12 @@ function owesSomething(intern: InternSummary): boolean {
   return intern.requirementsComplete < intern.requirementsTotal || intern.detailsMissing > 0 || (intern.reviews.open && intern.reviews.toSend > 0);
 }
 
+/** Whether a link made for them would open: in the desktop app its page signs the intern in with their email address. */
+const canOpen = (intern: InternSummary): boolean => intern.hasEmail || !inDesktopApp();
+
+/** Whether they can be ticked here. */
+const canChoose = (intern: InternSummary): boolean => !intern.archived && canOpen(intern);
+
 export function BatchLinksDialog({ interns, scope, onClose }: { interns: InternSummary[]; scope: string; onClose: () => void }) {
   const { settings } = useSession();
   const toast = useToast();
@@ -38,7 +45,7 @@ export function BatchLinksDialog({ interns, scope, onClose }: { interns: InternS
     () =>
       new Set(
         interns
-          .filter((intern) => !intern.archived && !intern.outcome && !intern.linkOpenUntil && owesSomething(intern))
+          .filter((intern) => canChoose(intern) && !intern.outcome && !intern.linkOpenUntil && owesSomething(intern))
           .map((intern) => intern.id),
       ),
   );
@@ -223,7 +230,7 @@ export function BatchLinksDialog({ interns, scope, onClose }: { interns: InternS
           {picked.length} chosen{keptCount ? ` · ${keptCount} already open, kept as they are` : ''}
         </span>
         <span className="batch-links-pick">
-          <button type="button" className="btn btn-text btn-small" onClick={() => setChosen(new Set(interns.filter((intern) => !intern.archived).map((intern) => intern.id)))}>
+          <button type="button" className="btn btn-text btn-small" onClick={() => setChosen(new Set(interns.filter(canChoose).map((intern) => intern.id)))}>
             Choose all
           </button>
           <button type="button" className="btn btn-text btn-small" onClick={() => setChosen(new Set())}>
@@ -235,17 +242,19 @@ export function BatchLinksDialog({ interns, scope, onClose }: { interns: InternS
         {interns.map((intern) => {
           const note = intern.archived
             ? 'Archived: restore the record first'
-            : intern.linkOpenUntil
-              ? `Link open until ${formatDateShort(officeDay(intern.linkOpenUntil))} · kept`
-              : intern.outcome
-                ? 'Internship ended'
-                : owesSomething(intern)
-                  ? 'Gets a new link'
-                  : 'Has everything in';
+            : !canOpen(intern)
+              ? 'Add their email address first, with Edit profile on their record'
+              : intern.linkOpenUntil
+                ? `Link open until ${formatDateShort(officeDay(intern.linkOpenUntil))} · kept`
+                : intern.outcome
+                  ? 'Internship ended'
+                  : owesSomething(intern)
+                    ? 'Gets a new link'
+                    : 'Has everything in';
           return (
             <li key={intern.id}>
-              <label className={`batch-links-choice${intern.archived ? ' is-disabled' : ''}`}>
-                <input type="checkbox" checked={chosen.has(intern.id)} disabled={intern.archived} onChange={() => toggle(intern.id)} />
+              <label className={`batch-links-choice${canChoose(intern) ? '' : ' is-disabled'}`}>
+                <input type="checkbox" checked={chosen.has(intern.id)} disabled={!canChoose(intern)} onChange={() => toggle(intern.id)} />
                 <span className="batch-links-who">
                   <strong>{intern.fullName}</strong>
                   <span>{note}</span>

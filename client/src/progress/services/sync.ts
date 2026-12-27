@@ -56,6 +56,8 @@ export interface SyncState {
   interns: { kind: 'none' } | { kind: 'merged'; count: number; changed: number } | { kind: 'unavailable'; error: string };
   /** Whether other computers' changes come in as they are made (liveSync.ts). */
   live: boolean;
+  /** No internet, or Keystone out of reach: what is changed here is kept in this browser until it is back. */
+  offline: boolean;
 }
 
 interface Memo {
@@ -66,7 +68,7 @@ interface Memo {
 const MEMO_KEY = 'apg_progress_sync_v1';
 const SAVE_DELAY_MS = 2500;
 
-let state: SyncState = { phase: { kind: 'checking' }, save: { kind: 'saved' }, user: '', interns: { kind: 'none' }, live: false };
+let state: SyncState = { phase: { kind: 'checking' }, save: { kind: 'saved' }, user: '', interns: { kind: 'none' }, live: false, offline: false };
 const listeners = new Set<() => void>();
 let memo: Memo | null = null;
 let lastSaved = '';
@@ -92,6 +94,7 @@ export function words(): Backend['words'] {
 
 function set(patch: Partial<SyncState>): void {
   state = { ...state, ...patch };
+  state.offline = outOfReach();
   setNotSaved(state.save.kind === 'failed' || state.save.kind === 'conflict' || state.save.kind === 'sign-in');
   listeners.forEach((l) => l());
 }
@@ -133,6 +136,48 @@ const savedAtNow = (): string => new Date().toLocaleTimeString('en-US', { hour: 
 const message = (error: unknown): string => (error instanceof Error ? error.message : 'Something went wrong.');
 const signedOut = (error: unknown): boolean => error instanceof SignedOutError;
 
+/** How long the server is not heard before the page says so: a connection made again at once is not worth a word. */
+const UNHEARD_MS = 2_000;
+let unheard = false;
+let unheardTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** The office server may be this very computer, which needs no internet: there, only once a save did not go through. */
+function outOfReach(): boolean {
+  return unheard || (navigator.onLine === false && (state.live || state.save.kind === 'failed'));
+}
+
+function tellReach(): void {
+  const before = state.offline;
+  if (outOfReach() === before) return;
+  set({});
+  // What could not be saved without it goes now.
+  if (before && state.save.kind === 'failed') void saveNow();
+}
+
+/** Told by the live listener, which knows of a connection that is up but leads nowhere. */
+function heardServer(heard: boolean): void {
+  clearTimeout(unheardTimer);
+  if (heard) {
+    unheard = false;
+    tellReach();
+  } else {
+    unheardTimer = setTimeout(() => {
+      unheard = true;
+      tellReach();
+    }, UNHEARD_MS);
+  }
+}
+
+let watchesNetwork = false;
+
+function watchNetwork(): void {
+  if (watchesNetwork) return;
+  watchesNetwork = true;
+  window.addEventListener('online', tellReach);
+  window.addEventListener('offline', tellReach);
+  tellReach();
+}
+
 let started: Promise<void> | null = null;
 
 /**
@@ -140,6 +185,7 @@ let started: Promise<void> | null = null;
  * screen (desktop/stage.tsx), which then finds them open. What failed is tried again.
  */
 export function start(): Promise<void> {
+  watchNetwork();
   if (!started || state.phase.kind === 'failed') started = openNow();
   return started;
 }
@@ -217,6 +263,7 @@ async function openLiveRecords(records: SavedRecords, unsaved: boolean): Promise
       write: (backup, baseVersion, overwrite) => backend.write(backup, baseVersion, overwrite),
       readBackup,
       saveState: (save) => set({ save }),
+      reach: heardServer,
       version: (version) => writeMemo({ version, unsaved: false }),
     },
     records,
