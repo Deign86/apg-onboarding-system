@@ -59,6 +59,8 @@ export interface LiveHost {
   readBackup(value: unknown): DprModuleBackup;
   /** The save state to show. */
   saveState(state: LiveSaveState): void;
+  /** Whether other computers' changes can come in: false once the server is out of reach. */
+  reach?(heard: boolean): void;
   /** The records' version, kept for the next time they open. */
   version(version: number): void;
 }
@@ -225,6 +227,7 @@ export async function openLive(host: LiveHost, records: SavedRecords, leftover?:
         retrySoon();
         showState();
       },
+      (reached) => host.reach?.(reached),
     );
     if (stopped) {
       stop();
@@ -275,7 +278,12 @@ export async function openLive(host: LiveHost, records: SavedRecords, leftover?:
     scheduleTasks();
   });
   const stopRecords = onRecordsChanged(() => scheduleOther());
-  const keepOnClose = () => outbox.persistNow();
+  const keepOnClose = () => {
+    outbox.persistNow();
+    // The other records wait a moment before they are saved, and behind a save that is on its way.
+    const mine = otherOf(exportModuleBackup().data);
+    if (!sameOther(mine, lastOther)) unsaved.write(JSON.stringify({ base: lastOther, mine }));
+  };
   window.addEventListener('pagehide', keepOnClose);
   let stopVersion: (() => void) | null = null;
   const watchVersion = (): void => {

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Listening to the tasks saved one by one (progress/services/liveFirestore.ts), against how Firestore answers a page that
 // listened before: first from its memory, then the server's answer as only what differs from that.
 
-const heard = vi.hoisted(() => ({ next: null as null | ((snap: unknown) => void), options: null as unknown }));
+const heard = vi.hoisted(() => ({ next: null as null | ((snap: unknown) => void), options: null as unknown, fail: null as null | ((error: unknown) => void) }));
 
 vi.mock('firebase/firestore', () => {
   class Timestamp {
@@ -18,8 +18,8 @@ vi.mock('firebase/firestore', () => {
     doc: () => ({}),
     query: () => ({}),
     where: () => ({}),
-    onSnapshot: (_query: unknown, options: unknown, next: (snap: unknown) => void) => {
-      Object.assign(heard, { next, options });
+    onSnapshot: (_query: unknown, options: unknown, next: (snap: unknown) => void, fail: (error: unknown) => void) => {
+      Object.assign(heard, { next, options, fail });
       return () => undefined;
     },
   };
@@ -53,6 +53,18 @@ describe('listening again on a page that listened before', () => {
     expect(told).toEqual([['w', 'x', 'y']]);
     heard.next!(snap(false, ['w', 'x', 'y'], ['x']));
     expect(told[1]).toEqual(['x']);
+  });
+
+  it('says whether the server is heard: its first answer, a word from memory after it, and an end it put to it', async () => {
+    const reached: boolean[] = [];
+    const answer = liveTasksOn(() => ({}) as never, () => ({ by: 'Ana', uid: 'ana' }), String).listen(null, () => undefined, () => undefined, (is) => reached.push(is));
+    heard.next!(snap(true, ['w'], ['w']));
+    expect(reached).toEqual([]);
+    heard.next!(snap(false, ['w'], []));
+    await answer;
+    heard.next!(snap(true, ['w'], []));
+    heard.fail!({ code: 'permission-denied' });
+    expect(reached).toEqual([true, false, true]);
   });
 
   it('is answered when nothing differs, which Firestore says only to who asks for it', async () => {

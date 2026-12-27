@@ -72,9 +72,14 @@ export interface LiveTasks {
   /**
    * Listens to the tasks saved after `after` (all of them without it). Answers once the first of them are in, or refuses
    * with RefusedError. `onDocs` is called with every change after that, this computer's own saves included (without a time
-   * until the server took them); `onError` when listening stops.
+   * until the server took them); `onError` when listening stops; `onReach` with whether the server is being heard.
    */
-  listen(after: LiveMark | null, onDocs: (docs: LiveDoc[]) => void, onError: (error: Error) => void): Promise<() => void>;
+  listen(
+    after: LiveMark | null,
+    onDocs: (docs: LiveDoc[]) => void,
+    onError: (error: Error) => void,
+    onReach?: (heard: boolean) => void,
+  ): Promise<() => void>;
   /** Saves these, all or none. */
   write(writes: LiveWrite[]): Promise<void>;
   /** Called with the records' version each time it changes, and once to start with; `onError` when that stops. */

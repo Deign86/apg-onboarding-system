@@ -68,6 +68,10 @@ interface Trouble {
   /** Set by the backend: ends the listening that is on, as Firestore does. */
   cut?: () => void;
   cutVersion?: () => void;
+  /** Set by the backend: says whether the server is being heard. */
+  reach?: (heard: boolean) => void;
+  /** Set for each computer: what its page does as it closes. */
+  leave?: () => void;
 }
 
 /** What a task is after a save, as Firestore works it out: counts are added to what is there. */
@@ -156,7 +160,8 @@ class Cloud {
       },
       words: { signIn: '', internsFrom: 'APG Onboard', systems: '/' },
       live: {
-        listen: async (from, onDocs, onError) => {
+        listen: async (from, onDocs, onError, onReach) => {
+          trouble.reach = onReach;
           await sleep(trouble.listenDelay?.() ?? 5);
           const error = trouble.listen?.(page);
           if (error) throw error;
@@ -211,6 +216,8 @@ let computers = 0;
 /** `kept` is what its browser holds, for a page opened again. */
 async function computer(cloud: Cloud, who: string, trouble: Trouble = {}, kept = new Map<string, string>()): Promise<Page> {
   const n = ++computers;
+  const heard: Record<string, (() => void)[]> = {};
+  trouble.leave = () => heard.pagehide?.forEach((hear) => hear());
   windows[n] = {
     localStorage: {
       getItem: (key: string) => kept.get(key) ?? null,
@@ -221,7 +228,7 @@ async function computer(cloud: Cloud, who: string, trouble: Trouble = {}, kept =
         return kept.size;
       },
     },
-    addEventListener: () => undefined,
+    addEventListener: (event: string, hear: () => void) => void (heard[event] ??= []).push(hear),
     removeEventListener: () => undefined,
     setTimeout,
     clearTimeout,
@@ -253,6 +260,33 @@ describe.concurrent('several computers with Daily Progress open', () => {
       expect(page.getState().save.kind).toBe('saved');
     }
   }, 40_000);
+
+  it('keep a school report entry made the moment before the page closes, for the next time it opens', async () => {
+    const kept = new Map<string, string>();
+    const trouble: Trouble = {};
+    const ana = await computer(new Cloud([task('one')]), 'Ana', trouble, kept);
+    ana.saveInternSchoolReportEditAtomic('130', '130::2027-01-04', 'Ana, in her words', 0);
+    trouble.leave!();
+    // The records as they were, for nothing of it had been sent yet.
+    const again = await computer(new Cloud([task('one')]), 'Ana', {}, new Map(kept));
+    expect(again.loadSchoolReportEdits()).toEqual({ '130::2027-01-04': 'Ana, in her words' });
+  }, 20_000);
+
+  it('say so when Keystone is out of reach though the Wi-Fi is on, but not for a moment’s break', async () => {
+    const trouble: Trouble = {};
+    const ana = await computer(new Cloud([task('one')]), 'Ana', trouble);
+    expect(ana.getState()).toMatchObject({ live: true, offline: false });
+    trouble.reach!(false);
+    await sleep(500);
+    trouble.reach!(true);
+    await sleep(2_500);
+    expect(ana.getState().offline).toBe(false);
+    trouble.reach!(false);
+    await sleep(2_500);
+    expect(ana.getState().offline).toBe(true);
+    trouble.reach!(true);
+    expect(ana.getState().offline).toBe(false);
+  }, 20_000);
 
   it('do not open on old tasks when the newer ones do not come: the page says so, and opens live when tried again', async () => {
     const cloud = new Cloud([task('old', { task: 'Old task' })]);

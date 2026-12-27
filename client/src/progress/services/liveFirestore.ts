@@ -39,7 +39,7 @@ export function liveTasksOn(
   const head = () => doc(company(), 'isys_progress', 'head');
 
   return {
-    listen(after, onDocs, onError) {
+    listen(after, onDocs, onError, onReach) {
       const q = after ? query(tasks(), where('at', '>', new Timestamp(after.seconds, after.nanoseconds))) : query(tasks());
       return new Promise((resolve, reject) => {
         let answered = false;
@@ -73,10 +73,13 @@ export function liveTasksOn(
               if (snap.metadata.fromCache) return;
               answered = true;
               clearTimeout(timer);
+              onReach?.(true);
               if (docs.length) onDocs(docs);
               resolve(stop);
               return;
             }
+            // From memory after the server answered: the connection to it was lost.
+            onReach?.(!snap.metadata.fromCache);
             if (docs.length) onDocs(docs);
           },
           (error: FirestoreError) => {
@@ -86,6 +89,8 @@ export function liveTasksOn(
               reject(error.code === 'permission-denied' ? new RefusedError(sentence(error)) : new Error(sentence(error)));
               return;
             }
+            // It was the server that ended it, so it is being heard.
+            onReach?.(true);
             onError(new Error(sentence(error)));
           },
         );
