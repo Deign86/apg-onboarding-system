@@ -18,7 +18,7 @@
  * The interns come from APG Onboard: the short list it shares (`isys_shared/roster`), so nobody needs Onboard's own
  * records for their names. How many are in today is shared back for Keystone's Home (`isys_shared/progress`).
  */
-import { collection, doc, getDocFromServer, runTransaction, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, onSnapshot, runTransaction, setDoc, writeBatch } from 'firebase/firestore';
 import { todayIso } from '@apg/shared';
 import { opensOnboard } from '../../access';
 import { open, sentence, signedIn, signIn, signOut, uid } from '../../desktop/cloud';
@@ -157,6 +157,26 @@ export const firebaseBackend: Backend = {
   read,
   write,
   interns,
+  watchInterns(onInterns) {
+    let stop = () => {};
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const listen = () => {
+      stop = onSnapshot(
+        doc(open().company, 'isys_shared', 'roster'),
+        (shared) => {
+          const rows: unknown = shared.get('interns');
+          if (Array.isArray(rows)) onInterns(sharedRoster(rows, todayIso()));
+        },
+        // The list there is stays, and a minute later it is asked for again.
+        () => void (again = setTimeout(listen, 60_000)),
+      );
+    };
+    listen();
+    return () => {
+      clearTimeout(again);
+      stop();
+    };
+  },
   async shareToday(date, present, of) {
     // Keystone's Home says it; without the rule for it, Home only leaves it out.
     await setDoc(doc(open().company, 'isys_shared', 'progress'), { date, present, of, uid: uid() }).catch(() => undefined);

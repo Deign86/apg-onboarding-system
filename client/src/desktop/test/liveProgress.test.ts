@@ -6,6 +6,7 @@ import {
   Outbox,
   type OtherRecords,
   readDoc,
+  sameOther,
   sameTask,
   savedBy,
 } from '../../progress/services/live.ts';
@@ -102,14 +103,33 @@ describe('a change made here, waiting to be saved', () => {
     ]);
   });
 
-  it('keeps a change made while saving for the next save', () => {
+  it('saves what a removed task said, and a task put back whole, whatever is heard of its removal meanwhile', () => {
+    const box = new Outbox(memory());
+    const was = task({ task: 'Called the owner', listingsCount: 3 });
+    box.add({ id: was.id, removed: true, was }, undefined, true);
+    const removal = box.take(() => undefined);
+    expect(removal.writes).toEqual([{ id: was.id, removed: true, fields: expect.objectContaining({ task: 'Called the owner', listingsCount: 3 }), counts: {} }]);
+    const at = (seconds: number) => ({ seconds, nanoseconds: 0 });
+    expect(box.undid(was.id, null)).toBe(false);
+
+    box.add({ id: was.id, added: true }, was, true, null);
+    removal.done();
+    // Its own removal, with no time yet and then with one. A later one is another person's.
+    expect([box.undid(was.id, null), box.undid(was.id, at(5)), box.undid(was.id, at(5)), box.undid(was.id, at(6))]).toEqual([true, true, true, false]);
+    const undo = box.take(() => was);
+    expect(undo.writes).toEqual([{ id: was.id, whole: true, fields: expect.objectContaining({ task: 'Called the owner', listingsCount: 3 }), counts: {} }]);
+    undo.done();
+    expect(box.size).toBe(0);
+  });
+
+  it('keeps a change made while saving for the next save, and only that', () => {
     const box = new Outbox(memory());
     const t = task();
     box.add({ id: t.id, fields: ['task'] }, t, true);
     const { done } = box.take(() => t);
     box.add({ id: t.id, fields: ['time'] }, t, true);
     done();
-    expect(box.take(() => t).writes).toEqual([{ id: 'task-1', fields: { task: 'Posting', time: '' }, counts: {} }]);
+    expect(box.take(() => t).writes).toEqual([{ id: 'task-1', fields: { time: '' }, counts: {} }]);
   });
 
   it('keeps what was not saved when the page closes, and puts it back the next time', () => {
@@ -207,6 +227,15 @@ describe('the other records, changed on two computers', () => {
     expect(merged.schoolReportEdits).toEqual({ '151::w1': 'Week one, mine', '151::w2': 'Week two', '152::w1': 'Ben, week one' });
   });
 
+  it('are the same in whatever order the entries were added, and not when one says something else', () => {
+    const one = records({ schoolReportEdits: { a: 'A', b: 'B' } });
+    expect(sameOther(one, records({ schoolReportEdits: { b: 'B', a: 'A' } }))).toBe(true);
+    expect(sameOther(one, records({ schoolReportEdits: { b: 'B', a: 'other' } }))).toBe(false);
+    expect(sameOther(one, records({ schoolReportEdits: { a: 'A' } }))).toBe(false);
+    // The interns are a list: their order is what the page shows.
+    expect(sameOther(one, { ...one, internDirectory: [...one.internDirectory!].reverse() })).toBe(false);
+  });
+
   it('removes what one removed and the other left as it was', () => {
     const base = records();
     const mine = records({ schoolReportEdits: {} });
@@ -232,7 +261,7 @@ describe("the page's tasks tell what changed here", () => {
       { id: 'row-a', added: true },
       { id: 'row-a', fields: ['time', 'status'] },
       { id: 'row-a', counts: { listingsCount: 1 } },
-      { id: 'row-a', removed: true },
+      { id: 'row-a', removed: true, was: expect.objectContaining({ id: 'row-a', status: 'Completed', listingsCount: 3 }) },
     ]);
   });
 

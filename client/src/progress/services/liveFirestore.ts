@@ -1,11 +1,11 @@
 /**
  * The desktop app's tasks, each saved on its own in Keystone's Firebase (live.ts), beside the records as a whole:
  *
- *   keystone/apg/isys_progress_tasks/{task}   { id, the task's fields, or removed: true; at, by, uid }
+ *   keystone/apg/isys_progress_tasks/{task}   { id, the task's fields, removed: true once it is removed; at, by, uid }
  *
  * `at` is the time the server took the save, which Keystone's firestore.rules hold it to, so every computer orders saves
  * the same way, and the records as a whole say up to which time they hold them. A task is never removed from here: a
- * removed task is saved as removed, so every computer hears of it.
+ * removed task is saved as removed, so every computer hears of it, with the fields it had, so what it said is not lost.
  */
 import {
   collection,
@@ -25,8 +25,10 @@ import { docId, type LiveDoc, type LiveWrite } from './live';
 
 /** Saves in one batch: Firestore takes at most 500. */
 const BATCH = 400;
-/** How long the first answer may take before the records are saved whole instead. */
+/** How long the first answer may take before the page says that the records did not open. */
 const FIRST_ANSWER_MS = 20_000;
+/** The same when every task saved on its own is asked for, which is thousands. */
+const FIRST_ANSWER_OF_ALL_MS = 60_000;
 
 export function liveTasksOn(
   company: () => DocumentReference,
@@ -45,15 +47,18 @@ export function liveTasksOn(
           if (answered) return;
           answered = true;
           stop();
-          reject(new Error('The tasks saved on other computers did not come in time.'));
-        }, FIRST_ANSWER_MS);
+          reject(new Error('The tasks saved on other computers did not come in time. Check the internet connection, then try again.'));
+        }, after ? FIRST_ANSWER_MS : FIRST_ANSWER_OF_ALL_MS);
+        // Listened to before, the tasks are in this page's memory. They come first from there, and the server's answer is
+        // then only what differs, or nothing at all: so its word that this is all (metadata) is asked for too, and the
+        // first answer is every task there is.
         const stop = onSnapshot(
           q,
+          { includeMetadataChanges: true },
           (snap) => {
             const docs: LiveDoc[] = [];
-            for (const change of snap.docChanges()) {
-              if (change.type === 'removed') continue;
-              const saved = change.doc;
+            const news = answered ? snap.docChanges().flatMap((change) => (change.type === 'removed' ? [] : [change.doc])) : snap.docs;
+            for (const saved of news) {
               // A task this computer is saving comes with its own save on top and no time yet (`at` null): what it
               // holds besides is what the server has.
               const at = saved.get('at');
@@ -95,7 +100,7 @@ export function liveTasksOn(
           const ref = doc(tasks(), docId(w.id));
           const stamp = { id: w.id, at: serverTimestamp(), by, uid };
           if (w.removed) {
-            batch.set(ref, { ...stamp, removed: true });
+            batch.set(ref, { ...w.fields, ...stamp, removed: true });
           } else if (w.whole) {
             batch.set(ref, { ...w.fields, ...stamp });
           } else {
@@ -111,14 +116,14 @@ export function liveTasksOn(
       }
     },
 
-    watchVersion(onVersion) {
+    watchVersion(onVersion, onError) {
       return onSnapshot(
         head(),
         (saved) => {
           const version = saved.get('version');
           onVersion(typeof version === 'number' ? version : 0);
         },
-        () => undefined,
+        (error) => onError(new Error(sentence(error))),
       );
     },
   };

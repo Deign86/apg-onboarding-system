@@ -1422,7 +1422,7 @@ export const DayReport: React.FC<DayReportProps> = (props) => {
         >
           Remove <strong>{displayName(pendingGroup.person)}</strong> from{' '}
           {weekdayOf(pendingGroup.year, pendingGroup.month, pendingGroup.day)}, {MONTH_NAMES[pendingGroup.month - 1]}{' '}
-          {pendingGroup.day}? All of their tasks that day are deleted with them.
+          {pendingGroup.day}? All of their tasks that day are removed with them. You can undo it for a few seconds after.
         </Confirm>
       )}
 
@@ -1438,7 +1438,7 @@ export const DayReport: React.FC<DayReportProps> = (props) => {
         >
           Remove <strong className="whitespace-pre-line">{pendingTask.task}</strong> from{' '}
           <strong>{displayName(pendingTask.person)}</strong>'s list? What was logged on it
-          (listings, inquiries, time, checklist and status) is deleted with it.
+          (listings, inquiries, time, checklist and status) is removed with it. You can undo it for a few seconds after.
         </Confirm>
       )}
     </Ctx.Provider>

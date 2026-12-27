@@ -45,6 +45,8 @@ export interface Backend {
   write(backup: DprModuleBackup, baseVersion: number, overwrite: boolean): Promise<number>;
   /** The interns to bring into the intern directory. */
   interns(): Promise<OnboardIntern[]>;
+  /** Called with those interns each time their list changes while the page is open. Absent on the office server. */
+  watchInterns?(onInterns: (interns: OnboardIntern[]) => void): () => void;
   /** Tells Keystone's Home how many interns are in on `date` (yyyy-MM-dd), of how many. Absent on the office server. */
   shareToday?(date: string, present: number, of: number): Promise<void>;
   /** Where each task is also saved on its own, so every computer shows the others' changes as they are made (live.ts). */
@@ -75,8 +77,8 @@ export interface LiveTasks {
   listen(after: LiveMark | null, onDocs: (docs: LiveDoc[]) => void, onError: (error: Error) => void): Promise<() => void>;
   /** Saves these, all or none. */
   write(writes: LiveWrite[]): Promise<void>;
-  /** Called with the records' version each time it changes, and once to start with. */
-  watchVersion(onVersion: (version: number) => void): () => void;
+  /** Called with the records' version each time it changes, and once to start with; `onError` when that stops. */
+  watchVersion(onVersion: (version: number) => void, onError: (error: Error) => void): () => void;
 }
 
 /** Listening to the tasks saved one by one was refused: the rule for them is not there yet. */

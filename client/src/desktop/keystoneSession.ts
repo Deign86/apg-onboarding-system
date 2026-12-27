@@ -1,51 +1,80 @@
 import { onAuthStateChanged } from 'firebase/auth';
 import { open, signOut } from './cloud.ts';
+import { watchIdle } from './idle.ts';
+import { stillThere } from './StillThere.tsx';
 
 /**
  * Keystone's sign-in, kept from these pages when they open inside it. Keystone signs out after ten minutes unused, and
  * on opening when it was last used longer ago than that (Keystone docs/adr/0012), so working here counts as using it:
- * the time is noted where Keystone reads it. Unused here for as long signs out here too. Signed out anywhere on this
- * computer, these pages go back to Keystone, which asks who it is.
+ * the time is noted where Keystone reads it. Unused here for as long signs out here too, with the same question a minute
+ * before (idle.ts). Signed out anywhere on this computer, these pages go back to Keystone, which asks who it is.
  */
 const LAST_USED = 'keystone-last-used';
-const IDLE_MS = 10 * 60 * 1000;
-const NOTE_EVERY_MS = 30_000;
-const USE = ['pointerdown', 'keydown', 'pointermove', 'wheel', 'scroll', 'touchstart'] as const;
+/** What counts as using the page. While the question is up only a press or a key does, and not one on the way to "Sign out now". */
+const USE = ['pointerdown', 'keydown', 'pointermove', 'wheel', 'scroll', 'touchstart'];
+const answers = (event: Event): boolean => {
+  if (event.target instanceof Element && event.target.closest('[data-leaves]')) return false;
+  return event.type === 'pointerdown' || (event instanceof KeyboardEvent && event.key !== 'Tab' && event.key !== 'Shift');
+};
 
 const lastUsed = (): number => {
   try {
-    return Number(localStorage.getItem(LAST_USED)) || 0;
+    const at = Number(localStorage.getItem(LAST_USED));
+    return Number.isFinite(at) ? at : 0;
   } catch {
     return 0;
   }
 };
 
+/** Lets nothing half-typed hold the page: the browser would ask about it, with the records left on the screen behind. */
+function letGo(): void {
+  document.documentElement.dataset.leaving = 'yes';
+  document.documentElement.style.setProperty('display', 'none', 'important');
+}
+
+/** Back to Keystone, signed out. */
+function leave(): void {
+  letGo();
+  window.location.assign('/');
+}
+
+function signOutAndLeave(): void {
+  // Before, not after: other parts of the page leave by themselves the moment nobody is signed in.
+  letGo();
+  void signOut().finally(leave);
+}
+
 export function keepKeystoneSession(): void {
-  let used = Date.now();
-  let noted = 0;
-  const use = () => {
-    used = Date.now();
-    if (used - noted < NOTE_EVERY_MS) return;
-    noted = used;
-    try {
-      localStorage.setItem(LAST_USED, String(used));
-    } catch {
-      // Storage refused: Keystone asks for the sign-in again when it opens.
-    }
-  };
-  use();
-  for (const type of USE) window.addEventListener(type, use, { passive: true, capture: true });
-  // Another tab of Keystone, or of these pages, counts too.
-  window.setInterval(() => {
-    if (Date.now() - Math.max(used, lastUsed()) >= IDLE_MS) void signOut();
-  }, 1_000);
+  const ask = stillThere(
+    () => {
+      idle.used(true);
+      idle.look();
+    },
+    signOutAndLeave,
+  );
+  const idle = watchIdle({
+    now: () => Date.now(),
+    // Another tab of Keystone, or of these pages, counts too.
+    noted: lastUsed,
+    note: (at) => {
+      try {
+        localStorage.setItem(LAST_USED, String(at));
+      } catch {
+        // Storage refused: Keystone asks for the sign-in again when it opens.
+      }
+    },
+    ask,
+    signOut: signOutAndLeave,
+  });
+  for (const type of USE) window.addEventListener(type, (event) => idle.used(answers(event)), { passive: true, capture: true });
+  window.setInterval(idle.look, 1_000);
   // Keystone clears the time as it signs out, which tells its other tabs and windows at once.
   window.addEventListener('storage', (event) => {
-    if (event.key === LAST_USED && event.newValue === null) window.location.assign('/');
+    if (event.key === LAST_USED && event.newValue === null) leave();
   });
   let was = false;
   onAuthStateChanged(open().auth, (user) => {
     if (user) was = true;
-    else if (was) window.location.assign('/');
+    else if (was) leave();
   });
 }

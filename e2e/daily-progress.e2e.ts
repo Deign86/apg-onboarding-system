@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { test } from '@e2e-dev/web';
-import { expect } from 'e2e';
+import { test, type Browser } from '@e2e-dev/web';
+import { expect, type Screen } from 'e2e';
 import { PROGRESS, signIn } from './support/hr.ts';
 
 test("an intern marked present is on the day's report after a reload", async ({ app, screen, browser }) => {
@@ -73,4 +73,156 @@ test('the progress report, the school report and the turnover download as PDF an
   await screen.getByRole('button', 'Intern Turnover').tap();
   expect(await download('Download PDF')).toBe('pdf %PDF');
   expect(await download('Download Word')).toBe('docx PK');
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The page's clock reads Saturday of last week. Answers that day, as the reports write it. */
+async function onSaturday(browser: Browser): Promise<Date> {
+  const offset = (6 - new Date().getDay() - 7) * DAY_MS;
+  await browser.addInitScript((by: number) => {
+    const RealDate = Date;
+    globalThis.Date = class extends RealDate {
+      constructor(...args: ConstructorParameters<typeof RealDate> | []) {
+        super(...((args.length ? args : [RealDate.now() + by]) as ConstructorParameters<typeof RealDate>));
+      }
+      static now() {
+        return RealDate.now() + by;
+      }
+    } as DateConstructor;
+  }, offset);
+  return new Date(Date.now() + offset);
+}
+
+const inWords = (date: Date) => date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+
+async function markPresent(screen: Screen, name: string) {
+  await screen.getByRole('button', 'Add intern present today').first().tap();
+  await screen.getByRole('group', 'Active interns').getByRole('checkbox', name).tap();
+  await screen.getByRole('button', 'Add 1 to the list').tap();
+  // The page stays on the intern it shows, when an earlier test has logged one on this day.
+  await screen.getByRole('complementary', 'Present today').getByRole('button', new RegExp(`^${name} `)).tap();
+  await screen.getByRole('region', `${name}'s tasks`).waitFor();
+}
+
+test("a Saturday's work is in the downloads and the school report, whose dates stay as chosen", async ({ app, screen, browser }) => {
+  const saturday = await onSaturday(browser);
+  const iso = `${saturday.getFullYear()}-${String(saturday.getMonth() + 1).padStart(2, '0')}-${String(saturday.getDate()).padStart(2, '0')}`;
+  await signIn(app, screen);
+  await browser.goto(PROGRESS);
+  await markPresent(screen, 'Jose');
+
+  await screen.getByRole('button', 'Download Report').tap();
+  const download = screen.getByRole('dialog', 'Download progress report');
+  await download.getByRole('button', 'Download PDF').tap();
+  await expect(download.getByText(`Downloaded APG-Daily_Progress_Report-${iso}.pdf`)).toBeVisible();
+  await download.getByRole('button', 'Office week').tap();
+  await expect(download.getByRole('button', 'Download PDF')).toBeEnabled();
+  await download.getByRole('button', 'Close').first().tap();
+
+  await screen.getByRole('button', 'Weekly School Report').tap();
+  const report = screen.getByRole('dialog', 'Weekly school report');
+  await report.getByRole('combobox', 'Intern').fill('Jose');
+  await report.getByRole('option', /JOSE/).tap();
+  await expect(report.getByRole('cell', inWords(saturday))).toBeVisible();
+
+  // From the week before; then another intern, which used to put the dates back.
+  const earlier = new Date(saturday.getTime() - 12 * DAY_MS);
+  const start = report.getByRole('button', /^Start/);
+  await start.tap();
+  if (earlier.getMonth() !== new Date(saturday.getTime() - 5 * DAY_MS).getMonth()) await report.getByRole('button', 'Previous month').tap();
+  await report.getByRole('button', new RegExp(`, ${inWords(earlier)}`)).tap();
+  await expect(report.getByRole('cell', inWords(earlier))).toBeVisible();
+  await report.getByRole('combobox', 'Intern').fill('Maria');
+  await report.getByRole('option', /MARIA/).tap();
+  await expect(report.getByRole('cell', inWords(earlier))).toBeVisible();
+});
+
+test('Office week in the download window is the week of the day on screen, from the month too, and leaves the day as it was', async ({ app, screen, browser }) => {
+  // May 1, 2027 is a Saturday: its week is listed under April.
+  await browser.addInitScript(() => {
+    const RealDate = Date;
+    const by = new RealDate(2027, 4, 1, 10).getTime() - RealDate.now();
+    globalThis.Date = class extends RealDate {
+      constructor(...args: ConstructorParameters<typeof RealDate> | []) {
+        super(...((args.length ? args : [RealDate.now() + by]) as ConstructorParameters<typeof RealDate>));
+      }
+      static now() {
+        return RealDate.now() + by;
+      }
+    } as DateConstructor;
+  });
+  await signIn(app, screen);
+  await browser.goto(PROGRESS);
+  await markPresent(screen, 'Maria');
+  await screen.getByRole('button', 'Download Report').tap();
+  const download = screen.getByRole('dialog', 'Download progress report');
+  const scope = (name: string) => download.getByRole('button', { name, exact: true }).tap();
+
+  await expect(download.getByRole('button', /Saturday, May 1, 2027/)).toBeVisible();
+  await scope('Office week');
+  await expect(download.getByRole('button', /Apr 26–30, 2027/)).toBeVisible();
+  await expect(download.getByText('April 26 – May 1, 2027')).toBeVisible();
+  await scope('One day');
+  await expect(download.getByRole('button', /Saturday, May 1, 2027/)).toBeVisible();
+  await scope('Whole month');
+  await scope('Office week');
+  await expect(download.getByRole('button', /Apr 26–30, 2027/)).toBeVisible();
+});
+
+test('a removed task comes back with Undo, and stays after a reload', async ({ app, screen, browser }) => {
+  await onSaturday(browser);
+  await signIn(app, screen);
+  await browser.goto(PROGRESS);
+  await markPresent(screen, 'Carlo');
+  const tasks = screen.getByRole('region', "Carlo's tasks");
+
+  await tasks.getByRole('textbox', 'New task for Carlo').fill('Called the owner of Unit 5');
+  await browser.keyboard.press('Enter');
+  await tasks.getByRole('button', 'Remove the task Called the owner of Unit 5').tap();
+  await expect(tasks.getByText('Called the owner of Unit 5')).toHaveCount(0);
+  await screen.getByRole('button', 'Undo').tap();
+  await expect(tasks.getByText('Called the owner of Unit 5')).toBeVisible();
+
+  await tasks.getByRole('button', 'More for Carlo').tap();
+  await screen.getByRole('menuitem', 'Remove from this day').tap();
+  await screen.getByRole('button', 'Remove from day').tap();
+  await expect(tasks).toHaveCount(0);
+  await expect(screen.getByText('2 tasks removed')).toBeVisible();
+
+  const saved = browser.waitForResponse('**/api/records');
+
+  await screen.getByRole('button', 'Undo').tap();
+  await expect(tasks.getByText('Called the owner of Unit 5')).toBeVisible();
+  await expect(screen.getByRole('button', 'Undo')).toHaveCount(0);
+  await saved;
+  await screen.getByText(/^Saved at/).waitFor();
+  await browser.reload();
+  await expect(screen.getByRole('button', /Carlo/).first()).toBeVisible();
+});
+
+// Follows the test above, which logs Carlo's work. No later test needs Carlo active.
+test('an archived intern still has a school report and a turnover', async ({ app, screen, browser }) => {
+  await onSaturday(browser);
+  await signIn(app, screen);
+  await browser.goto(PROGRESS);
+  await screen.getByRole('button', 'Manage interns').tap();
+  const manage = screen.getByRole('dialog', 'Manage interns');
+
+  await manage.getByPlaceholder('Search an Emp. No. (APG-2026-104), name or role').fill('Carlo');
+  await manage.getByRole('button', { name: 'Archive', exact: true }).tap();
+  await screen.getByRole('button', 'Archive intern').tap();
+  await manage.getByText(/^No intern matches/).waitFor();
+  await manage.getByRole('button', 'Close').first().tap();
+
+  for (const [button, title] of [['Weekly School Report', 'Weekly school report'], ['Intern Turnover', 'Intern turnover']] as const) {
+    await screen.getByRole('button', button).tap();
+    const paper = screen.getByRole('dialog', title);
+    await paper.getByRole('combobox', 'Intern').fill('Carlo');
+    await expect(paper.getByText(/^Past interns/)).toBeVisible();
+    await paper.getByRole('option', /CARLO/).tap();
+    const file = await browser.waitForDownload(() => paper.getByRole('button', 'Download PDF').tap());
+    expect(file.suggestedFilename).toContain('CARLO');
+    await paper.getByRole('button', 'Close').first().tap();
+  }
 });

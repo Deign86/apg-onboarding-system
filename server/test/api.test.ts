@@ -810,6 +810,69 @@ describe('intern records and the checklist', () => {
       expect((await request(app).get(`/api/submit/${token}`)).body.error).toBe('This link has expired or was turned off. Ask APG HR for a new link: HR office, local 104.');
       await agent.put('/api/settings').send({ hrContact: '' });
     });
+
+    it('still takes in what was sent before it closed, when the desktop app says when that was, and nothing on the caller\'s word', async () => {
+      const waited = (sentAt: string) => createApp({ ...ctx, sentAt: () => sentAt });
+      const send = (to: typeof app, address: string) => request(to).patch(`/api/submit/${token}/profile`).set('X-APG-Sent-At', '2020-01-01T00:00:00.000Z').send({ address });
+      const address = async () => (await agent.get(`/api/interns/${intern.id}`)).body.profile.address;
+      const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+      expect((await send(app, 'On my word')).status).toBe(410);
+      // Sent after HR turned it off, while a computer had yet to take the link down.
+      expect((await send(waited(new Date(Date.now() + 1000).toISOString()), 'After it was off')).status).toBe(410);
+      await agent.patch(`/api/interns/${intern.id}`).send({ address: '' });
+      ctx.db.exec(`UPDATE intern_links SET revoked_at = '${ago(10)}' WHERE token = '${token}'`);
+      expect((await send(waited(ago(9)), 'After it was off')).status).toBe(410);
+      ctx.db.exec(`UPDATE activity SET created_at = '${ago(60)}' WHERE action LIKE 'Updated the %'`);
+      expect((await send(waited(ago(11)), 'Sent before it closed')).status).toBe(200);
+      expect(await address()).toBe('Sent before it closed');
+      expect((await request(app).get(`/api/submit/${token}`)).status).toBe(410);
+
+      // A new link: what waits on the old one is still this intern's.
+      const fresh = ((await agent.post(`/api/interns/${intern.id}/link`).send({ days: 7 })).body as InternRecord).link!.token;
+      expect(fresh).not.toBe(token);
+      expect((await request(app).get(`/api/submit/${token}`)).status).toBe(410);
+      expect((await send(waited(ago(11)), 'Still waiting')).status).toBe(200);
+      expect(await address()).toBe('Still waiting');
+      // Taken again, or an older one after it: neither puts anything back.
+      await agent.patch(`/api/interns/${intern.id}`).send({ address: 'Since corrected' });
+      ctx.db.exec(`UPDATE activity SET created_at = '${ago(60)}' WHERE action LIKE 'Updated the %'`);
+      const newest = ago(10.5);
+      expect((await send(waited(newest), 'The newest answer')).status).toBe(200);
+      expect((await send(waited(ago(10.8)), 'An older answer')).status).toBe(200);
+      expect(await address()).toBe('The newest answer');
+      await agent.patch(`/api/interns/${intern.id}`).send({ address: '' });
+      ctx.db.exec(`UPDATE activity SET created_at = '${ago(60)}' WHERE action LIKE 'Updated the %'`);
+      expect((await send(waited(newest), 'The newest answer')).status).toBe(200);
+      expect(await address()).toBe('');
+
+      // An archived intern: only what came before that.
+      ctx.db.exec(`UPDATE interns SET archived_at = '${ago(20)}' WHERE id = ${intern.id}`);
+      expect((await send(waited(ago(11)), 'After the archive')).status).toBe(410);
+      ctx.db.exec(`UPDATE interns SET archived_at = NULL WHERE id = ${intern.id}`);
+      await agent.delete(`/api/interns/${intern.id}/link`);
+    });
+
+    it('keeps what HR changed after a request was sent, and says so', async () => {
+      const made = ((await agent.post(`/api/interns/${intern.id}/link`).send({ days: 7 })).body as InternRecord).link!.token;
+      const before = ((await agent.get(`/api/interns/${intern.id}`)).body as InternRecord).profile;
+      const sentAt = new Date().toISOString();
+      const waited = createApp({ ...ctx, sentAt: () => sentAt });
+      await new Promise((done) => setTimeout(done, 5));
+      await agent.patch(`/api/interns/${intern.id}`).send({ address: 'As HR corrected it', middleName: '', emergencyContactPhone: '0917 111 2222' });
+      await agent.put(`/api/interns/${intern.id}/requirements/mou/file`).attach('file', PDF, { filename: 'HR copy.pdf', contentType: 'application/pdf' });
+
+      expect((await request(waited).patch(`/api/submit/${made}/profile`).send({ address: 'As it was', middleName: 'Wrong', emergencyContactName: 'Rosa Cruz' })).status).toBe(200);
+      expect((await request(waited).put(`/api/submit/${made}/requirements/mou/file`).attach('file', PDF, { filename: 'Late copy.pdf', contentType: 'application/pdf' })).status).toBe(200);
+      const record = (await agent.get(`/api/interns/${intern.id}`)).body as InternRecord;
+      expect(record.profile).toMatchObject({ address: 'As HR corrected it', middleName: '', emergencyContactName: 'Rosa Cruz' });
+      expect(record.requirements.find((item) => item.key === 'mou')?.file?.originalName).toBe('HR copy.pdf');
+      const log = ((await agent.get(`/api/interns/${intern.id}/activity`)).body as { action: string }[]).map((entry) => entry.action);
+      expect(log).toContainEqual(expect.stringMatching(/^Sent another home address on .*, before HR changed it: As it was\. HR's is kept$/));
+      expect(log).toContainEqual(expect.stringMatching(/^Sent the .* on .*, before HR added a newer copy; HR's is kept$/));
+      await agent.patch(`/api/interns/${intern.id}`).send({ middleName: before.middleName });
+      await agent.delete(`/api/interns/${intern.id}/link`);
+    });
   });
 
   it('tidies the employee ID and keeps it to one intern', async () => {

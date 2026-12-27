@@ -748,6 +748,12 @@ export function createLink(db: Db, internId: number, days: number): InternLinkIn
   const now = new Date();
   run(
     db,
+    `INSERT INTO replaced_links (token, intern_id, expires_at, revoked_at, replaced_at)
+     SELECT token, intern_id, expires_at, revoked_at, :now FROM intern_links WHERE intern_id = :id`,
+    { id: internId, now: now.toISOString() },
+  );
+  run(
+    db,
     `INSERT INTO intern_links (intern_id, token, created_at, expires_at) VALUES (:id, :token, :now, :expires)
      ON CONFLICT (intern_id) DO UPDATE SET token = excluded.token, created_at = excluded.created_at,
        expires_at = excluded.expires_at, revoked_at = NULL, last_used_at = NULL`,
@@ -769,17 +775,52 @@ export function revokeLink(db: Db, internId: number): void {
   });
 }
 
-/** The intern a live link belongs to, or null when the link is unknown, revoked or expired. */
-export function internForToken(db: Db, token: string): { internId: number; expiresAt: string } | null {
+/**
+ * The intern a link belongs to, or null when the link is unknown, or had expired or was turned off, or its intern was
+ * archived, by the time the request was sent: now, or `sentAt` when it waited (AppContext.sentAt). A link replaced by a
+ * new one opens nothing; what waits on it is still the same intern's, sent before they had the new one.
+ */
+export function internForToken(db: Db, token: string, sentAt?: string | null): { internId: number; expiresAt: string } | null {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
-  const row = one<LinkRow>(db, 'SELECT * FROM intern_links WHERE token = :token', { token });
-  if (!row || row.revoked_at || row.expires_at <= nowIso()) return null;
+  const at = sentAt ?? nowIso();
+  const row = one<Pick<LinkRow, 'intern_id' | 'expires_at' | 'revoked_at'> & { replaced_at: string | null }>(
+    db,
+    `SELECT intern_id, expires_at, revoked_at, NULL AS replaced_at FROM intern_links WHERE token = :token
+     UNION ALL SELECT intern_id, expires_at, revoked_at, replaced_at FROM replaced_links WHERE token = :token`,
+    { token },
+  );
+  if (!row || (row.replaced_at && !sentAt) || row.expires_at <= at || (row.revoked_at && row.revoked_at <= at)) return null;
   const intern = one<{ archived_at: string | null }>(db, 'SELECT archived_at FROM interns WHERE id = :id', {
     id: row.intern_id,
   });
-  if (!intern || intern.archived_at) return null;
-  run(db, 'UPDATE intern_links SET last_used_at = :now WHERE intern_id = :id', { id: row.intern_id, now: nowIso() });
+  if (!intern || (intern.archived_at && intern.archived_at <= at)) return null;
+  run(db, 'UPDATE intern_links SET last_used_at = :now WHERE token = :token', { token, now: nowIso() });
   return { internId: row.intern_id, expiresAt: row.expires_at };
+}
+
+/**
+ * What an intern sent through their link and waited for a computer with Onboard open is taken in once, and never over
+ * something newer they sent for the same thing: a request may be taken again (the page closed before it was removed), or
+ * after a later one (its save failed the first time). `item` is a field of the profile, or a paper (`file:mou`).
+ */
+export function sentNewer(db: Db, internId: number, item: string, sentAt: string): boolean {
+  return Boolean(one(db, 'SELECT 1 AS yes FROM sent_answers WHERE intern_id = :id AND item = :item AND sent_at >= :at', { id: internId, item, at: sentAt }));
+}
+
+export function noteSent(db: Db, internId: number, items: string[], sentAt: string): void {
+  for (const item of items) {
+    run(db, 'INSERT INTO sent_answers (intern_id, item, sent_at) VALUES (:id, :item, :at) ON CONFLICT (intern_id, item) DO UPDATE SET sent_at = excluded.sent_at', { id: internId, item, at: sentAt });
+  }
+}
+
+/** Whose link a token is or was, open or not. */
+export function internOfLink(db: Db, token: string): number | null {
+  const row = one<{ intern_id: number }>(
+    db,
+    'SELECT intern_id FROM intern_links WHERE token = :token UNION ALL SELECT intern_id FROM replaced_links WHERE token = :token',
+    { token },
+  );
+  return row?.intern_id ?? null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

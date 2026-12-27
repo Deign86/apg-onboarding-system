@@ -11,13 +11,24 @@
  * other computer's changes come in as they are made, and nobody is asked whose to keep. Until Keystone allows the tasks
  * saved one by one, the records are saved whole there too.
  *
- * The interns come from the backend too: each time the records open, they are brought into the intern directory by
- * employee ID. Without its answer the page still opens, and names are typed as before.
+ * The interns come from the backend too: when the records open, and each time their list changes after that, they are
+ * brought into the intern directory by employee ID. Without its answer the page still opens, and names are typed as before.
  */
 import { type Backend, ConflictError, type SavedRecords, SignedOutError } from './backend';
 import { setNotSaved } from '../../stage';
-import { type LiveSession, openLive } from './liveSync';
-import { DprModuleBackup, exportModuleBackup, mergeOnboardInterns, onRecordsChanged, openRecords, parseModuleBackupJson } from './storage';
+import { changesBetween, otherOf } from './live';
+import { type Leftover, type LiveSession, openLive } from './liveSync';
+import {
+  DprModuleBackup,
+  exportModuleBackup,
+  type LiveMark,
+  mergeOnboardInterns,
+  notifyRemoteChanges,
+  onRecordsChanged,
+  type OnboardIntern,
+  openRecords,
+  parseModuleBackupJson,
+} from './storage';
 
 export type Phase =
   | { kind: 'checking' }
@@ -66,6 +77,9 @@ let saveAgain = false;
 let unsubscribe: (() => void) | null = null;
 let backend: Backend;
 let live: LiveSession | null = null;
+let stopInterns: (() => void) | null = null;
+/** Up to when the records saved whole hold the tasks saved on their own (liveSync.ts), said again in each such save. */
+let wholeMark: LiveMark | undefined;
 
 /** Names where the records are kept. Called once, before the page shows. */
 export function useBackend(chosen: Backend): void {
@@ -160,11 +174,14 @@ export async function signOut(): Promise<void> {
   if (hasUnsavedChanges()) await saveNow();
   live?.stop();
   live = null;
+  stopInterns?.();
+  stopInterns = null;
   await backend.signOut();
   window.location.reload();
 }
 
-async function openSaved(): Promise<void> {
+/** With `keepMine`, this browser's changes not saved yet stay, whatever was saved since. */
+async function openSaved(keepMine = false): Promise<void> {
   set({ phase: { kind: 'opening' } });
   try {
     const records = await backend.read();
@@ -173,17 +190,14 @@ async function openSaved(): Promise<void> {
       return;
     }
     const kept = readMemo();
-    if (!kept?.unsaved && backend.live && (await openLiveRecords(records))) return;
-    if (kept?.unsaved) {
-      if (kept.version === records.version) {
-        await load(records, true);
-      } else {
-        pending = records;
-        set({ phase: { kind: 'choose', savedBy: records.savedBy ?? undefined, savedAt: records.savedAt ?? undefined } });
-      }
+    const unsaved = kept?.unsaved === true;
+    if (unsaved && kept?.version !== records.version && !keepMine) {
+      pending = records;
+      set({ phase: { kind: 'choose', savedBy: records.savedBy ?? undefined, savedAt: records.savedAt ?? undefined } });
       return;
     }
-    await load(records, false);
+    if (backend.live && (await openLiveRecords(records, unsaved))) return;
+    await load(records, unsaved);
   } catch (error) {
     if (signedOut(error)) set({ phase: { kind: 'signed-out' } });
     else set({ phase: { kind: 'failed', error: message(error) } });
@@ -192,9 +206,10 @@ async function openSaved(): Promise<void> {
 
 /**
  * Opens the records live. Answers false when the backend refused the tasks saved one by one: they are then saved whole.
- * Changes this browser kept from the records saved whole (the memo) are opened the old way first, and saved whole once.
+ * With `unsaved`, the changes this browser kept from when it saved them whole go out one by one too: saved whole, a task
+ * somebody saved on its own meanwhile would take its place.
  */
-async function openLiveRecords(records: SavedRecords): Promise<boolean> {
+async function openLiveRecords(records: SavedRecords, unsaved: boolean): Promise<boolean> {
   const session = await openLive(
     {
       live: backend.live!,
@@ -205,13 +220,23 @@ async function openLiveRecords(records: SavedRecords): Promise<boolean> {
       version: (version) => writeMemo({ version, unsaved: false }),
     },
     records,
+    unsaved ? leftover(records) : undefined,
   );
   if (!session) return false;
   live = session;
   lastSaved = recordsData();
   await bringInInterns();
   set({ phase: { kind: 'ready' }, live: true });
+  hearInterns();
   return true;
+}
+
+/** What this browser changed in the records and never saved, from the time it saved them whole. */
+function leftover(records: SavedRecords): Leftover {
+  const saved = readBackup(records.backup);
+  openRecords(saved, true);
+  const { data } = exportModuleBackup();
+  return { tasks: changesBetween(saved.data.tasks, data.tasks), base: otherOf(saved.data), mine: otherOf(data) };
 }
 
 function readBackup(value: unknown): DprModuleBackup {
@@ -224,6 +249,7 @@ function readBackup(value: unknown): DprModuleBackup {
 
 async function load(records: SavedRecords, keepLocalChanges: boolean): Promise<void> {
   const backup = readBackup(records.backup);
+  wholeMark = backup.data.liveMark;
   openRecords(backup, keepLocalChanges);
   lastSaved = keepLocalChanges ? JSON.stringify(backup.data) : recordsData();
   writeMemo({ version: records.version, unsaved: keepLocalChanges });
@@ -245,19 +271,33 @@ export function shareToday(date: string, present: number, of: number): void {
 /** The backend's interns, into the intern directory. A failure only means names are typed. */
 async function bringInInterns(): Promise<void> {
   try {
-    const roster = await backend.interns();
-    const changed = mergeOnboardInterns(roster);
-    // The roster also lists past interns, so they are archived here too; the count is the ones still on OJT.
-    set({ interns: { kind: 'merged', count: roster.filter((intern) => intern.status === 'Active').length, changed } });
+    takeInInterns(await backend.interns());
   } catch (error) {
     set({ interns: { kind: 'unavailable', error: message(error) } });
   }
+}
+
+/** Answers how many interns were added or changed. */
+function takeInInterns(roster: OnboardIntern[]): number {
+  const changed = mergeOnboardInterns(roster);
+  // The roster also lists past interns, so they are archived here too; the count is the ones still on OJT.
+  set({ interns: { kind: 'merged', count: roster.filter((intern) => intern.status === 'Active').length, changed } });
+  return changed;
+}
+
+/** An intern added or changed in Onboard while the page is open shows on it too. */
+function hearInterns(): void {
+  stopInterns?.();
+  stopInterns = backend.watchInterns?.((roster) => {
+    if (state.phase.kind === 'ready' && takeInInterns(roster)) notifyRemoteChanges();
+  }) ?? null;
 }
 
 function ready(): void {
   unsubscribe?.();
   unsubscribe = onRecordsChanged(changed);
   set({ phase: { kind: 'ready' }, save: { kind: 'saved' } });
+  hearInterns();
 }
 
 /** First run, when nothing was saved yet: start from a backup file's text, or from nothing. */
@@ -293,14 +333,10 @@ export async function startRecords(backupText: string | null): Promise<void> {
 /** When this browser has unsaved changes and the saved records changed too: keep the saved ones, or this browser's. */
 export async function choose(keep: 'saved' | 'mine'): Promise<void> {
   if (!pending) return;
-  const records = pending;
+  const { version } = pending;
   pending = null;
-  set({ phase: { kind: 'opening' } });
-  try {
-    await load(records, keep === 'mine');
-  } catch (error) {
-    set({ phase: { kind: 'failed', error: message(error) } });
-  }
+  if (keep === 'saved') writeMemo({ version, unsaved: false });
+  await openSaved(keep === 'mine');
 }
 
 export function retryOpen(): void {
@@ -337,8 +373,10 @@ export async function saveNow(overwrite = false): Promise<void> {
     set({ save: { kind: 'saving' } });
     try {
       const backup = exportModuleBackup();
+      const saved = JSON.stringify(backup.data);
+      if (wholeMark) backup.data.liveMark = wholeMark;
       const version = await backend.write(backup, memo.version, overwrite);
-      lastSaved = JSON.stringify(backup.data);
+      lastSaved = saved;
       writeMemo({ version, unsaved: recordsData() !== lastSaved });
       set({ save: { kind: 'saved', at: savedAtNow() } });
     } catch (error) {

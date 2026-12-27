@@ -33,6 +33,14 @@ if (at?.startsWith('/') && !at.startsWith('//')) window.history.replaceState(nul
 const path = window.location.pathname.slice(ROOT.length) || '/';
 const under = (prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 if (insideKeystone()) {
+  // First of all that listen for this, or it would come too late to quiet them: signed out, no form may hold the page.
+  window.addEventListener('beforeunload', (event) => {
+    if (document.documentElement.dataset.leaving) event.stopImmediatePropagation();
+  });
+  // Kept by the browser for its Back button, a page somebody signed out of opens afresh instead.
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && document.documentElement.dataset.leaving) window.location.reload();
+  });
   void import('./keystoneSession.ts').then((m) => m.keepKeystoneSession());
   // The three systems share the page, so moving between them opens nothing again.
   void import('./stage.tsx').then((m) => m.openStage());
