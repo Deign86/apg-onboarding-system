@@ -10,6 +10,10 @@ import { web } from '@e2e-dev/web';
 //
 // E2E_CDP_ENDPOINT (for example http://127.0.0.1:9222) attaches to a Chromium that is already running instead of
 // launching one: useful where the browser download is blocked.
+// The office's clock, for the tests themselves as for the pages (timezoneId below): they count days too, and on GitHub's
+// computers it is still the day before until 8 in the morning.
+process.env.TZ = 'Asia/Manila';
+
 const cdpEndpoint = process.env.E2E_CDP_ENDPOINT;
 
 export default {
