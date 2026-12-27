@@ -29,6 +29,12 @@ import {
  */
 export const LINKS = 'isys_links';
 export const INBOX = 'inbox';
+
+/**
+ * When a request taken from a link's inbox was sent, by Firebase's clock (Keystone's rules hold `at` to it). Onboard takes
+ * in what was sent before its link closed, and keeps what HR changed after.
+ */
+export const SENT_AT = 'X-APG-Sent-At';
 export const intakePath = (token: string, name: string) => `keystone/apg/intake/${token}/${name}`;
 
 /** A link's token: what intern_links.token holds (records.ts › internForToken checks the same). */
@@ -79,6 +85,8 @@ export interface InboxItem {
   /** The JSON body, or the form's text fields as JSON. */
   body: string;
   files: InboxFile[];
+  /** When Firebase took it. */
+  at?: { toMillis(): number };
 }
 
 const ROUTES: { kind: InboxKind; method: string; pattern: string }[] = [

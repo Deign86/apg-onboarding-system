@@ -43,15 +43,17 @@ The desktop app started empty: nothing is copied in from the office computer's S
   keep. A row another computer changed lights up in gold for a moment and says who changed it ("Ben · just now",
   `services/recentEdits.ts`) for two minutes. A save names only the fields that changed (the first save of a task names them all), and the counts' + and −
   are saved as differences, so two people editing one task keep both changes; where both changed the same field, the
-  later save stays. A removed task is saved as `removed`, never deleted, so every computer hears of it. Each save is
+  later save stays. A removed task is saved as `removed`, never deleted, so every computer hears of it; the save keeps
+  the fields it had, and the page offers **Undo** for a few seconds (`components/RemovedNotice.tsx`). Each save is
   stamped with the time the server took it (`at`, held to it by Keystone's rules), and the records as a whole carry
   `liveMark`, the time of the last task they hold: a computer that opens reads the records, then only the tasks saved
   after that time. One that opens with 300 or more on top saves the whole again ("folds"), so opening stays a few
   hundred reads. The records as a whole are otherwise saved when the other records change (interns, school report
   edits, turnovers); when another computer saved them meanwhile, each intern, edit and turnover is kept as whichever
   computer changed it. Changes not saved yet are kept in the browser and saved the next time the page opens. Without
-  Keystone's rule for `isys_progress_tasks` (or when listening fails as the page opens), the records are saved whole
-  as before, so the app and the rule can be released in either order.
+  Keystone's rule for `isys_progress_tasks`, the records are saved whole as before, so the app and the rule can be
+  released in either order. When the single tasks only do not come in time, the page says that the records did not open:
+  saved whole, it would show old tasks and its saves would give way to them.
 - **APG Onboard and APG Certify run their own server code in the page** (`client/src/desktop/server/`,
   `vite.desktop.config.ts`). The same routes, rules and SQL as `npm start`, unchanged, on stand-ins: SQLite is sql.js
   (WebAssembly) shaped like `node:sqlite`, Express and multer are small stand-ins, and `fetch('/api/…')` is answered in
@@ -70,7 +72,8 @@ The desktop app started empty: nothing is copied in from the office computer's S
   asks it with the bridge's key, as Certify does (`askOnboard`, `desktop/systems.ts`). An intern past their
   last day, marked Incomplete or Terminated, or archived in Onboard is archived in Daily Progress; having the required
   hours does not end it. One Onboard says is on OJT again is made Active again, unless HR archived them in Daily Progress
-  itself. A finished intern it did not have is never added.
+  itself. A finished intern it did not have is never added. While the page is open it listens to the list Onboard shares
+  (`isys_shared/roster`), so an intern added in Onboard is there without a reload.
 - **ID cards.** Add intern in Onboard lists the interns who have an ID card and are not in Onboard yet
   (`components/IdCardPicker.tsx`, `idCards.ts`). The cards are Keystone's list of issued IDs, `keystone/apg/idreg`, which the
   Alpha Premier ID Maker writes and any member may read (Keystone docs/adr/0025). `desktop/onboard/idCards.ts` reads the
@@ -117,7 +120,10 @@ for a phone to reach, so its links open **the intern link page** instead: the sa
 - **Taking it in.** Any computer with Onboard open claims each request (one computer at a time), runs it through
   Onboard's own submit routes, exactly as the office server would take it from the phone, then records it as received,
   or refused with Onboard's sentence (which the intern's page then shows), and removes it and its files. With no
-  computer open, requests wait in the inbox.
+  computer open, requests wait in the inbox. What was sent before a link closed is taken in too, up to 60 days later:
+  each request carries the time Firebase took it, which Onboard holds against when the link expired or was turned off.
+  Taken in late, it changes nothing HR changed since, nor anything the intern sent again after it (`sent_answers`), and
+  the activity log says what was kept. Refused on a closed link, it is noted on the intern's record for HR.
 
 The link page is a separate build (`npm run build:link -w client`, into `client/dist-link`), deployed with
 `npm run deploy:link` (Firebase Hosting on `apg-keystone`, needs a Firebase sign-in that may deploy). Its headers
@@ -175,6 +181,9 @@ replaying on a newer version, the link requests, and Onboard's server tests agai
 The same pages also open as part of Keystone, at `/interns` of its own address, on Keystone's sign-in (Keystone's
 docs/adr/0088). Keystone's `scripts/intern-apps.mjs` builds them from a checkout of this repository, with
 `VITE_INSIDE_KEYSTONE=1` (`client/src/place.ts`), into its own build. They keep their look, with a way back to Keystone at the top.
+
+**Signing out.** Ten minutes unused signs out here as in Keystone, with the same "Still there?" for the last minute
+(`client/src/desktop/idle.ts`, `StillThere.tsx`). Use in any tab counts for all of them.
 
 Whether they are inside it or this desktop app:
 

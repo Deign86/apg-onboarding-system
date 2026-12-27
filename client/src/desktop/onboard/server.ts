@@ -1,8 +1,9 @@
 import express from 'express';
 import type { Request, RequestHandler } from 'express';
-import type { AuthState, HrUser } from '@apg/shared';
-import type { AppContext } from '../../../../server/src/context.ts';
+import { type AuthState, type HrUser, formatDateShort, getRequirement, officeDay } from '@apg/shared';
+import { type AppContext, INTERN_ACTOR } from '../../../../server/src/context.ts';
 import { HttpError, errorHandler, setUser } from '../../../../server/src/http.ts';
+import { internOfLink, logActivity } from '../../../../server/src/records.ts';
 import { adminRoutes } from '../../../../server/src/routes/admin.ts';
 import { attendanceRoutes } from '../../../../server/src/routes/attendance.ts';
 import { batchRoutes } from '../../../../server/src/routes/batches.ts';
@@ -16,6 +17,7 @@ import { sheetImportRoutes } from '../../../../server/src/routes/sheetImport.ts'
 import { submitRoutes } from '../../../../server/src/routes/submit.ts';
 import { suspensionRoutes } from '../../../../server/src/routes/suspensions.ts';
 import { systemRoutes } from '../../../../server/src/routes/system.ts';
+import { SENT_AT } from '../../internLink.ts';
 import type { Db } from '../server/database.ts';
 import type { LocalRouter } from '../server/express.ts';
 import { nowIso, one, run } from '../server/onboard-db.ts';
@@ -79,11 +81,20 @@ export type DesktopContext = Omit<AppContext, 'db' | 'files'> & { db: Db; files:
 export function onboardServer(desktop: DesktopContext, member: () => Member | null, signOut: () => Promise<void>): LocalRouter {
   // SAFETY: vite.desktop.config.ts builds the routes with server/src/db and server/src/storage replaced by
   // server/onboard-db.ts and onboard/storage.ts, so the database and file store they are handed are the ones they use.
-  const ctx = desktop as unknown as AppContext;
+  const ctx = { ...desktop, sentAt: (req: Request) => req.get(SENT_AT) ?? null } as unknown as AppContext;
   const app = express();
   const api = express.Router();
 
   api.get('/health', (_req, res) => {
+    res.json({ ok: true });
+  });
+  // What an intern sent and Onboard refused when their link was closed already, so their page cannot tell them (links.ts).
+  // Only this page can ask: nothing an intern sends reaches any address but the submit routes.
+  api.post('/link-refused', (req, res) => {
+    const { token, kind, part, sentAt, reason } = req.body as Record<string, string>;
+    const internId = internOfLink(ctx.db, token);
+    const what = kind === 'file' || kind === 'photos' ? `the ${getRequirement(part)?.label ?? 'paper'}` : kind === 'review' ? 'a Google review' : 'their details';
+    if (internId) logActivity(ctx.db, internId, INTERN_ACTOR, `Sent ${what}${sentAt ? ` on ${formatDateShort(officeDay(sentAt))}` : ''}, but it could not be taken in: ${reason} Their link is closed, so ask them to send it again`);
     res.json({ ok: true });
   });
   // An intern's link: what links.ts brings in from the intern link page, before anyone's sign-in, as on the office server.

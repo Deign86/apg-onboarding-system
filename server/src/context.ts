@@ -1,3 +1,4 @@
+import type { Request } from 'express';
 import multer from 'multer';
 import { MAX_UPLOAD_BYTES } from '@apg/shared';
 import type { ServerConfig } from './config.ts';
@@ -10,6 +11,12 @@ export interface AppContext {
   config: ServerConfig;
   /** The app key APG Certify must send on the bridge. */
   bridgeKey: string;
+  /**
+   * When a request on an intern's link was sent, if that was not just now (an ISO time). Only the desktop app says so, of
+   * what waited in Keystone's Firebase, by its server's clock: sent before the link closed, it is still taken in. Absent
+   * on the office server, where nothing a request says of itself opens a closed link.
+   */
+  sentAt?: (req: Request) => string | null;
 }
 
 /** One file per request, held in memory until its type is checked, then written to data/uploads. */

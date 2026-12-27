@@ -9,11 +9,13 @@ import {
   type InternRecord,
   PROFILE_FIELD_LABELS,
   REQUIREMENTS,
+  type RequirementKey,
   REVIEWS_OPEN_PERCENT,
   type SubmissionView,
   checkInternDetails,
   checkInternship,
   dayList,
+  formatDateShort,
   getRequirement,
   googleMapsLink,
   hoursProgress,
@@ -22,11 +24,12 @@ import {
   internshipValue,
   isRequirementKey,
   normalizeMobile,
+  officeDay,
   tidyName,
 } from '@apg/shared';
-import { storeRequirementFile } from '../actions.ts';
+import { type IncomingFile, storeRequirementFile } from '../actions.ts';
 import { INTERN_ACTOR, type AppContext, upload } from '../context.ts';
-import { nowIso, one, run } from '../db/index.ts';
+import { all, nowIso, one, run } from '../db/index.ts';
 import { HttpError, handle, notFound } from '../http.ts';
 import { MAX_PHOTO_PAGES, photoUpload, photosToPdf } from '../photos.ts';
 import {
@@ -37,9 +40,11 @@ import {
   internForToken,
   loadRecord,
   logActivity,
+  noteSent,
   openProposals,
   parseProfile,
   rowToProfile,
+  sentNewer,
   updateIntern,
 } from '../records.ts';
 import { storeReview } from '../reviews.ts';
@@ -79,13 +84,53 @@ export function submitRoutes(ctx: AppContext): Router {
   );
 
   function internFromLink(req: Request): { internId: number; expiresAt: string } {
-    const found = internForToken(db, String(req.params.token ?? ''));
+    const found = internForToken(db, String(req.params.token ?? ''), ctx.sentAt?.(req));
     if (!found) {
       // Where to ask, when HR has filled it in (Settings, Company): the intern cannot reach anything else from here.
       const contact = getSettings(db).hrContact.trim();
       throw new HttpError(410, `This link has expired or was turned off. Ask APG HR for a new link${contact ? `: ${contact}` : ''}.`);
     }
     return found;
+  }
+
+  /**
+   * The details HR changed after this was sent, when it waited for a computer with Onboard open: HR's is the newer
+   * answer. By the activity log, which names the first four of many changes, and none of an import's; then any may be
+   * meant. A school renamed or moved in the directory is logged without the interns.
+   */
+  function changedByHrSince(internId: number, sentAt: string): (field: InternEditableField) => boolean {
+    const lines = all<{ action: string }>(
+      db,
+      `SELECT action FROM activity WHERE actor <> :actor AND created_at > :at
+         AND ((intern_id = :id AND (action LIKE 'Updated the %' OR action LIKE 'Updated from %' OR action LIKE 'Filled in from %'))
+           OR (intern_id IS NULL AND (action LIKE '%school directory%' OR action LIKE 'Moved % intern%')))`,
+      { id: internId, actor: INTERN_ACTOR, at: sentAt },
+    ).map((row) => row.action.toLowerCase());
+    const any = lines.some((line) => /^(updated from|filled in from) /.test(line) || (line.startsWith('updated the ') && /\d+ more$/.test(line)));
+    const named = new Set(lines.flatMap((line) => (line.startsWith('updated the ') ? line.slice('updated the '.length).split(/, | and /) : [])));
+    const schools = lines.some((line) => /school directory|^moved /.test(line));
+    return (field) => any || named.has(PROFILE_FIELD_LABELS[field].toLowerCase()) || (field === 'school' && schools);
+  }
+
+  /** Stores a paper the intern sent, unless HR put a newer one there while it waited. */
+  function storeSent(req: Request, internId: number, key: RequirementKey, file: IncomingFile | undefined): void {
+    const sentAt = ctx.sentAt?.(req);
+    if (sentAt && sentNewer(db, internId, `file:${key}`, sentAt)) return;
+    if (sentAt) noteSent(db, internId, [`file:${key}`, `later:${key}`], sentAt);
+    const newer =
+      sentAt &&
+      one(
+        db,
+        `SELECT f.id FROM intern_requirements r JOIN files f ON f.id = r.file_id
+         WHERE r.intern_id = :id AND r.requirement_key = :key AND f.uploaded_by <> :actor AND f.uploaded_at > :at`,
+        { id: internId, key, actor: INTERN_ACTOR, at: sentAt },
+      );
+    if (newer) {
+      logActivity(db, internId, INTERN_ACTOR, `Sent the ${getRequirement(key)!.label} on ${formatDateShort(officeDay(sentAt))}, before HR added a newer copy; HR's is kept`);
+      return;
+    }
+    const variant = typeof req.body?.variant === 'string' && req.body.variant ? req.body.variant : undefined;
+    storeRequirementFile(ctx, internId, key, file, INTERN_ACTOR, variant);
   }
 
   function editable(profile: InternProfile): SubmissionView['profile'] {
@@ -171,7 +216,11 @@ export function submitRoutes(ctx: AppContext): Router {
     handle((req, res) => {
       const { internId, expiresAt } = internFromLink(req);
       const before = rowToProfile(getInternRow(db, internId));
-      const changes = parseProfile(req.body, INTERN_EDITABLE_FIELDS);
+      const sentAt = ctx.sentAt?.(req);
+      // Without what the intern has since sent again.
+      const body = Object.fromEntries(Object.entries((req.body ?? {}) as Record<string, unknown>).filter(([key]) => !sentAt || !sentNewer(db, internId, key, sentAt)));
+      if (sentAt && !Object.keys(body).length) return void res.json(view(internId, expiresAt));
+      const changes = parseProfile(body, INTERN_EDITABLE_FIELDS);
       // Tidy what was typed (capitals, spaces, the mobile number's format), then check every field together.
       for (const field of ['firstName', 'middleName', 'lastName', 'emergencyContactName'] as const) {
         if (changes[field] !== undefined) changes[field] = tidyName(changes[field]!, 'person');
@@ -181,9 +230,21 @@ export function submitRoutes(ctx: AppContext): Router {
         if (changes[field]) changes[field] = normalizeMobile(changes[field]!) ?? changes[field];
       }
       if (changes.email) changes.email = changes.email.toLowerCase();
+      if (sentAt) {
+        const byHr = changedByHrSince(internId, sentAt);
+        const kept = (Object.keys(changes) as InternEditableField[]).filter((field) => changes[field] !== before[field] && byHr(field));
+        for (const field of kept) {
+          logActivity(
+            db,
+            internId,
+            INTERN_ACTOR,
+            `Sent another ${inSentence(field)} on ${formatDateShort(officeDay(sentAt))}, before HR changed it: ${String(changes[field]).slice(0, 120)}. HR's is kept`,
+          );
+          delete changes[field];
+        }
+      }
       // The internship answers (required OJT hours, start date, work days), checked together with what the page shows
       // for the ones not sent: an answer HR has yet to decide on, otherwise the record.
-      const body = (req.body ?? {}) as Record<string, unknown>;
       const sent = INTERN_INTERNSHIP_FIELDS.filter((key) => key in body);
       const shown = internship({ profile: before, proposals: openProposals(db, internId) });
       const answers = {
@@ -202,6 +263,7 @@ export function submitRoutes(ctx: AppContext): Router {
         res.status(400).json({ error: errors[field], field, fields: errors });
         return;
       }
+      if (sentAt) noteSent(db, internId, Object.keys(body).filter((key) => key in PROFILE_FIELD_LABELS), sentAt);
       const changed: (InternEditableField | InternInternshipField)[] = (Object.keys(changes) as InternEditableField[]).filter((key) => changes[key] !== before[key]);
       const filled: Partial<InternProfile> = {};
       const waiting: { field: InternInternshipField; value: string; current: string }[] = [];
@@ -297,6 +359,11 @@ export function submitRoutes(ctx: AppContext): Router {
         const labels = open.map((item) => getRequirement(item.key)!.label).join(', ');
         throw new HttpError(400, `Upload these or mark them "I'll send this later": ${labels}.`, 'requirements');
       }
+      const sentAt = ctx.sentAt?.(req);
+      if (sentAt) {
+        if (sentNewer(db, internId, 'submit', sentAt)) return void res.json(view(internId, expiresAt));
+        noteSent(db, internId, ['submit'], sentAt);
+      }
       const sent = requirements.filter((item) => item.file).length;
       const later = INTERN_REQUIREMENT_COUNT - sent;
       run(db, 'UPDATE interns SET submitted_at = :now WHERE id = :id', { now: nowIso(), id: internId });
@@ -318,6 +385,11 @@ export function submitRoutes(ctx: AppContext): Router {
       if (!isRequirementKey(req.params.key)) throw notFound('Unknown requirement.');
       const def = getRequirement(req.params.key)!;
       const later = req.body?.later === true;
+      const sentAt = ctx.sentAt?.(req);
+      if (sentAt) {
+        if (sentNewer(db, internId, `later:${req.params.key}`, sentAt)) return void res.json(view(internId, expiresAt));
+        noteSent(db, internId, [`later:${req.params.key}`], sentAt);
+      }
       const row = ensureRequirementRow(db, internId, req.params.key);
       if (later && row.file_id) throw new HttpError(400, `${def.label} is already sent.`);
       if (later !== (row.later === 1)) {
@@ -348,8 +420,7 @@ export function submitRoutes(ctx: AppContext): Router {
     handle((req, res) => {
       const { internId, expiresAt } = internFromLink(req);
       if (!isRequirementKey(req.params.key)) throw notFound('Unknown requirement.');
-      const variant = typeof req.body?.variant === 'string' && req.body.variant ? req.body.variant : undefined;
-      storeRequirementFile(ctx, internId, req.params.key, req.file, INTERN_ACTOR, variant);
+      storeSent(req, internId, req.params.key, req.file);
       res.json(view(internId, expiresAt));
     }),
   );
@@ -374,6 +445,8 @@ export function submitRoutes(ctx: AppContext): Router {
       const reviews = loadRecord(db, internId).reviews;
       const item = reviews.asked ? reviews.items.find((entry) => entry.place.id === req.params.placeId) : undefined;
       if (!item) throw notFound('That place is not on your list.');
+      const sentAt = ctx.sentAt?.(req);
+      if (sentAt && sentNewer(db, internId, `review:${item.place.id}`, sentAt)) return void res.json(view(internId, expiresAt));
       if (!reviews.open) throw new HttpError(400, `This step opens once you have rendered ${REVIEWS_OPEN_PERCENT}% of your hours.`);
       if (item.status === 'verified' || item.status === 'waived') throw new HttpError(400, 'HR has already checked this one.');
       const link = googleMapsLink(typeof req.body?.link === 'string' ? req.body.link : '');
@@ -385,6 +458,7 @@ export function submitRoutes(ctx: AppContext): Router {
       }
       if (!req.file && !item.screenshot) throw new HttpError(400, 'Add a screenshot of your review.', 'screenshot');
       storeReview(ctx, internId, item.place, link, req.file, INTERN_ACTOR);
+      if (sentAt) noteSent(db, internId, [`review:${item.place.id}`], sentAt);
       res.json(view(internId, expiresAt));
     }),
   );
@@ -409,8 +483,7 @@ export function submitRoutes(ctx: AppContext): Router {
       const name = rowToProfile(getInternRow(db, internId));
       const fileName = `${def.label} - ${name.firstName} ${name.lastName} (photos).pdf`;
       const pdf = await photosToPdf(files, fileName.replace(/\.pdf$/, ''));
-      const variant = typeof req.body?.variant === 'string' && req.body.variant ? req.body.variant : undefined;
-      storeRequirementFile(ctx, internId, req.params.key, { buffer: pdf, originalname: fileName, size: pdf.length }, INTERN_ACTOR, variant);
+      storeSent(req, internId, req.params.key, { buffer: pdf, originalname: fileName, size: pdf.length });
       res.json(view(internId, expiresAt));
     }),
   );
