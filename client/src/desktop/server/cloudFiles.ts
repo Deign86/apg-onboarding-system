@@ -8,7 +8,8 @@
  * never names a missing file), and are removed again if that save is refused. Files a request removes are deleted only
  * once its version is saved, so a version still open on another computer keeps its files.
  */
-import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage';
+import { deleteObject, getBytes, ref, type StorageReference, uploadBytesResumable } from 'firebase/storage';
+import { SENDING_EVENT } from '../../sending.ts';
 import { open } from '../cloud.ts';
 
 const TYPES: Record<string, string> = {
@@ -24,6 +25,57 @@ const TYPES: Record<string, string> = {
 export function contentType(name: string): string {
   return TYPES[name.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';
 }
+
+/** How long an upload may stand still before it is given up; Firebase itself would wait for ever. */
+const STILL_MS = 45_000;
+/** Up to this size Firebase sends a file in one piece and says nothing until it is up, so it is given longer. */
+const ONE_PIECE = 256 * 1024;
+const ONE_PIECE_MS = 180_000;
+
+/**
+ * Sends one file up, and gives up once nothing of it has gone for a while: every other request waits behind it
+ * (system.ts). A slow upload that still moves goes on.
+ */
+function send(to: StorageReference, bytes: Uint8Array, contentType: string, moved: (sent: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const upload = uploadBytesResumable(to, bytes, { contentType });
+    let at = 0;
+    let furthest = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const watch = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        // The code Firebase gives for the same, which system.ts words.
+        reject(Object.assign(new Error('The upload stood still.'), { code: 'storage/retry-limit-exceeded' }));
+        upload.cancel();
+      }, bytes.length > ONE_PIECE ? STILL_MS : ONE_PIECE_MS);
+    };
+    watch();
+    upload.on(
+      'state_changed',
+      ({ bytesTransferred }) => {
+        if (bytesTransferred === at) return;
+        // After a break it goes back to the start of the piece it was in, and sends that again: it is moving all the same.
+        at = bytesTransferred;
+        watch();
+        if (at <= furthest) return;
+        furthest = at;
+        moved(furthest);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+    );
+  });
+}
+
+/** Tells the page how much of the files has gone, or that none is going (components/Sending.tsx). */
+const tell = (part: number | null) => window.dispatchEvent(new CustomEvent(SENDING_EVENT, { detail: part }));
 
 export class CloudFiles {
   /** Written by the request now running, not yet in Storage. */
@@ -76,10 +128,20 @@ export class CloudFiles {
 
   /** Sends up the request's new files, before its version is saved. */
   async sendWaiting(): Promise<void> {
-    for (const [name, bytes] of this.waiting) {
-      await uploadBytes(this.ref(name), bytes, { contentType: contentType(name) });
-      this.sent.add(name);
-      this.cache.set(name, bytes);
+    if (!this.waiting.size) return;
+    const total = [...this.waiting.values()].reduce((sum, bytes) => sum + bytes.length, 0) || 1;
+    let gone = 0;
+    tell(0);
+    try {
+      for (const [name, bytes] of this.waiting) {
+        // Before it is up: one given up at the last moment may be there all the same.
+        this.sent.add(name);
+        await send(this.ref(name), bytes, contentType(name), (sent) => tell((gone + sent) / total));
+        gone += bytes.length;
+        this.cache.set(name, bytes);
+      }
+    } finally {
+      tell(null);
     }
     this.waiting.clear();
   }
@@ -98,6 +160,8 @@ export class CloudFiles {
     this.waiting.clear();
     this.sent.clear();
     this.removed.clear();
-    await Promise.all(sent.map((name) => deleteObject(this.ref(name)).catch(() => undefined)));
+    for (const name of sent) this.cache.delete(name);
+    // Not waited for: without internet Firebase tries for minutes, and the person's answer would wait with it.
+    void Promise.all(sent.map((name) => deleteObject(this.ref(name)).catch(() => undefined)));
   }
 }

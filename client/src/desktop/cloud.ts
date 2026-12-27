@@ -61,6 +61,9 @@ export function open(): Cloud {
   const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
   const db = initializeFirestore(app, {});
   const storage = getStorage(app);
+  // How long a file that fails to go up is tried again; ten minutes otherwise, with all of Onboard waiting behind it. One
+  // that is on its way, however slowly, is not cut off by this (server/cloudFiles.ts watches those).
+  storage.maxUploadRetryTime = 45_000;
   // The emulators stand in for Google's servers in tests, and only for a demo project, which exists nowhere else.
   const authEmulator = text(env.VITE_FIREBASE_AUTH_EMULATOR);
   const firestoreEmulator = text(env.VITE_FIREBASE_FIRESTORE_EMULATOR);
@@ -112,8 +115,8 @@ let known: Promise<SignedIn> | null = null;
 let checkedAt = 0;
 
 /**
- * The member signed in on this computer, or null. A sign-in that is not a member is signed out, with why. Asked once for
- * the page: the systems that share it (stage.tsx) need not each ask again.
+ * The member signed in on this computer, or null. A sign-in that is not a member is signed out, with why. Throws when
+ * Keystone could not be reached. Asked once for the page: the systems that share it (stage.tsx) need not each ask again.
  */
 export function signedIn(): Promise<SignedIn> {
   if (known) return known;
@@ -150,9 +153,17 @@ async function askSignedIn(): Promise<SignedIn> {
   try {
     return { user: await memberName() };
   } catch (error) {
+    // Out of reach is not refused: the sign-in stays, in Keystone's other tabs too, and the page offers to try again.
+    if (auth.currentUser && !refused(error)) throw new Error(sentence(error));
     await firebaseSignOut(auth);
     return { user: null, error: sentence(error) };
   }
+}
+
+/** Whether Keystone answered that the account opens nothing, rather than not answering at all. */
+function refused(error: unknown): boolean {
+  if (error instanceof FirebaseError) return error.code === 'permission-denied' || error.code === 'unauthenticated';
+  return error instanceof Error && error.message === NOT_A_MEMBER;
 }
 
 /** Signs in with a Keystone account and answers the member's name. */
