@@ -238,6 +238,7 @@ describe('intern records and the checklist', () => {
     res = await agent.patch(`/api/interns/${id}/requirements/clearance`).send({ receivedOn: '2026-10-05' });
     expect(reqItem(res.body, 'clearance').receivedOn).toBe('2026-10-05');
     expect((await agent.patch(`/api/interns/${id}/requirements/clearance`).send({ receivedOn: '05/10/2026' })).status).toBe(400);
+    expect((await agent.patch(`/api/interns/${id}/requirements/clearance`).send({ receivedOn: addDaysIso(todayIso(), 1) })).status).toBe(400);
 
     // Not needed (the HR sheet's N/A) counts as done and is not asked for.
     res = await agent.patch(`/api/interns/${id}/requirements/endorsement_letter`).send({ notNeeded: true });
@@ -251,6 +252,7 @@ describe('intern records and the checklist', () => {
     expect((res.body as InternRecord).internshipStatus).toBe('completed');
     const flagged = (items: AttentionItem[]) => items.find((item) => item.key === 'certificate')?.interns.some((intern) => intern.id === id) ?? false;
     expect(flagged((await agent.get('/api/attention')).body)).toBe(true);
+    expect((await agent.put(`/api/interns/${id}/documents/coc/outside`).send({ issuedOn: addDaysIso(todayIso(), 1) })).status).toBe(400);
     res = await agent.put(`/api/interns/${id}/documents/coc/outside`).send({ issuedOn: '2026-03-25' });
     expect((res.body as InternRecord).documents.find((doc) => doc.key === 'coc')).toMatchObject({ source: 'outside', issuedOn: '2026-03-25', file: null });
     expect(flagged((await agent.get('/api/attention')).body)).toBe(false);
@@ -395,6 +397,10 @@ describe('intern records and the checklist', () => {
     // required OJT hours or start date.
     const listed = ((await agent.get('/api/interns')).body as InternSummary[]).find((intern) => intern.id === ana)!;
     expect(listed.detailsMissing).toBe(6);
+    // Nor an email address, without which the intern link page opens nothing.
+    expect(listed.hasEmail).toBe(false);
+    await agent.patch(`/api/interns/${ana}`).send({ email: 'ana.lim@example.test' });
+    expect(((await agent.get('/api/interns')).body as InternSummary[]).find((intern) => intern.id === ana)!.hasEmail).toBe(true);
     // Each link is the intern's own.
     expect(body.records[0].link!.token).not.toBe(bens);
     expect(((await request(app).get(`/api/submit/${body.records[0].link!.token}`)).body as SubmissionView).firstName).toBe('Ana');

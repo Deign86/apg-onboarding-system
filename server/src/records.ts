@@ -44,6 +44,7 @@ import {
   summarizeReviews,
   tidyWorkDays,
   todayIso,
+  linkEmail,
 } from '@apg/shared';
 import { ensureBatch } from './batches.ts';
 import { type Db, all, nowIso, one, run } from './db/index.ts';
@@ -701,6 +702,7 @@ export function listSummaries(db: Db): InternSummary[] {
         lastDay: row.last_day ?? null,
         suspensions: suspensionsOf.get(row.id) ?? [],
         linkOpenUntil: openLinks.get(row.id) ?? null,
+        hasEmail: Boolean(linkEmail(profile.email)),
         detailsMissing: missingDetails(profile).length,
         reviews: summarizeReviews({
           required: settings.reviewsRequired,

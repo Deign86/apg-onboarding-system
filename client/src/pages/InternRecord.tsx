@@ -59,6 +59,7 @@ import { ApgIdCard } from '../components/ApgIdCard.tsx';
 import { ConfirmDialog, useConfirm } from '../components/Dialog.tsx';
 import { FileViewer } from '../components/FileViewer.tsx';
 import { MoreMenu } from '../components/MoreMenu.tsx';
+import { PastDateInput } from '../components/PastDateInput.tsx';
 import { HelpTip } from '../components/HelpTip.tsx';
 import { TipButton } from '../components/TipButton.tsx';
 import {
@@ -202,14 +203,15 @@ function RequirementRow({ record, def, state, onRecord, onView }: RowProps) {
     }
   }
 
-  async function patch(body: Record<string, unknown>, label: string) {
-    setBusy(label);
+  /** Without a `label` the rest of the card stays as it is: a date saves as it is left, by a click on something else. */
+  async function patch(body: Record<string, unknown>, label?: string) {
+    if (label) setBusy(label);
     try {
       onRecord(await api<InternRecord>(base, { method: 'PATCH', body }));
     } catch (error) {
       toast(errorMessage(error), 'error');
     } finally {
-      setBusy(null);
+      if (label) setBusy(null);
     }
   }
 
@@ -365,16 +367,12 @@ function RequirementRow({ record, def, state, onRecord, onView }: RowProps) {
               <span aria-hidden>Physical copy</span>
             </label>
             {state.originalReceived ? (
-              <input
-                type="date"
-                className="copy-date"
-                required
-                value={state.receivedOn ?? ''}
-                max={todayIso()}
+              <PastDateInput
+                value={state.receivedOn}
                 disabled={disabled}
-                aria-label={`${def.label}: day the physical copy came in`}
+                label={`${def.label}: day the physical copy came in`}
                 title="The day the physical copy came in"
-                onChange={(event) => event.target.value && void patch({ receivedOn: event.target.value }, 'receivedOn')}
+                onSave={(receivedOn) => patch({ receivedOn })}
               />
             ) : null}
           </div>
@@ -578,15 +576,17 @@ function DocumentRow({
         {given ? (
           <p className="doc-hint doc-given">
             Given before APG Onboard, so there is no PDF here. Given on
-            <input
-              type="date"
-              className="copy-date"
-              required
-              value={doc.issuedOn ?? ''}
-              max={todayIso()}
+            <PastDateInput
+              value={doc.issuedOn}
               disabled={busy}
-              aria-label="Day the Certificate of Completion was given"
-              onChange={(event) => void outside(event.target.value || null)}
+              label="Day the Certificate of Completion was given"
+              onSave={async (issuedOn) => {
+                try {
+                  onRecord(await api<InternRecord>(`/interns/${record.id}/documents/coc/outside`, { method: 'PUT', body: { issuedOn } }));
+                } catch (error) {
+                  toast(errorMessage(error), 'error');
+                }
+              }}
             />
           </p>
         ) : doc.file ? null : (

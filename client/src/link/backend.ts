@@ -93,7 +93,10 @@ async function send(token: string, method: string, path: string, request: Reques
     if (chosen.length > MAX_PHOTO_PAGES) return json(400, { error: `Send at most ${MAX_PHOTO_PAGES} pages at a time.` });
     for (const { field, file } of chosen) {
       const ext = extension(file);
-      if (!ext) return json(400, { error: 'Send a PDF or a picture (JPG, PNG or WebP).' });
+      if (!ext) {
+        const word = /\.docx?$/i.test(file.name);
+        return json(400, { error: word ? 'A Word file can’t be sent here. Save it as a PDF, then send the PDF.' : 'Send a PDF or a picture (JPG, PNG or WebP).' });
+      }
       if (file.size === 0) return json(400, { error: 'That file is empty.' });
       if (file.size > MAX_UPLOAD_BYTES) return json(413, { error: 'That file is larger than 15 MB. Send a smaller one.' });
       const path = intakePath(token, `${item.id}-${files.length + 1}.${ext}`);

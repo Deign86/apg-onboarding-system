@@ -78,7 +78,7 @@ export const REQUIREMENTS: readonly RequirementDefinition[] = [
     // A printed copy goes into the intern's paper file too (2026-11-24).
     needsOriginal: true,
     accepts: 'document',
-    hint: 'Your CV or résumé as a PDF or Word file.',
+    hint: 'Your CV or résumé.',
   },
 ];
 
