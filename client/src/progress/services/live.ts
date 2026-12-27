@@ -18,7 +18,7 @@ export interface LiveDoc {
   at: LiveMark | null;
 }
 
-/** One save of one task: every field (`whole`), the fields named, the counts' differences, or that it was removed. */
+/** One save of one task: every field (`whole`), the fields named, the counts' differences, or that it was removed (with the fields it had). */
 export interface LiveWrite {
   id: string;
   removed?: boolean;
@@ -107,13 +107,55 @@ export function readDoc(doc: LiveDoc, existing: TaskRecord | undefined): { put: 
 /** A change made here and not saved yet, with the task as it was then, so it is not lost when the page closes. */
 interface Pending {
   removed: boolean;
+  /**
+   * Put back after it was removed: when that removal was saved, or `own` while this computer's own removal has no time
+   * yet. Heard of again, it is the one undone; a later removal is another person's, and holds.
+   */
+  undoes?: LiveMark | 'own';
   /** Every field: the task is new, or was not saved on its own before. */
   whole: boolean;
+  /** New here, or put back: every field goes, whatever is heard of it. */
+  fresh?: boolean;
   fields: (keyof TaskRecord)[];
   counts: Partial<Record<CountField, number>>;
   task?: TaskRecord;
   /** Raised by each change, so a save only clears what it saved. */
   seq: number;
+  /**
+   * While a save of it is on its way: what changed since. The task as the backend tells it holds that save already, so
+   * only this is laid on top, and only this is left to save after it.
+   */
+  since?: { whole: boolean; fields: (keyof TaskRecord)[]; counts: Partial<Record<CountField, number>> };
+}
+
+/** Adds a change to those not saved yet: a field typed over gives its value, a count raised gives the difference. */
+function collect(into: { fields: (keyof TaskRecord)[]; counts: Partial<Record<CountField, number>> }, change: RowChange): void {
+  for (const field of change.fields ?? []) if (!into.fields.includes(field)) into.fields.push(field);
+  for (const [field, delta] of Object.entries(change.counts ?? {}) as [CountField, number][]) {
+    if (!into.fields.includes(field)) into.counts[field] = (into.counts[field] ?? 0) + delta;
+  }
+  for (const field of into.fields) delete into.counts[field as CountField];
+}
+
+/** What changed between two versions of the tasks, as changes to save one by one. */
+export function changesBetween(before: readonly TaskRecord[], after: readonly TaskRecord[]): { change: RowChange; task?: TaskRecord }[] {
+  const was = new Map(before.map((t) => [t.id, t]));
+  const out: { change: RowChange; task?: TaskRecord }[] = [];
+  for (const task of after) {
+    const old = was.get(task.id);
+    was.delete(task.id);
+    if (!old) {
+      out.push({ change: { id: task.id, added: true }, task });
+      continue;
+    }
+    const fields = TASK_FIELDS.filter((key) => !sameTask({ ...old, [key]: task[key] }, old));
+    if (!fields.length) continue;
+    const counts: RowChange['counts'] = {};
+    for (const key of ['listingsCount', 'inquiriesCount'] as const) if (fields.includes(key)) counts[key] = task[key] - old[key];
+    out.push({ change: { id: task.id, fields: fields.filter((key) => !(key in counts)), counts }, task });
+  }
+  for (const gone of was.values()) out.push({ change: { id: gone.id, removed: true, was: gone } });
+  return out;
 }
 
 export interface OutboxStore {
@@ -152,12 +194,13 @@ export class Outbox {
 
   /**
    * A change made here. `task` is the task after it (none when removed); `savedOnItsOwn` says whether the task was ever
-   * saved on its own, since a first save gives every field, so what is saved is always a whole task.
+   * saved on its own, since a first save gives every field, so what is saved is always a whole task. `removal` is when
+   * the task was last removed, for one put back: null when this computer's removal has no time yet.
    */
-  add(change: RowChange, task: TaskRecord | undefined, savedOnItsOwn: boolean): void {
+  add(change: RowChange, task: TaskRecord | undefined, savedOnItsOwn: boolean, removal?: LiveMark | null): void {
     const was = this.pending.get(change.id);
     const entry: Pending = was
-      ? { ...was, fields: [...was.fields], counts: { ...was.counts } }
+      ? { ...was, fields: [...was.fields], counts: { ...was.counts }, since: was.since && { ...was.since, fields: [...was.since.fields], counts: { ...was.since.counts } } }
       : { removed: false, whole: false, fields: [], counts: {}, seq: 0 };
     entry.seq = ++this.seq;
     if (change.removed) {
@@ -165,15 +208,21 @@ export class Outbox {
       entry.whole = false;
       entry.fields = [];
       entry.counts = {};
-      delete entry.task;
+      delete entry.undoes;
+      delete entry.fresh;
+      if (entry.since) entry.since = { whole: true, fields: [], counts: {} };
+      entry.task = change.was;
     } else {
-      if (entry.removed || change.added || !savedOnItsOwn) entry.whole = true;
+      const back = entry.removed || change.added === true;
+      if (back || !savedOnItsOwn) entry.whole = true;
+      if (back) entry.fresh = true;
+      if (back && removal !== undefined) entry.undoes = removal ?? 'own';
       entry.removed = false;
-      for (const field of change.fields ?? []) if (!entry.fields.includes(field)) entry.fields.push(field);
-      for (const [field, delta] of Object.entries(change.counts ?? {}) as [CountField, number][]) {
-        if (!entry.fields.includes(field)) entry.counts[field] = (entry.counts[field] ?? 0) + delta;
+      collect(entry, change);
+      if (entry.since) {
+        if (back) entry.since.whole = true;
+        collect(entry.since, change);
       }
-      for (const field of entry.fields) delete entry.counts[field as CountField];
       entry.task = task;
     }
     this.pending.set(change.id, entry);
@@ -183,6 +232,30 @@ export class Outbox {
   /** Forgets a change not saved yet: the task was removed on another computer, and removed it stays. */
   drop(id: string): void {
     if (this.pending.delete(id)) this.persistSoon();
+  }
+
+  /** Whether a removal heard of, saved at `at` (null: this computer's own, not taken yet), is one undone here since. */
+  undid(id: string, at: LiveMark | null): boolean {
+    const entry = this.pending.get(id);
+    if (!entry?.undoes) return false;
+    if (!at) return true;
+    if (entry.undoes === 'own') {
+      entry.undoes = at;
+      this.persistSoon();
+      return true;
+    }
+    return compareMarks(at, entry.undoes) <= 0;
+  }
+
+  /** Somebody else saved this task on its own meanwhile: of a change to it only what changed goes, or theirs would be lost. */
+  savedElsewhere(id: string): void {
+    const entry = this.pending.get(id);
+    if (entry?.whole && !entry.fresh) entry.whole = false;
+  }
+
+  /** Whether a task was removed here and that is not saved yet. */
+  removes(id: string): boolean {
+    return this.pending.get(id)?.removed === true;
   }
 
   /** Whether a field of a task was changed here and not saved yet. */
@@ -197,31 +270,37 @@ export class Outbox {
   keepMine(saved: TaskRecord, mine: TaskRecord | undefined): TaskRecord {
     const entry = this.pending.get(saved.id);
     if (!entry || entry.removed) return saved;
-    const source = mine ?? entry.task;
+    // The task as it was changed here: as the records open, this page's is still the one saved.
+    const source = entry.task ?? mine;
     if (!source) return saved;
-    if (entry.whole) return { ...source, ...pickCounts(saved, entry.counts) };
+    const left = entry.since && !entry.since.whole ? entry.since : entry;
+    if (left.whole) return { ...source, ...pickCounts(saved, left.counts) };
     const next: TaskRecord = { ...saved };
-    for (const field of entry.fields) (next as unknown as Record<string, unknown>)[field] = source[field];
-    for (const [field, delta] of Object.entries(entry.counts) as [CountField, number][]) next[field] = Math.max(0, saved[field] + delta);
+    for (const field of left.fields) (next as unknown as Record<string, unknown>)[field] = source[field];
+    for (const [field, delta] of Object.entries(left.counts) as [CountField, number][]) next[field] = Math.max(0, saved[field] + delta);
     return next;
   }
 
-  /** The saves to make now, from the tasks as they are now, with a mark to clear them once they are saved. */
-  take(current: (id: string) => TaskRecord | undefined): { writes: LiveWrite[]; done: () => void } {
+  /** The saves to make now, from the tasks as they are now: `done` clears them once saved, `failed` keeps them to save again. At most `limit`; `more` when some are left. */
+  take(current: (id: string) => TaskRecord | undefined, limit = Infinity): { writes: LiveWrite[]; more: boolean; done: () => void; failed: () => void } {
     const taken = new Map<string, number>();
     const writes: LiveWrite[] = [];
+    let more = false;
     for (const [id, entry] of this.pending) {
+      if (writes.length >= limit) {
+        more = true;
+        break;
+      }
       taken.set(id, entry.seq);
+      entry.since = { whole: false, fields: [], counts: {} };
       if (entry.removed) {
-        writes.push({ id, removed: true, fields: {}, counts: {} });
+        writes.push({ id, removed: true, fields: entry.task ? everyField(entry.task) : {}, counts: {} });
         continue;
       }
       const task = current(id) ?? entry.task;
       if (!task) continue;
       if (entry.whole) {
-        const fields: LiveWrite['fields'] = {};
-        for (const key of TASK_FIELDS) fields[key] = task[key] ?? null;
-        writes.push({ id, whole: true, fields, counts: {} });
+        writes.push({ id, whole: true, fields: everyField(task), counts: {} });
         continue;
       }
       const fields: LiveWrite['fields'] = {};
@@ -230,18 +309,33 @@ export class Outbox {
     }
     return {
       writes,
+      more,
       done: () => {
         for (const [id, seq] of taken) {
           const entry = this.pending.get(id);
-          if (entry && entry.seq === seq) this.pending.delete(id);
+          if (!entry) continue;
+          if (entry.seq === seq) {
+            this.pending.delete(id);
+            continue;
+          }
+          // Changed again while it was being saved: only that is left, or a count raised twice would go out as three.
+          const { since } = entry;
+          delete entry.since;
+          if (entry.removed || !since || since.whole) continue;
+          Object.assign(entry, since);
+          delete entry.undoes;
+          delete entry.fresh;
         }
         this.persistSoon();
+      },
+      failed: () => {
+        for (const id of taken.keys()) delete this.pending.get(id)?.since;
       },
     };
   }
 
-  /** The changes kept from before the page closed, for this page's tasks: put in, or taken out. */
-  restore(current: (id: string) => TaskRecord | undefined): { put: TaskRecord[]; removed: string[] } {
+  /** The changes not saved yet, for this page's tasks: put in, or taken out. Not those in `laid`, which have them (keepMine). */
+  restore(current: (id: string) => TaskRecord | undefined, laid?: ReadonlySet<string>): { put: TaskRecord[]; removed: string[] } {
     const put: TaskRecord[] = [];
     const removed: string[] = [];
     for (const [id, entry] of this.pending) {
@@ -250,7 +344,7 @@ export class Outbox {
         continue;
       }
       const now = current(id);
-      if (!entry.task) continue;
+      if (!entry.task || laid?.has(id)) continue;
       if (entry.whole || !now) {
         put.push(now ? { ...entry.task, ...pickCounts(now, entry.counts, entry.task) } : entry.task);
         continue;
@@ -276,10 +370,13 @@ export class Outbox {
       this.persistTimer = null;
     }
     const out: Record<string, Pending> = {};
-    for (const [id, entry] of this.pending) out[id] = entry;
+    // A save on its way when the page closes may not have arrived: all of it is saved again.
+    for (const [id, { since: _since, ...entry }] of this.pending) out[id] = entry;
     this.store.write(this.pending.size ? JSON.stringify(out) : null);
   }
 }
+
+const everyField = (task: TaskRecord): LiveWrite['fields'] => Object.fromEntries(TASK_FIELDS.map((key) => [key, task[key] ?? null]));
 
 /** Counts raised here, on the counts saved elsewhere. Without differences, the counts of `fallback` (this page's). */
 function pickCounts(saved: TaskRecord, counts: Partial<Record<CountField, number>>, fallback?: TaskRecord): Partial<TaskRecord> {
@@ -306,7 +403,15 @@ export function otherOf(data: DprModuleBackupData): OtherRecords {
   };
 }
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** As JSON with the keys of every object in order: two computers add the same entries in a different order. */
+const inOrder = (value: unknown): string | undefined =>
+  JSON.stringify(value, (_key, part: unknown) =>
+    part && typeof part === 'object' && !Array.isArray(part)
+      ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : part,
+  );
+
+const same = (a: unknown, b: unknown): boolean => inOrder(a) === inOrder(b);
 
 /** Three versions of a map: what both computers started from, this one's and the other's. Each entry as either changed it. */
 function mergeMaps<T>(base: Record<string, T>, mine: Record<string, T>, theirs: Record<string, T>): Record<string, T> {
@@ -356,6 +461,10 @@ export function mergeOther(base: OtherRecords, mine: OtherRecords, theirs: Other
   };
 }
 
+/**
+ * Whether two computers' other records say the same, in whatever order their entries were added. Taking the order for a
+ * difference made two computers save over each other without end.
+ */
 export function sameOther(a: OtherRecords, b: OtherRecords): boolean {
   return same(a, b);
 }

@@ -162,6 +162,8 @@ export interface RowChange {
   /** Added: every field is new. */
   added?: boolean;
   removed?: boolean;
+  /** A removed task as it was. */
+  was?: TaskRecord;
   fields?: (keyof TaskRecord)[];
   /** A count raised or lowered by a button, as a difference, so two people's clicks add up. */
   counts?: Partial<Record<'listingsCount' | 'inquiriesCount', number>>;
@@ -788,7 +790,7 @@ class IndexedTaskRepository {
     this.tasksById.delete(taskId);
     delete this.deltaRowsById[taskId];
     this.deletedIds.add(taskId);
-    emitRow({ id: taskId, removed: true });
+    emitRow({ id: taskId, removed: true, was: existing });
 
     this.scheduleDeltaPersist(debounceMs);
     if (activeDatabaseAdapter?.deleteTaskRow) {
@@ -824,7 +826,7 @@ class IndexedTaskRepository {
       this.tasksById.delete(id);
       delete this.deltaRowsById[id];
       this.deletedIds.add(id);
-      emitRow({ id, removed: true });
+      emitRow({ id, removed: true, was: existing });
     }
     this.scheduleDeltaPersist(debounceMs);
   }
