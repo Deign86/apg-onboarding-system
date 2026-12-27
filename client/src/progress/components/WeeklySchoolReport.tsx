@@ -16,6 +16,7 @@ import { MONTH_NAMES } from '../data/defaultTasks';
 import { downloadPaper } from '../papers/download';
 import { schoolPaper } from '../papers/paper';
 import { Dialog } from './Dialog';
+import { PastInternsHead } from './PastInternsHead';
 import {
   findInternProfile,
   formatInternApgId,
@@ -28,10 +29,13 @@ import {
 } from '../utils/narrativeGenerator';
 import {
   loadSchoolReportEdits,
+  onRemoteChanges,
   queryTasksByInternDateRange,
   queryTasksByInternHistory,
   saveInternSchoolReportEditAtomic,
 } from '../services/storage';
+import { mondayToFriday, officeWeeks, withWeekendAfter } from '../utils/officeWeek';
+import { useSameIntern } from '../utils/useSameIntern';
 
 interface WeeklySchoolReportModalProps {
   isOpen: boolean;
@@ -77,23 +81,10 @@ function formatPickerTriggerDate(iso: string): string {
   return `${shortMonth} ${d.getDate()}, ${d.getFullYear()} (${dowLabel})`;
 }
 
-function getWorkweekRange(year: number, month: number, day: number): { start: string; end: string } {
-  const anchor = new Date(year, month - 1, day);
-  const dow = anchor.getDay();
-  let diffToMonday: number;
-  if (dow === 0) {
-    diffToMonday = day <= 2 ? 1 : -6;
-  } else if (dow === 6) {
-    diffToMonday = day === 1 ? 2 : -5;
-  } else {
-    diffToMonday = 1 - dow;
-  }
-  const monday = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + diffToMonday);
-  const friday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 4);
-  return {
-    start: toIsoDate(monday),
-    end: toIsoDate(friday),
-  };
+function getWorkweekRange(year: number, month: number, day: number | 'all'): { start: string; end: string } {
+  // A whole month opens on its first office week.
+  const { start, end } = mondayToFriday(day === 'all' ? officeWeeks(year, month)[0].start : new Date(year, month - 1, day));
+  return { start: toIsoDate(start), end: toIsoDate(end) };
 }
 
 interface WeekdayDatePickerProps {
@@ -276,10 +267,10 @@ const WeekdayDatePicker: React.FC<WeekdayDatePickerProps> = ({
               const isDisabled = isWeekend || isBeforeMin;
               const isSelected = iso === value;
               const isInRange = Boolean(!isWeekend && rangeStart && rangeEnd && iso >= rangeStart && iso <= rangeEnd);
-              const hasTasks = !isWeekend && taskDateSet.has(iso);
+              const hasTasks = taskDateSet.has(iso);
               const dayLabel = `${WEEKDAY_SHORT_LABELS[dow]}, ${MONTH_NAMES[viewMonth]} ${dayNum}, ${viewYear}${
                 isRealToday ? ' (today)' : ''
-              }${isWeekend ? ': not an office day' : isBeforeMin ? ': before the start date' : hasTasks ? ': tasks logged' : ''}`;
+              }${isWeekend ? (hasTasks ? ': tasks logged, shown with its week' : ': not an office day') : isBeforeMin ? ': before the start date' : hasTasks ? ': tasks logged' : ''}`;
 
               return (
                 <button
@@ -317,7 +308,7 @@ const WeekdayDatePicker: React.FC<WeekdayDatePickerProps> = ({
               <i aria-hidden />
               Tasks logged
             </span>
-            <span className="dpr-cal-key">Mon–Fri only</span>
+            <span className="dpr-cal-key">Weekend work shows with its week</span>
           </div>
         </div>
       )}
@@ -455,10 +446,10 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
     };
   }, [isInternDropdownOpen]);
 
-  const filteredActiveInterns = useMemo(() => {
+  const [filteredActiveInterns, filteredPastInterns] = useMemo(() => {
     const q = isTypingInternSearch ? internSearchQuery.trim().toLowerCase() : '';
-    if (!q) return activeInterns;
-    return activeInterns.filter((name) => {
+    if (!q) return [activeInterns, pastInterns];
+    const matches = (name: string) => {
       const profile = findInternProfile(internDirectory, name);
       const empNo = (profile?.employee_no || employeeNumbers[name] || '').toLowerCase();
       const formattedId = profile ? parseInternApgId(profile).formattedId.toLowerCase() : '';
@@ -469,8 +460,9 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
         empNo.includes(q) ||
         formattedId.includes(q)
       );
-    });
-  }, [activeInterns, internDirectory, employeeNumbers, internSearchQuery, isTypingInternSearch]);
+    };
+    return [activeInterns.filter(matches), pastInterns.filter(matches)];
+  }, [activeInterns, pastInterns, internDirectory, employeeNumbers, internSearchQuery, isTypingInternSearch]);
 
   const selectedProfile = useMemo(
     () => (selectedIntern ? findInternProfile(internDirectory, selectedIntern) : undefined),
@@ -555,11 +547,37 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
   const [customActivities, setCustomActivities] = useState<Record<string, string>>(() =>
     loadSchoolReportEdits()
   );
-
+  /** What was changed here a moment ago and may not be in the records yet (saved after 600 ms); null for taken out. */
+  const justChanged = useRef(new Map<string, { value: string | null; at: number }>());
+  const saveEdit = (key: string, value: string | null, debounceMs: number) => {
+    justChanged.current.set(key, { value, at: Date.now() });
+    saveInternSchoolReportEditAtomic(selectedEmployeeNo || selectedIntern, key, value, debounceMs);
+  };
+  // What someone else wrote on another computer shows here too. It was read once, as the page opened, so this report
+  // went out without their words, and turning it into paragraphs saved over them.
   useEffect(() => {
     if (!isOpen) return;
-    const anchorDay = initialDay === 'all' ? 1 : initialDay;
-    const range = getWorkweekRange(initialYear, initialMonth, anchorDay);
+    const readEdits = () => {
+      const edits = { ...loadSchoolReportEdits() };
+      for (const [key, change] of justChanged.current) {
+        if (Date.now() - change.at > 2_000) justChanged.current.delete(key);
+        else if (change.value === null) delete edits[key];
+        else edits[key] = change.value;
+      }
+      setCustomActivities(edits);
+    };
+    readEdits();
+    return onRemoteChanges(readEdits);
+  }, [isOpen]);
+
+  // The dates are set as the window opens, and never under someone's hands: this ran again at every change saved
+  // anywhere, and the report jumped back to the first week in the middle of a word.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    const opens = isOpen && !wasOpen.current;
+    wasOpen.current = isOpen;
+    if (!opens) return;
+    const range = getWorkweekRange(initialYear, initialMonth, initialDay);
     setStartDate(range.start);
     setEndDate(range.end);
     setOpenPicker(null);
@@ -567,8 +585,13 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
     setIsTypingInternSearch(false);
     setInternSearchQuery('');
     setFeedback(null);
+  }, [isOpen, initialYear, initialMonth, initialDay]);
 
-    if (!selectedIntern || !activeInterns.includes(selectedIntern)) {
+  const isBeingRenamed = useSameIntern(selectedIntern, internDirectory, setSelectedIntern);
+  useEffect(() => {
+    if (!isOpen || isBeingRenamed) return;
+    const anchorDay = initialDay === 'all' ? 1 : initialDay;
+    if (!selectedIntern || !allInterns.includes(selectedIntern)) {
       const matchOnAnchor = tasks.find(
         (t) =>
           t.year === initialYear &&
@@ -580,28 +603,26 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
         matchOnAnchor ? matchOnAnchor.assignedPerson.trim().toUpperCase() : activeInterns[0] || ''
       );
     }
-  }, [isOpen, initialYear, initialMonth, initialDay, activeInterns, tasks, selectedIntern]);
+  }, [isOpen, initialYear, initialMonth, initialDay, activeInterns, allInterns, tasks, selectedIntern]);
 
   const reportRows = useMemo<SchoolReportDayRow[]>(() => {
     if (!isOpen || !startDate || !endDate || !selectedIntern) return [];
     const start = parseIsoDate(startDate);
-    const end = parseIsoDate(endDate);
-    if (start > end) return [];
+    if (start > parseIsoDate(endDate)) return [];
+    const end = withWeekendAfter(parseIsoDate(endDate));
 
     const rangeTasks = queryTasksByInternDateRange(
       selectedEmployeeNo,
       selectedDisplayName,
       startDate,
-      endDate
+      toIsoDate(end)
     );
     const sourceTasks = rangeTasks.length > 0 ? rangeTasks : internHistoryTasks;
 
     const rows: SchoolReportDayRow[] = [];
     const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-    let safety = 0;
 
-    while (cursor <= end && safety < 31) {
-      safety++;
+    while (cursor <= end) {
       const y = cursor.getFullYear();
       const m = cursor.getMonth() + 1;
       const d = cursor.getDate();
@@ -617,7 +638,7 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
         return t.assignedPerson.trim().toUpperCase() === selectedDisplayName;
       });
 
-      if (!isWeekend) {
+      if (!isWeekend || dayTasks.length > 0) {
         const formattedDate = `${MONTH_NAMES[m - 1]} ${d}, ${y}`;
         const dayName = cursor.toLocaleDateString('en-US', { weekday: 'long' });
         rows.push({
@@ -645,12 +666,13 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
 
   const formattedPeriodRange = useMemo(() => {
     if (!startDate || !endDate) return '';
+    const lastShown = reportRows[reportRows.length - 1]?.dateKey ?? '';
     const s = parseIsoDate(startDate);
-    const e = parseIsoDate(endDate);
+    const e = parseIsoDate(lastShown > endDate ? lastShown : endDate);
     const sLabel = `${MONTH_NAMES[s.getMonth()]} ${s.getDate()}, ${s.getFullYear()}`;
     const eLabel = `${MONTH_NAMES[e.getMonth()]} ${e.getDate()}, ${e.getFullYear()}`;
     return sLabel === eLabel ? sLabel : `${sLabel} – ${eLabel}`;
-  }, [startDate, endDate]);
+  }, [startDate, endDate, reportRows]);
 
   const allWeekTasks = useMemo(
     () => reportRows.flatMap((r) => r.loggedTasks),
@@ -695,7 +717,7 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
   const handleActivityChange = (dateKey: string, value: string) => {
     const key = getCellKey(dateKey);
     setCustomActivities((prev) => ({ ...prev, [key]: value }));
-    saveInternSchoolReportEditAtomic(empKeyPrefix, key, value, 600);
+    saveEdit(key, value, 600);
   };
 
   const weeklySummaryText = Object.prototype.hasOwnProperty.call(
@@ -709,7 +731,7 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
 
   const handleWeeklySummaryChange = (value: string) => {
     setCustomActivities((prev) => ({ ...prev, [weeklySummaryKey]: value }));
-    saveInternSchoolReportEditAtomic(empKeyPrefix, weeklySummaryKey, value, 600);
+    saveEdit(weeklySummaryKey, value, 600);
   };
 
   const handleRegenerateWeeklySummary = () => {
@@ -719,8 +741,8 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
       delete next[legacyWeeklySummaryKey];
       return next;
     });
-    saveInternSchoolReportEditAtomic(empKeyPrefix, weeklySummaryKey, null, 150);
-    saveInternSchoolReportEditAtomic(empKeyPrefix, legacyWeeklySummaryKey, null, 150);
+    saveEdit(weeklySummaryKey, null, 150);
+    saveEdit(legacyWeeklySummaryKey, null, 150);
     setFeedback('Regenerated Whole Week Summary from logged daily tasks.');
     setTimeout(() => setFeedback(null), 3000);
   };
@@ -742,7 +764,7 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
         if (current.trim()) {
           const converted = convertBulletsToParagraph(current, idx);
           next[key] = converted;
-          saveInternSchoolReportEditAtomic(empKeyPrefix, key, converted, 200);
+          saveEdit(key, converted, 200);
           convertedCount++;
         }
       });
@@ -767,8 +789,8 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
         const legacyKey = getLegacyCellKey(row.dateKey);
         delete next[key];
         delete next[legacyKey];
-        saveInternSchoolReportEditAtomic(empKeyPrefix, key, null, 150);
-        saveInternSchoolReportEditAtomic(empKeyPrefix, legacyKey, null, 150);
+        saveEdit(key, null, 150);
+        saveEdit(legacyKey, null, 150);
       });
       return next;
     });
@@ -809,7 +831,7 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
   return (
     <Dialog
       title="Weekly school report"
-      description="What an intern did each office day, for their school. Change any day before you download it."
+      description="What an intern did each day, for their school. Change any day before you download it."
       size="full"
       onClose={onClose}
       bodyClassName="is-split"
@@ -885,8 +907,8 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    if (filteredActiveInterns.length > 0) {
-                      const chosen = filteredActiveInterns[0];
+                    const chosen = filteredActiveInterns[0] ?? filteredPastInterns[0];
+                    if (chosen) {
                       setSelectedIntern(chosen);
                       setIsInternDropdownOpen(false);
                       setIsTypingInternSearch(false);
@@ -912,8 +934,8 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
                   });
                   setOpenPicker(null);
                 }}
-                title="Show the active interns"
-                aria-label="Show the active interns"
+                title="Show the interns"
+                aria-label="Show the interns"
               >
                 <ChevronDown
                   aria-hidden
@@ -923,7 +945,7 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
             </div>
 
             {isInternDropdownOpen && (
-              <div className="dpr-pop dpr-pop--fill" id="modal-school-intern-list" role="listbox" aria-label="Active interns">
+              <div className="dpr-pop dpr-pop--fill" id="modal-school-intern-list" role="listbox" aria-label="Interns">
                 <div className="dpr-pop-h">
                   <span>
                     Active interns <span className="tabular-nums">{filteredActiveInterns.length}</span>
@@ -931,39 +953,41 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
                   <span>Enter picks the first</span>
                 </div>
                 <div className="dpr-opts">
-                  {filteredActiveInterns.length > 0 ? (
-                    filteredActiveInterns.map((name) => {
+                  {filteredActiveInterns.length + filteredPastInterns.length > 0 ? (
+                    [...filteredActiveInterns, ...filteredPastInterns].map((name, index) => {
                       const profile = findInternProfile(internDirectory, name);
                       const empNo = (profile?.employee_no || employeeNumbers[name] || '').trim();
                       const formattedEmp = empNo ? formatInternApgId(parseInternApgId(profile).year, empNo) : '';
                       const isCurrent = name === selectedIntern;
 
                       return (
-                        <button
-                          key={name}
-                          type="button"
-                          role="option"
-                          aria-selected={isCurrent}
-                          className={`dpr-opt${isCurrent ? ' on' : ''}`}
-                          onClick={() => {
-                            setSelectedIntern(name);
-                            setIsInternDropdownOpen(false);
-                            setIsTypingInternSearch(false);
-                            setInternSearchQuery('');
-                            setFeedback(null);
-                            internToggleRef.current?.focus();
-                          }}
-                        >
-                          <span className="min-w-0">
-                            <span className="dpr-opt-t">{name}</span>
-                            {profile?.full_name && <span className="dpr-opt-s">{profile.full_name}</span>}
-                          </span>
-                          {formattedEmp && <span className="dpr-opt-n">{formattedEmp}</span>}
-                        </button>
+                        <React.Fragment key={name}>
+                          {index === filteredActiveInterns.length && <PastInternsHead count={filteredPastInterns.length} />}
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={isCurrent}
+                            className={`dpr-opt${isCurrent ? ' on' : ''}`}
+                            onClick={() => {
+                              setSelectedIntern(name);
+                              setIsInternDropdownOpen(false);
+                              setIsTypingInternSearch(false);
+                              setInternSearchQuery('');
+                              setFeedback(null);
+                              internToggleRef.current?.focus();
+                            }}
+                          >
+                            <span className="min-w-0">
+                              <span className="dpr-opt-t">{name}</span>
+                              {profile?.full_name && <span className="dpr-opt-s">{profile.full_name}</span>}
+                            </span>
+                            {formattedEmp && <span className="dpr-opt-n">{formattedEmp}</span>}
+                          </button>
+                        </React.Fragment>
                       );
                     })
                   ) : (
-                    <p className="dpr-opts-none">No active intern matches “{internSearchQuery}”.</p>
+                    <p className="dpr-opts-none">No intern matches “{internSearchQuery}”.</p>
                   )}
                 </div>
               </div>
@@ -1172,7 +1196,7 @@ export const WeeklySchoolReportModal: React.FC<WeeklySchoolReportModalProps> = (
                 <td className="dpr-table-k">
                   {formattedPeriodRange || '—'}
                   <span className="dpr-table-s">
-                    {reportRows.length} office day{reportRows.length === 1 ? '' : 's'} · {filledDaysCount} filled in
+                    {reportRows.length} day{reportRows.length === 1 ? '' : 's'} · {filledDaysCount} filled in
                   </span>
                 </td>
                 <td>

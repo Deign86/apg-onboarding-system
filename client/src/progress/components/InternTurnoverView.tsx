@@ -26,6 +26,8 @@ import { compileInternTurnover } from '../utils/turnoverCompiler';
 import { downloadPaper } from '../papers/download';
 import { turnoverPaper } from '../papers/paper';
 import { ConfirmDialog, Dialog } from './Dialog';
+import { PastInternsHead } from './PastInternsHead';
+import { useSameIntern } from '../utils/useSameIntern';
 import {
   loadInternTurnovers,
   queryTasksByInternHistory,
@@ -491,10 +493,10 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
     };
   }, [isInternDropdownOpen]);
 
-  const filteredActiveInterns = useMemo(() => {
+  const [filteredActiveInterns, filteredPastInterns] = useMemo(() => {
     const q = isTypingInternSearch ? internSearchQuery.trim().toLowerCase() : '';
-    if (!q) return activeInterns;
-    return activeInterns.filter((name) => {
+    if (!q) return [activeInterns, archivedInterns];
+    const matches = (name: string) => {
       const profile = findInternProfile(internDirectory, name);
       const empNo = (profile?.employee_no || employeeNumbers[name] || '').toLowerCase();
       const formattedId = profile ? parseInternApgId(profile).formattedId.toLowerCase() : '';
@@ -505,8 +507,9 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
         empNo.includes(q) ||
         formattedId.includes(q)
       );
-    });
-  }, [activeInterns, internDirectory, employeeNumbers, internSearchQuery, isTypingInternSearch]);
+    };
+    return [activeInterns.filter(matches), archivedInterns.filter(matches)];
+  }, [activeInterns, archivedInterns, internDirectory, employeeNumbers, internSearchQuery, isTypingInternSearch]);
 
   const selectedProfile = useMemo(
     () => (selectedIntern ? findInternProfile(internDirectory, selectedIntern) : undefined),
@@ -568,14 +571,27 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
     return compileInternTurnover(selectedIntern, sourceLogs, internDirectory);
   }, [isOpen, selectedIntern, selectedProfile, tasks, internDirectory]);
 
+  /** Whose turnover is in the form; null while the window is closed. */
+  const inForm = useRef<string | null>(null);
+  const isBeingRenamed = useSameIntern(selectedIntern, internDirectory, (renamed) => {
+    // The same intern under a new name: what is typed stays, and is saved as theirs.
+    if (inForm.current === selectedIntern) inForm.current = renamed;
+    setSelectedIntern(renamed);
+  });
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      inForm.current = null;
+      return;
+    }
 
     const latestSaved = loadInternTurnovers();
     setSavedTurnovers(latestSaved);
+    if (isBeingRenamed) return;
+    // The list of interns changed, here or on another computer: what is being typed stays.
+    if (hasUnsavedChanges && inForm.current === selectedIntern) return;
 
     const validIntern =
-      selectedIntern && activeInterns.includes(selectedIntern)
+      selectedIntern && (activeInterns.includes(selectedIntern) || archivedInterns.includes(selectedIntern))
         ? selectedIntern
         : activeInterns[0] || '';
 
@@ -583,6 +599,8 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
       setSelectedIntern(validIntern);
       return;
     }
+    const another = inForm.current !== validIntern;
+    inForm.current = validIntern;
 
     if (!validIntern) {
       setFullName('');
@@ -618,6 +636,8 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
       setRows(compiledMeta.rows);
       setHasUnsavedChanges(false);
     }
+    // Only the list of interns changed: whoever is looking for one in it goes on.
+    if (!another) return;
     setConfirmRecompile(false);
     setIsInternDropdownOpen(false);
     setIsTypingInternSearch(false);
@@ -815,8 +835,8 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    if (filteredActiveInterns.length > 0) {
-                      const chosen = filteredActiveInterns[0];
+                    const chosen = filteredActiveInterns[0] ?? filteredPastInterns[0];
+                    if (chosen) {
                       setSelectedIntern(chosen);
                       setIsInternDropdownOpen(false);
                       setIsTypingInternSearch(false);
@@ -840,8 +860,8 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
                     return next;
                   });
                 }}
-                title="Show the active interns"
-                aria-label="Show the active interns"
+                title="Show the interns"
+                aria-label="Show the interns"
               >
                 <ChevronDown
                   aria-hidden
@@ -851,7 +871,7 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
             </div>
 
             {isInternDropdownOpen && (
-              <div className="dpr-pop dpr-pop--fill" id="modal-turnover-intern-list" role="listbox" aria-label="Active interns">
+              <div className="dpr-pop dpr-pop--fill" id="modal-turnover-intern-list" role="listbox" aria-label="Interns">
                 <div className="dpr-pop-h">
                   <span>
                     Active interns <span className="tabular-nums">{filteredActiveInterns.length}</span>
@@ -859,8 +879,8 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
                   <span>Enter picks the first</span>
                 </div>
                 <div className="dpr-opts">
-                  {filteredActiveInterns.length > 0 ? (
-                    filteredActiveInterns.map((name) => {
+                  {filteredActiveInterns.length + filteredPastInterns.length > 0 ? (
+                    [...filteredActiveInterns, ...filteredPastInterns].map((name, index) => {
                       const profile = findInternProfile(internDirectory, name);
                       const empNo = (profile?.employee_no || employeeNumbers[name] || '').trim();
                       const formattedEmp = empNo ? formatInternApgId(parseInternApgId(profile).year, empNo) : '';
@@ -868,33 +888,35 @@ export const InternTurnoverView: React.FC<InternTurnoverViewProps> = ({
                       const isCurrent = name === selectedIntern;
 
                       return (
-                        <button
-                          key={name}
-                          type="button"
-                          role="option"
-                          aria-selected={isCurrent}
-                          className={`dpr-opt${isCurrent ? ' on' : ''}`}
-                          onClick={() => {
-                            setSelectedIntern(name);
-                            setIsInternDropdownOpen(false);
-                            setIsTypingInternSearch(false);
-                            setInternSearchQuery('');
-                            internToggleRef.current?.focus();
-                          }}
-                        >
-                          <span className="min-w-0">
-                            <span className="dpr-opt-t">
-                              {name}
-                              {isSaved && <span className="dpr-saved">Saved</span>}
+                        <React.Fragment key={name}>
+                          {index === filteredActiveInterns.length && <PastInternsHead count={filteredPastInterns.length} />}
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={isCurrent}
+                            className={`dpr-opt${isCurrent ? ' on' : ''}`}
+                            onClick={() => {
+                              setSelectedIntern(name);
+                              setIsInternDropdownOpen(false);
+                              setIsTypingInternSearch(false);
+                              setInternSearchQuery('');
+                              internToggleRef.current?.focus();
+                            }}
+                          >
+                            <span className="min-w-0">
+                              <span className="dpr-opt-t">
+                                {name}
+                                {isSaved && <span className="dpr-saved">Saved</span>}
+                              </span>
+                              {profile?.full_name && <span className="dpr-opt-s">{profile.full_name}</span>}
                             </span>
-                            {profile?.full_name && <span className="dpr-opt-s">{profile.full_name}</span>}
-                          </span>
-                          {formattedEmp && <span className="dpr-opt-n">{formattedEmp}</span>}
-                        </button>
+                            {formattedEmp && <span className="dpr-opt-n">{formattedEmp}</span>}
+                          </button>
+                        </React.Fragment>
                       );
                     })
                   ) : (
-                    <p className="dpr-opts-none">No active intern matches “{internSearchQuery}”.</p>
+                    <p className="dpr-opts-none">No intern matches “{internSearchQuery}”.</p>
                   )}
                 </div>
               </div>

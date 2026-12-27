@@ -34,6 +34,8 @@ import {
 } from './data/internDirectory';
 import { DayReport } from './components/DayReport';
 import { displayName, groupByPerson } from './utils/dayReport';
+import { officeWeekOf, officeWeeks, periodWords, reportDays, weekPeriod, weekWith } from './utils/officeWeek';
+import { RemovedNotice } from './components/RemovedNotice';
 import { WeeklySchoolReportModal } from './components/WeeklySchoolReport';
 import { InternTurnoverView } from './components/InternTurnoverView';
 import progressIcon from '../assets/progress-icon.png';
@@ -49,6 +51,7 @@ import {
   batchUpsertTaskRows,
   deleteTaskRow,
   getAvailableTaskYears,
+  getTaskById,
   incrementTaskCountAtomic,
   loadInternDirectory,
   onRemoteChanges,
@@ -141,6 +144,9 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
       }),
     [selectedYear, selectedMonth]
   );
+
+  /** Tasks removed a moment ago, for Undo (RemovedNotice). */
+  const [justRemoved, setJustRemoved] = useState<TaskRecord[]>([]);
 
   const [isSchoolReportOpen, setIsSchoolReportOpen] = useState<boolean>(false);
   const [isDocImportOpen, setIsDocImportOpen] = useState<boolean>(false);
@@ -760,10 +766,14 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
     } else {
       const assignedEmpNo = cleanEmpNo || getNextNumericEmployeeNo(internDirectory);
       const formattedUserId = formatInternApgId(cleanYear, assignedEmpNo);
+      // Told apart from another intern of that first name, past ones too, as those from Onboard are (services/roster.ts).
+      const taken = internDirectory.some((p) => p.display_name.trim().toUpperCase() === cleanDisplay);
+      const lastInitial = trimmedFullName.split(/\s+/).slice(1).pop()?.charAt(0).toUpperCase();
+      const displayName = taken ? `${cleanDisplay} ${lastInitial ? `${lastInitial}.` : assignedEmpNo}` : cleanDisplay;
       const newProfile: InternProfile = {
         employee_no: assignedEmpNo,
         user_id: formattedUserId,
-        display_name: cleanDisplay,
+        display_name: displayName,
         full_name: trimmedFullName || formatTitleCaseName(cleanDisplay),
         role: (roleInput || '').trim() || 'Intern Associate',
         status: 'Active',
@@ -771,7 +781,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
       };
       setInternDirectory((prev) => [...prev, newProfile]);
       setRosterFeedback(
-        `Added ${newProfile.full_name} (${formattedUserId} · Display Name: ${cleanDisplay}) to the active intern directory.`
+        `Added ${newProfile.full_name} (${formattedUserId} · Display Name: ${displayName}) to the active intern directory.`
       );
     }
 
@@ -1055,22 +1065,13 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
   const handleRemovePersonFromDay = useCallback(
     (personName: string, year: number, month: number, day: number) => {
       const clean = personName.trim().toUpperCase();
-      setTasks((prev) => {
-        const idsToRemove: string[] = [];
-        const remaining = prev.filter((t) => {
-          const matches =
-            t.year === year &&
-            t.month === month &&
-            t.day === day &&
-            t.assignedPerson.trim().toUpperCase() === clean;
-          if (matches) idsToRemove.push(t.id);
-          return !matches;
-        });
-        if (idsToRemove.length > 0) {
-          batchDeleteTaskRows(idsToRemove, 150);
-        }
-        return remaining;
-      });
+      const gone = queryTasksByMonth(year, month).filter(
+        (t) => t.day === day && t.assignedPerson.trim().toUpperCase() === clean
+      );
+      const ids = new Set(gone.map((t) => t.id));
+      batchDeleteTaskRows([...ids], 150);
+      setTasks((prev) => prev.filter((t) => !ids.has(t.id)));
+      setJustRemoved((prev) => [...prev, ...gone]);
       setConfirmRemovePickerName((prev) => (prev === clean ? null : prev));
     },
     []
@@ -1078,10 +1079,19 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
 
   /** One task row off the day's list (DayReport asks first when work was logged on it). */
   const handleRemoveTask = useCallback((taskId: string) => {
+    const gone = getTaskById(taskId);
+    if (gone) setJustRemoved((prev) => [...prev, gone]);
     deleteTaskRow(taskId, 150);
     setTasks((prev) => prev.filter((t) => t.id !== taskId));
     setEditingId((prev) => (prev === taskId ? null : prev));
   }, []);
+
+  const forgetRemoved = useCallback(() => setJustRemoved([]), []);
+  const handleUndoRemove = () => {
+    batchUpsertTaskRows(justRemoved, 150);
+    setTasks(queryTasksByMonth(selectedYear, selectedMonth));
+    setJustRemoved([]);
+  };
 
   const handleSaveInlineEdit = useCallback(
     (taskId: string) => {
@@ -1180,97 +1190,10 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
         year === selectedYear && month === selectedMonth
           ? tasks
           : queryTasksByMonth(year, month);
-      const countsByDay = new Uint16Array(32);
-      for (const t of monthRows) {
-        if (t.day >= 1 && t.day <= 31) countsByDay[t.day]++;
-      }
-
-      const totalDays = new Date(year, month, 0).getDate();
-      const list: { day: number; dayName: string; taskCount: number }[] = [];
-      for (let d = 1; d <= totalDays; d++) {
-        const dow = new Date(year, month - 1, d).getDay();
-        if (dow === 0 || dow === 6) continue;
-        list.push({
-          day: d,
-          dayName: WEEKDAY_NAMES_SHORT[dow],
-          taskCount: countsByDay[d],
-        });
-      }
-      return list;
+      return reportDays(year, month, monthRows);
     },
     [selectedYear, selectedMonth, tasks]
   );
-
-  const buildWorkweeksForMonth = (year: number, month: number) => {
-    const weeks: {
-      label: string;
-      periodLabel: string;
-      shortButtonLabel: string;
-      startTs: number;
-      endTs: number;
-    }[] = [];
-
-    let currentStart = new Date(year, month - 1, 1);
-    while (currentStart.getDay() === 0 || currentStart.getDay() === 6) {
-      currentStart = new Date(
-        currentStart.getFullYear(),
-        currentStart.getMonth(),
-        currentStart.getDate() + 1
-      );
-    }
-
-    while (currentStart.getMonth() === month - 1) {
-      const daysUntilFri = 5 - currentStart.getDay();
-      const weekEnd = new Date(
-        currentStart.getFullYear(),
-        currentStart.getMonth(),
-        currentStart.getDate() + daysUntilFri
-      );
-
-      const sm = MONTH_NAMES[currentStart.getMonth()];
-      const smShort = sm.slice(0, 3);
-      const sd = currentStart.getDate();
-      const sy = currentStart.getFullYear();
-
-      const em = MONTH_NAMES[weekEnd.getMonth()];
-      const emShort = em.slice(0, 3);
-      const ed = weekEnd.getDate();
-      const ey = weekEnd.getFullYear();
-
-      let rangeShort = '';
-      let periodLabel = '';
-      let shortButtonLabel = '';
-      if (sy !== ey) {
-        rangeShort = `${sm} ${sd}, ${sy} – ${em} ${ed}, ${ey}`;
-        periodLabel = rangeShort;
-        shortButtonLabel = `${smShort} ${sd}, ${sy} – ${emShort} ${ed}, ${ey}`;
-      } else if (sm !== em) {
-        rangeShort = `${sm} ${sd} – ${em} ${ed}`;
-        periodLabel = `${sm} ${sd} – ${em} ${ed}, ${sy}`;
-        shortButtonLabel = `${smShort} ${sd} – ${emShort} ${ed}, ${sy}`;
-      } else if (sd === ed) {
-        rangeShort = `${sm} ${sd}`;
-        periodLabel = `${sm} ${sd}, ${sy}`;
-        shortButtonLabel = `${smShort} ${sd}, ${sy}`;
-      } else {
-        rangeShort = `${sm} ${sd}–${ed}`;
-        periodLabel = `${sm} ${sd}–${ed}, ${sy}`;
-        shortButtonLabel = `${smShort} ${sd}–${ed}, ${sy}`;
-      }
-
-      weeks.push({
-        label: `Week ${weeks.length + 1} (${rangeShort})`,
-        periodLabel,
-        shortButtonLabel,
-        startTs: new Date(sy, currentStart.getMonth(), sd).getTime(),
-        endTs: new Date(ey, weekEnd.getMonth(), ed).getTime(),
-      });
-
-      currentStart = new Date(ey, weekEnd.getMonth(), ed + 3);
-    }
-
-    return weeks;
-  };
 
   const downloadWeekdayDays = useMemo(
     () => buildWeekdaysForMonth(downloadYear, downloadMonth),
@@ -1278,7 +1201,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
   );
 
   const downloadCalendarWeeks = useMemo(
-    () => buildWorkweeksForMonth(downloadYear, downloadMonth),
+    () => officeWeeks(downloadYear, downloadMonth),
     [downloadYear, downloadMonth]
   );
 
@@ -1286,24 +1209,32 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
     setDownloadYear(nextYear);
     setDownloadMonth(nextMonth);
     const nextWeekdays = buildWeekdaysForMonth(nextYear, nextMonth);
-    const nextWeeks = buildWorkweeksForMonth(nextYear, nextMonth);
+    const nextWeeks = officeWeeks(nextYear, nextMonth);
     const preferredDay =
       nextWeekdays.find((d) => d.taskCount > 0)?.day ??
       nextWeekdays[0]?.day ??
       1;
     setDownloadDay(preferredDay);
 
-    const preferredTs = new Date(nextYear, nextMonth - 1, preferredDay).getTime();
-    const matchingWeek = nextWeeks.findIndex(
-      (w) => preferredTs >= w.startTs && preferredTs <= w.endTs
-    );
-    setDownloadWeekIdx(matchingWeek >= 0 ? matchingWeek : 0);
+    // A weekend that starts the month is in the month before's last week: here, the first week of this one.
+    setDownloadWeekIdx(Math.max(0, weekWith(nextWeeks, new Date(nextYear, nextMonth - 1, preferredDay))));
     setDownloadFeedback(null);
+  };
+
+  /** The day chosen before its week moved the calendar to another month, for going back to days or months. */
+  const dayBeforeWeek = useRef<{ year: number; month: number; day: number; week: ReturnType<typeof officeWeekOf> } | null>(null);
+  /** Chooses the office week a day is in. A weekend that starts a month is in a week the month before lists. */
+  const showWeekOf = (year: number, month: number, day: number) => {
+    const week = officeWeekOf(year, month, day);
+    dayBeforeWeek.current = week.month === month ? null : { year, month, day, week };
+    setDownloadYear(week.year);
+    setDownloadMonth(week.month);
+    setDownloadWeekIdx(week.index);
+    if (week.month !== month) setDownloadDay(new Date(week.year, week.month, 0).getDate());
   };
 
   const openDownloadModal = () => {
     const weekdays = buildWeekdaysForMonth(selectedYear, selectedMonth);
-    const weeks = buildWorkweeksForMonth(selectedYear, selectedMonth);
     const targetD = selectedDay !== 'all' ? selectedDay : entryDay;
     const clampedDay = Math.min(targetD, totalDaysInSelectedMonth);
     const matchingWeekday =
@@ -1315,11 +1246,6 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
     setDownloadYear(selectedYear);
     setDownloadMonth(selectedMonth);
     setDownloadDay(matchingWeekday);
-    const targetTs = new Date(selectedYear, selectedMonth - 1, matchingWeekday).getTime();
-    const matchingWeek = weeks.findIndex(
-      (w) => targetTs >= w.startTs && targetTs <= w.endTs
-    );
-    setDownloadWeekIdx(matchingWeek >= 0 ? matchingWeek : 0);
     setDownloadScope(selectedDay === 'all' ? 'monthly' : 'daily');
     setDownloadFeedback(null);
     setIsDownloadCalendarOpen(false);
@@ -1334,18 +1260,13 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
       downloadWeekdayDays[downloadWeekdayDays.length - 1]?.day ?? totalDaysInDownloadMonth;
 
     const safeWeekIdx = Math.min(downloadWeekIdx, Math.max(0, downloadCalendarWeeks.length - 1));
-    const safeWeek = downloadCalendarWeeks[safeWeekIdx] || {
-      label: 'Week 1',
-      periodLabel: `${monthName} ${firstWeekday}–${lastWeekday}, ${downloadYear}`,
-      startTs: new Date(downloadYear, downloadMonth - 1, firstWeekday).getTime(),
-      endTs: new Date(downloadYear, downloadMonth - 1, lastWeekday).getTime(),
-    };
+    const safeWeek = downloadCalendarWeeks[safeWeekIdx];
 
     const candidateRows: TaskRecord[] =
       downloadScope === 'weekly'
         ? (() => {
-            const s = new Date(safeWeek.startTs);
-            const e = new Date(safeWeek.endTs);
+            const s = safeWeek.from;
+            const e = safeWeek.to;
             const sIso = `${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, '0')}-${String(s.getDate()).padStart(2, '0')}`;
             const eIso = `${e.getFullYear()}-${String(e.getMonth() + 1).padStart(2, '0')}-${String(e.getDate()).padStart(2, '0')}`;
             return queryTasksByDateRange(sIso, eIso);
@@ -1356,13 +1277,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
 
     const filtered = candidateRows
       .filter((t) => {
-        const dObj = new Date(t.year, t.month - 1, t.day);
-        const dow = dObj.getDay();
-        if (dow === 0 || dow === 6) return false;
-        if (downloadScope === 'weekly') {
-          const taskTs = dObj.getTime();
-          return taskTs >= safeWeek.startTs && taskTs <= safeWeek.endTs;
-        }
+        if (downloadScope === 'weekly') return weekWith([safeWeek], new Date(t.year, t.month - 1, t.day)) === 0;
         if (t.year !== downloadYear || t.month !== downloadMonth) return false;
         if (downloadScope === 'daily') return t.day === downloadDay;
         return true;
@@ -1380,7 +1295,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
       downloadScope === 'daily'
         ? `${monthName} ${downloadDay}, ${downloadYear}`
         : downloadScope === 'weekly'
-        ? safeWeek.periodLabel
+        ? weekPeriod(safeWeek, filtered)
         : `${monthName} ${firstWeekday}–${lastWeekday}, ${downloadYear}`;
 
     const monthShort = monthName.slice(0, 3);
@@ -1887,6 +1802,8 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
         />
       </main>
 
+      <RemovedNotice removed={justRemoved} onUndo={handleUndoRemove} onDismiss={forgetRemoved} />
+
       <InternTurnoverView
         isOpen={isTurnoverViewOpen}
         onClose={() => setIsTurnoverViewOpen(false)}
@@ -1972,6 +1889,15 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                     type="button"
                     aria-pressed={downloadScope === opt.key}
                     onClick={() => {
+                      const before = dayBeforeWeek.current;
+                      if (opt.key === 'weekly') {
+                        if (downloadScope !== 'weekly') showWeekOf(downloadYear, downloadMonth, downloadDay);
+                      } else if (before && before.week.year === downloadYear && before.week.month === downloadMonth && before.week.index === downloadWeekIdx) {
+                        setDownloadYear(before.year);
+                        setDownloadMonth(before.month);
+                        setDownloadDay(before.day);
+                        dayBeforeWeek.current = null;
+                      }
                       setDownloadScope(opt.key);
                       setIsDownloadCalendarOpen(false);
                       setDownloadFeedback(null);
@@ -2013,9 +1939,9 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
               >
                 <span className="dpr-f-l" id="dl-period-label">
                   {downloadScope === 'daily'
-                    ? 'Day (Mon–Fri)'
+                    ? 'Day'
                     : downloadScope === 'weekly'
-                    ? 'Office week (Mon–Fri)'
+                    ? 'Office week'
                     : 'Month'}
                 </span>
                 {downloadScope === 'monthly' ? (
@@ -2040,42 +1966,28 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                         ? `${WEEKDAY_NAMES_FULL[new Date(downloadYear, downloadMonth - 1, downloadDay).getDay()]}, ${
                             MONTH_NAMES[downloadMonth - 1]
                           } ${downloadDay}, ${downloadYear}`
-                        : activeWeek?.shortButtonLabel || `${MONTH_NAMES[downloadMonth - 1].slice(0, 3)} ${downloadYear}`;
+                        : activeWeek?.shortLabel || `${MONTH_NAMES[downloadMonth - 1].slice(0, 3)} ${downloadYear}`;
 
                     const daysInMonth = new Date(downloadYear, downloadMonth, 0).getDate();
                     const firstDow = new Date(downloadYear, downloadMonth - 1, 1).getDay();
                     const taskCountByDay = new Map<number, number>();
                     downloadWeekdayDays.forEach((d) => taskCountByDay.set(d.day, d.taskCount));
-                    // A weekend belongs to the office week beside it.
-                    const weekIdxForDay = (dayNum: number): number => {
-                      const date = new Date(downloadYear, downloadMonth - 1, dayNum);
-                      const dow = date.getDay();
-                      const probe =
-                        dow === 0
-                          ? new Date(downloadYear, downloadMonth - 1, dayNum + 1)
-                          : dow === 6
-                          ? new Date(downloadYear, downloadMonth - 1, dayNum - 1)
-                          : date;
-                      const ts = probe.getTime();
-                      return downloadCalendarWeeks.findIndex((w) => ts >= w.startTs && ts <= w.endTs);
-                    };
+                    const weekIdxForDay = (dayNum: number): number =>
+                      weekWith(downloadCalendarWeeks, new Date(downloadYear, downloadMonth - 1, dayNum));
                     const highlightedWeekIdx = hoveredDownloadWeekIdx ?? safeWeekIdx;
 
                     const pickDay = (dayNum: number, weekIdx: number) => {
                       if (downloadScope === 'daily') {
                         setDownloadDay(dayNum);
-                        const dayTs = new Date(downloadYear, downloadMonth - 1, dayNum).getTime();
-                        const matchWk = downloadCalendarWeeks.findIndex((w) => dayTs >= w.startTs && dayTs <= w.endTs);
-                        if (matchWk >= 0) setDownloadWeekIdx(matchWk);
+                        if (weekIdx >= 0) setDownloadWeekIdx(weekIdx);
                       } else {
                         setDownloadWeekIdx(weekIdx);
                         const chosenWeek = downloadCalendarWeeks[weekIdx];
                         const dayInWeek =
                           chosenWeek &&
-                          downloadWeekdayDays.find((d) => {
-                            const ts = new Date(downloadYear, downloadMonth - 1, d.day).getTime();
-                            return ts >= chosenWeek.startTs && ts <= chosenWeek.endTs;
-                          });
+                          downloadWeekdayDays.find(
+                            (d) => weekWith([chosenWeek], new Date(downloadYear, downloadMonth - 1, d.day)) === 0
+                          );
                         if (dayInWeek) setDownloadDay(dayInWeek.day);
                       }
                       setHoveredDownloadWeekIdx(null);
@@ -2085,7 +1997,6 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
 
                     const pickToday = () => {
                       const todayWeekdays = buildWeekdaysForMonth(todayYear, todayMonth);
-                      const todayWeeks = buildWorkweeksForMonth(todayYear, todayMonth);
                       const targetWeekday =
                         todayWeekdays.find((d) => d.day === todayDay)?.day ??
                         [...todayWeekdays].reverse().find((d) => d.day <= todayDay)?.day ??
@@ -2094,9 +2005,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                       setDownloadYear(todayYear);
                       setDownloadMonth(todayMonth);
                       setDownloadDay(targetWeekday);
-                      const targetTs = new Date(todayYear, todayMonth - 1, targetWeekday).getTime();
-                      const matchWk = todayWeeks.findIndex((w) => targetTs >= w.startTs && targetTs <= w.endTs);
-                      setDownloadWeekIdx(matchWk >= 0 ? matchWk : 0);
+                      if (downloadScope === 'weekly') showWeekOf(todayYear, todayMonth, todayDay);
                       setHoveredDownloadWeekIdx(null);
                       setDownloadFeedback(null);
                       setIsDownloadCalendarOpen(false);
@@ -2181,18 +2090,18 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                                 const isWeekend = dow === 0 || dow === 6;
                                 const isRealToday =
                                   downloadYear === todayYear && downloadMonth === todayMonth && dayNum === todayDay;
-                                const count = isWeekend ? 0 : taskCountByDay.get(dayNum) || 0;
+                                const count = taskCountByDay.get(dayNum) || 0;
                                 const weekIdx = weekIdxForDay(dayNum);
-                                const clickable = downloadScope === 'daily' ? !isWeekend : weekIdx >= 0;
-                                const chosen = downloadScope === 'daily' && !isWeekend && downloadDay === dayNum;
+                                const clickable = downloadScope === 'daily' ? !isWeekend || count > 0 : weekIdx >= 0;
+                                const chosen = downloadScope === 'daily' && downloadDay === dayNum;
                                 const inWeek =
-                                  downloadScope === 'weekly' && !isWeekend && weekIdx >= 0 && weekIdx === highlightedWeekIdx;
+                                  downloadScope === 'weekly' && (!isWeekend || count > 0) && weekIdx >= 0 && weekIdx === highlightedWeekIdx;
                                 const label =
                                   downloadScope === 'weekly' && weekIdx >= 0
-                                    ? `Choose ${downloadCalendarWeeks[weekIdx]?.periodLabel}`
+                                    ? `Choose ${periodWords(downloadCalendarWeeks[weekIdx].start, downloadCalendarWeeks[weekIdx].end)}`
                                     : `${WEEKDAY_NAMES_FULL[dow]}, ${MONTH_NAMES[downloadMonth - 1]} ${dayNum}${
                                         isRealToday ? ' (today)' : ''
-                                      }${isWeekend ? ': not an office day' : count ? `: ${count} task${count === 1 ? '' : 's'} logged` : ''}`;
+                                      }${count ? `: ${count} task${count === 1 ? '' : 's'} logged` : isWeekend ? ': not an office day' : ''}`;
                                 return (
                                   <button
                                     key={dayNum}
@@ -2224,7 +2133,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
 
                             <div className="dpr-cal-f">
                               {downloadScope === 'weekly' ? (
-                                <span className="dpr-cal-key">Any day picks its Mon–Fri week.</span>
+                                <span className="dpr-cal-key">Any day picks its week. Weekend work is included.</span>
                               ) : (
                                 <span className="dpr-cal-key">
                                   <i aria-hidden />
