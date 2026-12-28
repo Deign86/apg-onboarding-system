@@ -376,4 +376,10 @@ test('one tab of the Google Doc with the wrong date is put between its neighbour
   await expect(screen.getByLabel('Date for tab 2')).toHaveValue('2026-04-07');
   await expect(screen.getByText('Apr 6 – Apr 9, 2026')).toBeVisible();
   await expect(screen.getByRole('button', 'Import 4 tasks')).toBeEnabled();
+
+  // Given the day of another tab, both are listed, so either date can be put right.
+  await expect(screen.getByLabel('Date for tab 1')).toHaveCount(0);
+  await screen.getByLabel('Date for tab 2').fill('2026-04-06');
+  await screen.getByLabel('Date for tab 1').fill('2026-04-03');
+  await expect(screen.getByText('Apr 3 – Apr 9, 2026')).toBeVisible();
 });

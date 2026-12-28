@@ -244,6 +244,20 @@ describe('Daily Progress: what the Google Doc import adds', () => {
     expect(result.days.map((d) => d.date)).toEqual(['2026-09-01', '2026-09-02', '2026-09-03', '2026-10-13']);
   });
 
+  it('gives an individual row with two names to both, and counts its listings once', () => {
+    const shared: DatedDay = {
+      tab: 1,
+      stated: '2026-09-01',
+      statedText: '',
+      date: '2026-09-01',
+      include: true,
+      note: null,
+      rows: [{ person: 'Noeme, Raphael', tasks: [{ text: 'Posted the units', details: [] }], time: '2 listings', status: 'Completed', group: false }],
+    };
+    const result = planImport({ days: [shared], choices: {}, names: collectNames([shared], directory, {}), directory, existing: [] });
+    expect(result.tasks.map((t) => [t.assignedPerson, t.listingsCount])).toEqual([['NOEME', 2], ['RAPHAEL', 0]]);
+  });
+
   it('ticks the checklist of a completed task', () => {
     const completed = plan([], (dated) => {
       dated[1].rows[1].status = 'Completed';

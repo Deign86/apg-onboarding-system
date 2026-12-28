@@ -310,6 +310,9 @@ export const splitGroup = (written: string): string[] =>
 
 const letters = (text: string): string => text.toUpperCase().replace(/[^A-Z]/g, '');
 
+/** The people a row is for. Two are sometimes written in one individual row too ("Noeme, Raphael"). */
+const peopleOf = (row: DocRow): string[] => splitGroup(row.person);
+
 /** "CHRISTOPHER (CJ)" → CHRISTOPHER, CJ; "AR-JEE" → ARJEE. */
 function nameKeys(clean: string): string[] {
   const inside = clean.match(/\(([^)]+)\)/)?.[1] ?? '';
@@ -395,7 +398,7 @@ export function collectNames(days: DocDay[], directory: InternProfile[], aliases
   const seen = new Map<string, { rows: number; days: Set<number> }>();
   for (const day of days) {
     for (const row of day.rows) {
-      const names = row.group ? splitGroup(row.person) : [cleanPersonName(row.person)];
+      const names = peopleOf(row);
       for (const name of names) {
         if (!name) continue;
         const entry = seen.get(name) ?? { rows: 0, days: new Set<number>() };
@@ -560,8 +563,8 @@ export function planImport({
     const [year, month, dayOfMonth] = day.date.split('-').map(Number);
     const people = new Map<string, { who: { assignedPerson: string; employeeNo?: string }; rows: { row: DocRow; counts: boolean }[] }>();
     for (const row of day.rows) {
-      const names = row.group ? splitGroup(row.person) : [cleanPersonName(row.person)];
-      for (const name of names) {
+      let counts = !row.group;
+      for (const name of peopleOf(row)) {
         const who = resolve(name);
         if (!who) {
           plan.skippedLines += row.tasks.length;
@@ -569,7 +572,9 @@ export function planImport({
         }
         const key = who.employeeNo ? `E:${who.employeeNo.trim().toUpperCase()}` : `N:${who.assignedPerson}`;
         const entry = people.get(key) ?? { who, rows: [] };
-        entry.rows.push({ row, counts: !row.group });
+        // What two people found together is counted once, for the first of them.
+        entry.rows.push({ row, counts });
+        counts = false;
         people.set(key, entry);
       }
     }
