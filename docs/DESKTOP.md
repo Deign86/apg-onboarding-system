@@ -206,6 +206,8 @@ connects and reads the records only once:
   hidden, not closed, and goes on saving. A red dot on its tab says that a save failed.
 - **The tabs belong to the page**, not to a system's header (`client/src/components/KeystoneBar.tsx` keeps their room
   free), so they are in the same place in all three.
+  They are equally wide, so the gold pill only slides, and they stay up while a move is on its way: hiding them, even for
+  a moment, ends the slide.
 - **Only the open system's stylesheets are on.** Onboard's and Certify's styles and Daily Progress's say different things
   of the same elements. The build writes which stylesheet is whose into the page (`systemStyles` in
   `client/vite.desktop.config.ts`), and `stagePlan.ts` decides from it.
