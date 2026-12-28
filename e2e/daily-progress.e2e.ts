@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { test, type Browser } from '@e2e-dev/web';
 import { expect, type Screen } from 'e2e';
+import { progressDoc } from './support/progress-doc.ts';
 import { PROGRESS, signIn } from './support/hr.ts';
 
 test("an intern marked present is on the day's report after a reload", async ({ app, screen, browser }) => {
@@ -308,4 +309,77 @@ test('an archived intern still has a school report and a turnover', async ({ app
     expect(file.suggestedFilename).toContain('CARLO');
     await paper.getByRole('button', 'Close').first().tap();
   }
+});
+
+test('the Google Doc comes in with its days and interns, and importing it again adds nothing twice', async ({ app, screen, browser }) => {
+  const file = '.e2e/made-up-progress-report.docx';
+  mkdirSync('.e2e', { recursive: true });
+  writeFileSync(
+    file,
+    progressDoc([
+      {
+        date: 'March 2, 2026',
+        rows: [
+          { person: 'ANDREA', task: 'Listed the made-up warehouse', time: '2 Listings, 1 Inquiry', status: 'Completed' },
+          { person: 'PATRICIA', task: 'Filed the made-up receipts', time: '9:00 AM', status: 'In progress' },
+        ],
+      },
+      { date: 'March 3, 2026', rows: [{ person: 'ANDREA', task: 'Called the made-up tenant', time: '', status: 'Completed' }] },
+    ]),
+  );
+  await signIn(app, screen);
+  await browser.goto(PROGRESS);
+  const choose = async () => {
+    await screen.getByRole('button', 'Import Google Doc').tap();
+    await screen.getByRole('button', 'Choose the Word file').setInputFiles(file);
+  };
+  const added = () => {
+    const tasks = ['Listed the made-up warehouse', 'Filed the made-up receipts', 'Called the made-up tenant'];
+    return Promise.all(tasks.map((task) => expect(screen.getByText(task)).toHaveCount(1)));
+  };
+
+  await choose();
+  await expect(screen.getByText('Mar 2 – Mar 3, 2026')).toBeVisible();
+  const saved = browser.waitForResponse('**/api/records');
+  await screen.getByRole('button', 'Import 3 tasks').tap();
+  await expect(screen.getByText('Added 3 tasks for 2 days.')).toBeVisible();
+  await screen.getByRole('button', 'Show March 2026').tap();
+  await added();
+  await saved;
+  await screen.getByText(/^Saved at/).waitFor();
+  await browser.reload();
+
+  await choose();
+  await expect(screen.getByText(/^3 person-days already have tasks in the app/)).toBeVisible();
+  await expect(screen.getByRole('button', 'Import 0 tasks')).toBeDisabled();
+});
+
+test('one tab of the Google Doc with the wrong date is put between its neighbours, whose dates stay', async ({ app, screen, browser }) => {
+  const file = '.e2e/made-up-wrong-date.docx';
+  mkdirSync('.e2e', { recursive: true });
+  const work = (task: string) => [{ person: 'ANDREA', task, time: '', status: 'Completed' }];
+  writeFileSync(
+    file,
+    progressDoc([
+      { date: 'April 6, 2026', rows: work('Made-up Monday work') },
+      { date: 'April 9, 2026', rows: work('Made-up Tuesday work') },
+      { date: 'April 8, 2026', rows: work('Made-up Wednesday work') },
+      { date: 'April 9, 2026', rows: work('Made-up Thursday work') },
+    ]),
+  );
+  await signIn(app, screen);
+  await browser.goto(PROGRESS);
+  await screen.getByRole('button', 'Import Google Doc').tap();
+  await screen.getByRole('button', 'Choose the Word file').setInputFiles(file);
+
+  await expect(screen.getByText('Dates to check (1)')).toBeVisible();
+  await expect(screen.getByLabel('Date for tab 2')).toHaveValue('2026-04-07');
+  await expect(screen.getByText('Apr 6 – Apr 9, 2026')).toBeVisible();
+  await expect(screen.getByRole('button', 'Import 4 tasks')).toBeEnabled();
+
+  // Given the day of another tab, both are listed, so either date can be put right.
+  await expect(screen.getByLabel('Date for tab 1')).toHaveCount(0);
+  await screen.getByLabel('Date for tab 2').fill('2026-04-06');
+  await screen.getByLabel('Date for tab 1').fill('2026-04-03');
+  await expect(screen.getByText('Apr 3 – Apr 9, 2026')).toBeVisible();
 });

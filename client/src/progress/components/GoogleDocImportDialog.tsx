@@ -108,6 +108,10 @@ function noteText(note: DayNote, day: DatedDay): string {
       return note.guessed
         ? 'Same date as a tab before it, so likely copied without changing the date. Taken as the next weekday.'
         : 'Same date as a tab before it. Left out: set its date to bring it in.';
+    case 'out-of-order':
+      return note.guessed
+        ? 'Its date does not fit between the tabs around it. Taken as the weekday after the tab before.'
+        : 'Its date does not fit between the tabs around it. Left out: set its date to bring it in.';
     case 'no-date':
       return note.guessed
         ? 'No date line. Taken as the next weekday after the tab before.'
@@ -259,7 +263,6 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
   const today = todayIso();
   // Google's Download box picks the open tab unless told All tabs.
   const oneTab = loaded?.days.length === 1;
-  const flagged = loaded?.days.filter((d) => d.note) ?? [];
   const toCheck = names.filter((n) => n.match.kind !== 'exact' && n.match.kind !== 'alias');
   const matched = names.filter((n) => n.match.kind === 'exact' || n.match.kind === 'alias');
   const addedDays = plan?.days.filter((d) => d.add > 0) ?? [];
@@ -268,6 +271,9 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
   loaded?.days.forEach((d) => {
     if (d.include && d.date) datesInUse.set(d.date, [...(datesInUse.get(d.date) ?? []), d.tab]);
   });
+  // Beside the dates to check: a tab sharing its date with another, and one whose date HR changed because of it.
+  const flagged =
+    loaded?.days.filter((d) => d.note || (d.include && d.date && (d.date !== d.stated || (datesInUse.get(d.date)?.length ?? 0) > 1))) ?? [];
   const active = internDirectory.filter((p) => p.status === 'Active').sort((a, b) => a.display_name.localeCompare(b.display_name));
   const past = internDirectory.filter((p) => p.status !== 'Active').sort((a, b) => a.display_name.localeCompare(b.display_name));
 
@@ -614,7 +620,7 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
                               <div className="font-semibold text-(--ink)">
                                 Tab {day.tab} · {day.statedText ? `“${day.statedText}”` : 'no date'}
                               </div>
-                              <div className="text-(--muted)">{noteText(day.note!, day)}</div>
+                              {day.note && <div className="text-(--muted)">{noteText(day.note, day)}</div>}
                               {names && (
                                 <div className="text-(--quiet-dim) truncate">
                                   {count(day.rows.reduce((n, r) => n + r.tasks.length, 0), 'task')} · {names}

@@ -161,6 +161,22 @@ describe('Daily Progress: the dates the Google Doc import gives each tab', () =>
     const copy = { ...friday, tab: 3 };
     expect(assignDates([thursday, friday, copy], TODAY).map((d) => d.date)).toEqual(['2026-12-10', '2026-12-11', '2026-12-14']);
   });
+
+  const dated = (...stated: (string | null)[]) =>
+    assignDates(stated.map((date, i) => ({ tab: i + 1, stated: date, statedText: date ?? '', rows: [] })), TODAY);
+
+  it('lets a tab dated too late move no other day', () => {
+    // The June 25 tab says June 29, as the real June 29 tab does too.
+    const days = dated('2026-06-24', '2026-06-29', '2026-06-26', '2026-06-29', '2026-06-30');
+    expect(days.map((d) => d.date)).toEqual(['2026-06-24', '2026-06-25', '2026-06-26', '2026-06-29', '2026-06-30']);
+    expect(days.map((d) => d.note?.kind ?? null)).toEqual([null, 'out-of-order', null, null, null]);
+  });
+
+  it('leaves out a copied tab with no day free for it, and keeps the days after it', () => {
+    const days = dated('2026-12-08', '2026-12-09', '2026-12-09', '2026-12-10');
+    expect(days.map((d) => [d.date, d.include])).toEqual([['2026-12-08', true], ['2026-12-09', true], [null, false], ['2026-12-10', true]]);
+    expect(days[2].note).toEqual({ kind: 'repeat', guessed: null });
+  });
 });
 
 describe('Daily Progress: matching the Google Doc names to interns', () => {
@@ -226,6 +242,20 @@ describe('Daily Progress: what the Google Doc import adds', () => {
     expect(result.listings).toBe(2);
     expect(result.inquiries).toBe(4);
     expect(result.days.map((d) => d.date)).toEqual(['2026-09-01', '2026-09-02', '2026-09-03', '2026-10-13']);
+  });
+
+  it('gives an individual row with two names to both, and counts its listings once', () => {
+    const shared: DatedDay = {
+      tab: 1,
+      stated: '2026-09-01',
+      statedText: '',
+      date: '2026-09-01',
+      include: true,
+      note: null,
+      rows: [{ person: 'Noeme, Raphael', tasks: [{ text: 'Posted the units', details: [] }], time: '2 listings', status: 'Completed', group: false }],
+    };
+    const result = planImport({ days: [shared], choices: {}, names: collectNames([shared], directory, {}), directory, existing: [] });
+    expect(result.tasks.map((t) => [t.assignedPerson, t.listingsCount])).toEqual([['NOEME', 2], ['RAPHAEL', 0]]);
   });
 
   it('ticks the checklist of a completed task', () => {
