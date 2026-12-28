@@ -11,6 +11,7 @@
  * one that does not fit the order of the tabs around it is taken as the weekday after the tab before, and shown for
  * checking. The other tabs keep the dates they state.
  */
+import { STARTER_TASK } from '../data/defaultTasks.ts';
 import type { InternProfile, TaskRecord, TaskStatus } from '../types';
 import type { DocBlock, DocCell, DocParagraph, DocTable } from './docxBlocks';
 
@@ -522,7 +523,26 @@ export function lastImport(tasks: TaskRecord[], gapMs = 10_000): ImportBatch | n
   return { ids: batch.map((row) => row.task.id), at: batch[0].at, first: dates[0], last: dates[dates.length - 1] };
 }
 
-/** The task rows to add, from the days brought in, the name choices and what the app already has. */
+const isStarter = (text: string): boolean => text.trim().toLowerCase() === STARTER_TASK.toLowerCase();
+
+/** The doc says no more of the day's starting task than the app does. */
+function sameAsStarted(row: DocRow, started: TaskRecord | undefined): boolean {
+  if (!started || !isStarter(row.tasks[0].text) || row.tasks[0].details.length > 0) return false;
+  const read = readCounts(row.time);
+  const status = readStatus(row.status);
+  return (
+    !read.time &&
+    read.listings <= started.listingsCount &&
+    read.inquiries <= started.inquiriesCount &&
+    (status === started.status || status === 'In progress')
+  );
+}
+
+/**
+ * The task rows to add, from the days brought in, the name choices and what the app already has. An intern with tasks on a day is
+ * left out for it, unless all they have is the task a day starts with: the doc's line for it then fills that row in,
+ * under its own id, and keeps a count or a status already given to it.
+ */
 export function planImport({
   days,
   choices,
@@ -540,9 +560,15 @@ export function planImport({
 }): ImportPlan {
   const byEmp = new Map(directory.map((p) => [p.employee_no.trim().toUpperCase(), p]));
   const taken = new Set<string>();
+  const starters = new Map<string, TaskRecord>();
   for (const task of existing) {
-    taken.add(`${task.date}|N:${task.assignedPerson.trim().toUpperCase()}`);
-    if (task.employeeNo) taken.add(`${task.date}|E:${task.employeeNo.trim().toUpperCase()}`);
+    const keys = [`${task.date}|N:${task.assignedPerson.trim().toUpperCase()}`];
+    if (task.employeeNo) keys.push(`${task.date}|E:${task.employeeNo.trim().toUpperCase()}`);
+    const starter = isStarter(task.task) && !task.time && !task.details?.length;
+    for (const key of keys) {
+      if (starter && !starters.has(key)) starters.set(key, task);
+      else taken.add(key);
+    }
   }
 
   const plan: ImportPlan = { tasks: [], days: [], listings: 0, inquiries: 0, alreadyLogged: 0, skippedLines: 0, unclearCounts: 0 };
@@ -581,8 +607,15 @@ export function planImport({
 
     const planned: PlannedDay = { tab: day.tab, date: day.date, add: 0, people: 0, alreadyLogged: [], listings: 0, inquiries: 0 };
     for (const [key, { who, rows }] of people) {
+      const started = starters.get(`${day.date}|${key}`) ?? starters.get(`${day.date}|N:${who.assignedPerson}`);
+      const texts = rows.flatMap(({ row }) => row.tasks.map((task) => task.text));
+      const nothingMore = texts.length === 1 && rows.every(({ row }) => sameAsStarted(row, started));
       const logged =
-        taken.has(`${day.date}|${key}`) || taken.has(`${day.date}|N:${who.assignedPerson}`);
+        taken.has(`${day.date}|${key}`) ||
+        taken.has(`${day.date}|N:${who.assignedPerson}`) ||
+        // Counts typed into it have no line of the doc's to go with, and may be on another of its lines.
+        Boolean(started && !texts.some(isStarter) && (started.listingsCount || started.inquiriesCount)) ||
+        nothingMore;
       if (logged) {
         planned.alreadyLogged.push(who.assignedPerson);
         plan.alreadyLogged += 1;
@@ -591,14 +624,19 @@ export function planImport({
       taken.add(`${day.date}|${key}`);
       taken.add(`${day.date}|N:${who.assignedPerson}`);
       planned.people += 1;
+      let starter = started;
       for (const { row, counts } of rows) {
         const read = counts ? readCounts(row.time) : { listings: 0, inquiries: 0, time: row.time, unclear: false };
         if (read.unclear) plan.unclearCounts += 1;
         const status = readStatus(row.status);
         row.tasks.forEach((task, index) => {
           const first = index === 0;
+          const filled = isStarter(task.text) ? starter : undefined;
+          if (filled) starter = undefined;
+          const listings = Math.max(first ? read.listings : 0, filled?.listingsCount ?? 0);
+          const inquiries = Math.max(first ? read.inquiries : 0, filled?.inquiriesCount ?? 0);
           plan.tasks.push({
-            id: makeId(),
+            id: filled?.id ?? makeId(),
             year,
             month,
             day: dayOfMonth,
@@ -607,16 +645,14 @@ export function planImport({
             employeeNo: who.employeeNo,
             task: task.text,
             time: first ? read.time : '',
-            listingsCount: first ? read.listings : 0,
-            inquiriesCount: first ? read.inquiries : 0,
-            status,
+            listingsCount: listings,
+            inquiriesCount: inquiries,
+            status: filled && filled.status !== 'In progress' ? filled.status : status,
             details: task.details.map((d) => (status === 'Completed' && !d.startsWith('[x] ') ? `[x] ${d}` : d)),
           });
           planned.add += 1;
-          if (first) {
-            planned.listings += read.listings;
-            planned.inquiries += read.inquiries;
-          }
+          planned.listings += listings;
+          planned.inquiries += inquiries;
         });
       }
     }

@@ -383,3 +383,26 @@ test('one tab of the Google Doc with the wrong date is put between its neighbour
   await screen.getByLabel('Date for tab 1').fill('2026-04-03');
   await expect(screen.getByText('Apr 3 – Apr 9, 2026')).toBeVisible();
 });
+
+test('importing the Google Doc fills in the day of an intern who was only marked present', async ({ app, screen, browser }) => {
+  const saturday = await onSaturday(browser);
+  const file = '.e2e/made-up-present-only.docx';
+  mkdirSync('.e2e', { recursive: true });
+  const row = (task: string, time: string) => ({ person: 'MARIA', task, time, status: 'Completed' });
+  writeFileSync(
+    file,
+    progressDoc([{ date: inWords(saturday), rows: [row('Look for listing and inquiries', '2 listings'), row('Sorted the made-up keys', '')] }]),
+  );
+  await signIn(app, screen);
+  await browser.goto(PROGRESS);
+  await markPresent(screen, 'Maria');
+  await screen.getByRole('button', 'Import Google Doc').tap();
+  await screen.getByRole('button', 'Choose the Word file').setInputFiles(file);
+  await screen.getByRole('button', 'Import 2 tasks').tap();
+  await screen.getByText('Added 2 tasks for 1 day.').waitFor();
+  await screen.getByRole('button', 'Close').first().tap();
+
+  const tasks = screen.getByRole('region', "Maria's tasks");
+  await expect(tasks.getByText('Sorted the made-up keys')).toBeVisible();
+  await expect(tasks.getByRole('textbox', 'Time for Look for listing and inquiries')).toHaveCount(1);
+});
