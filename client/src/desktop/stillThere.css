@@ -1,10 +1,10 @@
 /* "Still there?" (StillThere.tsx). It is up over any of the three systems, so it leans on none of their styles. */
-.still-there { box-sizing: border-box; width: min(420px, calc(100vw - 32px)); margin: auto; padding: 22px; border: 1px solid var(--line-bright); border-radius: 14px; color: var(--ink); background: var(--surface-raised); font: 400 14px/1.55 Poppins, sans-serif; }
+.still-there { box-sizing: border-box; width: min(420px, calc(100vw - 32px)); margin: auto; padding: 20px; border: 1px solid var(--line-bright); border-radius: var(--radius-lg); color: var(--ink); background: var(--surface-raised); font: 400 14px/1.55 Poppins, sans-serif; }
 .still-there::backdrop { background: var(--backdrop); }
 .still-there h2 { margin: 0 0 6px; color: var(--ink); font: 600 18px/1.3 Poppins, sans-serif; }
 .still-there p { margin: 0; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .still-there-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }
-.still-there-actions button { box-sizing: border-box; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink-soft); background: transparent; font: 600 14px Poppins, sans-serif; cursor: pointer; }
+.still-there-actions button { box-sizing: border-box; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink-soft); background: transparent; font: 600 14px Poppins, sans-serif; cursor: pointer; }
 .still-there-actions button:hover { border-color: var(--gold); }
 .still-there-actions .is-main { border-color: transparent; color: var(--on-fill); background: var(--fill-gold); }
 .still-there-actions .is-main:hover { background: var(--fill-gold-bright); }

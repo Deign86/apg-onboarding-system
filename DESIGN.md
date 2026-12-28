@@ -43,8 +43,8 @@ typography:
     fontSize: 3.75rem
 rounded:
   sm: 4px
-  md: 6px
-  lg: 8px
+  md: 8px
+  lg: 12px
 components:
   button-primary:
     backgroundColor: "{colors.gold}"
@@ -111,6 +111,8 @@ Keep toolbars to one row: the filters or fields, then the main action, then seco
 
 Stack panels into a single column on tablets and phones.
 
+Take spaces from one scale: 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 40 px. Space groups things: 6 between a label and its field, 8 to 12 between things that belong together, 16 to 24 between groups. A panel's words start the same distance from its edge as its heading.
+
 ## Elevation & Depth
 
 Raise panels with glass: a translucent dark gradient over a backdrop blur, a glass-edge border, a faint top highlight and a deep soft shadow.
@@ -119,7 +121,9 @@ Give the gold thumb of switches and tabs a soft vertical gradient and a thin lig
 
 ## Shapes
 
-Use rounded.lg for panels and cards, and rounded.md for buttons, fields and other controls.
+Use rounded.lg for panels, cards, tables and pop-ups, rounded.md for buttons, fields and other controls, and rounded.sm for what sits inside a control. Keystone uses the same three, so a part that looks the same works the same in every APG app. In CSS they are `--radius-lg`, `--radius-md` and `--radius-sm`. The ID card keeps its own corner, because it is drawn like the printed one.
+
+Draw gold lines in three strengths: `--edge-soft` divides inside a panel, `--edge` outlines a panel or a quiet control, and `--edge-strong` marks what is hovered or picked. Don't write a new opacity.
 
 Make mode switches and the admin tab bar full pills, with a round thumb that slides between options.
 
