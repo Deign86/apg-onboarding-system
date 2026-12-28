@@ -255,7 +255,7 @@ export const TaskLoggerModal: React.FC<TaskLoggerModalProps> = ({
             <div className="bg-amber-50/70 border border-amber-200 rounded-lg p-3 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                  <Flame className="w-3.5 h-3.5 text-amber-600" />
+                  <Flame className="w-4 h-4 text-amber-600" />
                   Listings & Inquiries Counter
                 </span>
                 <span className="text-xs text-amber-700">Auto-formats in report</span>
@@ -369,7 +369,7 @@ export const TaskLoggerModal: React.FC<TaskLoggerModalProps> = ({
                       onClick={() => handleRemoveDetail(idx)}
                       className="text-slate-400 hover:text-rose-600 transition-colors shrink-0"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 ))}

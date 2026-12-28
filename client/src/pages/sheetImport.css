@@ -2,7 +2,7 @@
 
 .sheet-import .muted { color: var(--quiet); }
 .sheet-done { margin-bottom: 12px; }
-.sheet-path { color: var(--ink); font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: .7rem; word-break: break-all; }
+.sheet-path { color: var(--ink); font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: .75rem; word-break: break-all; }
 
 .sheet-batches { max-width: 620px; }
 .sheet-num { text-align: right; }
@@ -20,7 +20,7 @@
 .sheet-section.is-warning > summary { color: var(--amber); }
 .sheet-section-chevron { flex: none; width: 14px; height: 14px; color: var(--gold); transition: transform 160ms var(--ease-soft); }
 .sheet-section[open] > summary .sheet-section-chevron { transform: rotate(90deg); }
-.sheet-section-count { min-width: 22px; padding: 1px 8px; color: var(--muted); background: rgba(255, 255, 255, .05); border-radius: 999px; font-size: .7rem; text-align: center; }
+.sheet-section-count { min-width: 22px; padding: 1px 8px; color: var(--muted); background: rgba(255, 255, 255, .05); border-radius: 999px; font-size: .75rem; text-align: center; }
 .sheet-section-body { max-height: 360px; overflow: auto; padding: 0 12px 10px; }
 .sheet-section-body > .field-hint { display: block; margin: 8px 0 0; }
 
@@ -32,8 +32,8 @@
 .sheet-row-name strong { color: var(--ink); font-weight: 600; }
 .sheet-row-name a { color: var(--gold-bright); font-weight: 600; text-decoration: none; }
 .sheet-row-name a:hover { text-decoration: underline; }
-.sheet-row-where { color: var(--quiet); font-size: .7rem; }
-.sheet-row-id { color: var(--muted); font-size: .7rem; }
+.sheet-row-where { color: var(--quiet); font-size: .75rem; }
+.sheet-row-id { color: var(--muted); font-size: .75rem; }
 .sheet-row-detail { color: var(--muted); line-height: 1.45; }
 .sheet-problems { margin: 0; padding-left: 16px; color: var(--amber); line-height: 1.45; }
 .sheet-problems.is-quiet { color: var(--quiet); }
@@ -41,7 +41,7 @@
 .sheet-row-remarks { color: var(--ink); line-height: 1.45; }
 .sheet-colour { margin-top: -4px; margin-bottom: 10px; }
 
-.sheet-how { display: block; color: var(--quiet); font-size: .7rem; }
+.sheet-how { display: block; color: var(--quiet); font-size: .75rem; }
 .sheet-how.is-similar, .sheet-how.is-alias { color: var(--gold-bright); }
 .sheet-how.is-course { color: var(--amber); }
 

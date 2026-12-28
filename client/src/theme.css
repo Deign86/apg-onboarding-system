@@ -142,3 +142,10 @@
   --edge-strong: rgba(138, 104, 32, .5);
   color-scheme: light;
 }
+
+/* One line weight for every icon, as in every APG app. In a layer, so a tick in its box can still say its own. */
+@layer base {
+  .lucide {
+    stroke-width: 1.75;
+  }
+}

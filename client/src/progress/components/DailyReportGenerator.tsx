@@ -263,7 +263,7 @@ export const DailyReportGenerator: React.FC<DailyReportGeneratorProps> = ({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Eye className="w-3.5 h-3.5" />
+              <Eye className="w-4 h-4" />
               <span>Table Preview</span>
             </button>
             <button
@@ -277,7 +277,7 @@ export const DailyReportGenerator: React.FC<DailyReportGeneratorProps> = ({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Edit3 className="w-3.5 h-3.5" />
+              <Edit3 className="w-4 h-4" />
               <span>Live Doc Editor</span>
             </button>
           </div>
@@ -286,7 +286,7 @@ export const DailyReportGenerator: React.FC<DailyReportGeneratorProps> = ({
             onClick={() => setShowConfig(!showConfig)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
           >
-            <Settings2 className="w-3.5 h-3.5" />
+            <Settings2 className="w-4 h-4" />
             <span>Customize</span>
           </button>
 
@@ -295,7 +295,7 @@ export const DailyReportGenerator: React.FC<DailyReportGeneratorProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg transition-colors"
             title="Formatted with bolding and emojis for Viber or Messenger GC"
           >
-            {copyState === 'viber' ? <Check className="w-3.5 h-3.5 text-purple-600" /> : <Send className="w-3.5 h-3.5 text-purple-600" />}
+            {copyState === 'viber' ? <Check className="w-4 h-4 text-purple-600" /> : <Send className="w-4 h-4 text-purple-600" />}
             <span>{copyState === 'viber' ? 'Copied for Viber!' : 'Copy for Viber'}</span>
           </button>
 
@@ -312,7 +312,7 @@ export const DailyReportGenerator: React.FC<DailyReportGeneratorProps> = ({
             onClick={handlePrint}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
           >
-            <Printer className="w-3.5 h-3.5" />
+            <Printer className="w-4 h-4" />
             <span>Print</span>
           </button>
         </div>
@@ -435,7 +435,7 @@ export const DailyReportGenerator: React.FC<DailyReportGeneratorProps> = ({
                 Live Document Canvas (Direct Edit Mode)
               </span>
               {isManuallyEdited && (
-                <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-mono font-semibold">
+                <span className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-mono font-semibold">
                   Manually Modified
                 </span>
               )}
@@ -447,7 +447,7 @@ export const DailyReportGenerator: React.FC<DailyReportGeneratorProps> = ({
                 className="inline-flex items-center gap-1 px-2.5 py-1 text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded transition-colors"
                 title="Reset this text to the freshly auto-compiled database version"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-4 h-4" />
                 <span>Reset to Auto-Compiled</span>
               </button>
 
@@ -455,7 +455,7 @@ export const DailyReportGenerator: React.FC<DailyReportGeneratorProps> = ({
                 onClick={() => copyToClipboard('edited')}
                 className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold bg-slate-900 text-white rounded hover:bg-slate-800 transition-colors shadow-2xs"
               >
-                {copyState === 'edited' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copyState === 'edited' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                 <span>Copy This Edited Version</span>
               </button>
             </div>

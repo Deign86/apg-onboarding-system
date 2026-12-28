@@ -9,7 +9,7 @@
   flex-direction: column;
   gap: 16px;
   color: var(--ink);
-  font-family: 'Poppins', 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  font-family: 'Poppins', 'Segoe UI', sans-serif;
   font-size: 14px;
   line-height: 1.45;
 }
@@ -59,12 +59,12 @@
 
 .dpr-lab {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
 }
 
 .dpr-big {
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 600;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
@@ -79,7 +79,7 @@
 
 .dpr-sub {
   color: var(--quiet-dim);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .dpr-split {
@@ -141,8 +141,8 @@
 }
 
 .dpr-seg button svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 
 .dpr-seg button:hover:not(:disabled) {
@@ -191,8 +191,8 @@
 
 .dpr-search > svg {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 
 .dpr-search input {
@@ -236,8 +236,8 @@
 
 .dpr-tbtn svg {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 
 .dpr-tbtn:hover:not(:disabled) {
@@ -294,7 +294,7 @@
 .dpr-av.lg {
   width: 48px;
   height: 48px;
-  font-size: 18px;
+  font-size: 20px;
 }
 
 .dpr-gn {
@@ -317,12 +317,12 @@
 }
 
 .dpr-day .dpr-name.lg {
-  font-size: 22px;
+  font-size: 20px;
 }
 
 .dpr-meta {
   color: var(--quiet-dim);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .dpr-flag.prog {
@@ -348,8 +348,8 @@
 
 .dpr-gname svg {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   color: var(--quiet-dim);
 }
 
@@ -368,7 +368,7 @@
   border: 1px solid var(--gold);
   border-radius: var(--radius-md);
   outline: none;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -394,7 +394,7 @@
   margin: 0;
   padding: 8px 10px;
   color: var(--quiet-dim);
-  font-size: 12.5px;
+  font-size: 13px;
   white-space: normal;
 }
 
@@ -467,8 +467,8 @@
 }
 
 .dpr-ctr-b svg {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
 }
 
 .dpr-ctr-b:hover:not(:disabled) {
@@ -552,8 +552,8 @@
 
 .dpr-mi svg {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 
 .dpr-mi:hover,
@@ -635,7 +635,7 @@
 }
 
 .dpr-row--focus .dpr-task-text {
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .dpr-task-text:hover {
@@ -725,8 +725,8 @@
 }
 
 .dpr-act svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 
 .dpr-act:hover {
@@ -760,7 +760,7 @@
   background: transparent;
   border: 0;
   border-radius: var(--radius-md);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -769,8 +769,8 @@
 
 .dpr-ss svg {
   flex: none;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 .dpr-ss:hover {
@@ -810,8 +810,8 @@
 
 .dpr-st svg {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 
 .dpr-st .dpr-chev {
@@ -947,8 +947,8 @@
 }
 
 .dpr-ck-x svg {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
 }
 
 .dpr-ck:hover .dpr-ck-x,
@@ -974,7 +974,7 @@
   color: var(--faint);
   background: transparent;
   border: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 20px;
   cursor: pointer;
 }
@@ -1007,8 +1007,8 @@
 }
 
 .dpr-addt svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 .dpr-addt:hover {
@@ -1034,8 +1034,8 @@
 
 .dpr-addin > svg {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   margin-top: 8px;
 }
 
@@ -1084,7 +1084,7 @@
   background: var(--surface-well);
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-md);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -1142,7 +1142,7 @@
   justify-content: space-between;
   padding: 4px 6px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -1190,7 +1190,7 @@
 
 .dpr-ri-n {
   overflow: hidden;
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1290,7 +1290,7 @@
   gap: 10px;
   margin: 10px 0 0;
   color: var(--gold-bright);
-  font-family: 'Orbitron', sans-serif;
+  font-family: 'Poppins', sans-serif;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -1358,7 +1358,7 @@
 .dpr-empty-t {
   margin: 0;
   color: var(--ink);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -1417,7 +1417,7 @@
   gap: 8px;
   padding: 8px 14px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .dpr-picker-list {
@@ -1612,7 +1612,7 @@
 
 @media (max-width: 640px) {
   .dpr-big {
-    font-size: 22px;
+    font-size: 20px;
   }
 
   .dpr-cell {

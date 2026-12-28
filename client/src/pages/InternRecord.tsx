@@ -341,9 +341,10 @@ function RequirementRow({ record, def, state, onRecord, onView }: RowProps) {
             <span aria-hidden>Scanned copy</span>
           </label>
           {state.file ? (
-            <FilePreview file={state.file} onView={() => onView({ file: state.file!, title: def.label })} />
+            <FilePreview align="end" file={state.file} onView={() => onView({ file: state.file!, title: def.label })} />
           ) : (
             <TipButton
+              align="end"
               className="req-upload"
               tip={busy === 'upload' ? 'Uploading…' : `Upload the ${def.accepts === 'scan' ? 'scanned copy' : 'file'} (${kinds}), or drop it on this card`}
               onClick={picker.open}

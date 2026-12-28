@@ -30,7 +30,7 @@
 .launcher-signout { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin-left: 4px; padding: 0 12px; color: var(--launcher-muted); font: 500 13px 'Poppins', 'Segoe UI', sans-serif; background: transparent; border: 1px solid var(--line-soft); border-radius: var(--radius-md); cursor: pointer; transition: color 160ms ease-out, border-color 160ms ease-out; }
 .launcher-signout:hover { color: var(--launcher-ink); border-color: var(--line-bright); }
 .launcher-signout:focus-visible { outline: 2px solid var(--launcher-gold-bright); outline-offset: 2px; }
-.launcher-signout svg { width: 15px; height: 15px; }
+.launcher-signout svg { width: 16px; height: 16px; }
 
 /* The heading, centred over the tiles. More room below than above sets the block a little above the middle, where it
    looks centred (the large Daily Progress tile already weighs the left). */
@@ -38,8 +38,8 @@
 .launcher-heading { text-align: center; }
 .launcher-content { display: flex; flex-direction: column; gap: 28px; width: 100%; max-width: 1160px; animation: launcher-in 420ms var(--launcher-ease) backwards; }
 .launcher-kicker { color: var(--launcher-gold); font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
-.launcher h1 { margin: 6px 0 0; font-family: 'Orbitron', sans-serif; font-size: 30px; font-weight: 600; line-height: 1.25; letter-spacing: .02em; }
-.launcher-sub { margin: 8px 0 0; color: var(--launcher-muted); font-size: 15px; }
+.launcher h1 { margin: 6px 0 0; font-family: 'Poppins', sans-serif; font-size: 28px; font-weight: 600; line-height: 1.25; }
+.launcher-sub { margin: 8px 0 0; color: var(--launcher-muted); font-size: 16px; }
 
 /* The systems: Daily Progress large on the left, Onboard and Certify stacked on the right. Each tile is one link. */
 .launcher-grid { display: flex; flex-wrap: wrap; align-items: stretch; gap: 20px; }
@@ -55,21 +55,21 @@
 .launcher-featured .launcher-head img { width: 76px; height: 76px; border-radius: var(--radius-lg); }
 .launcher-head-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .launcher-date { color: var(--launcher-gold-bright); font-size: 13px; font-weight: 600; }
-.launcher-name { font-family: 'Orbitron', sans-serif; font-size: 18px; font-weight: 700; line-height: 1.15; letter-spacing: .04em; text-transform: uppercase; }
+.launcher-name { font-family: 'Orbitron', sans-serif; font-size: 20px; font-weight: 700; line-height: 1.15; letter-spacing: .04em; text-transform: uppercase; }
 .launcher-featured .launcher-name { font-size: 28px; }
 .launcher-text { color: var(--launcher-muted); font-size: 14px; line-height: 1.55; }
-.launcher-featured .launcher-text { max-width: 520px; font-size: 15px; line-height: 1.6; }
+.launcher-featured .launcher-text { max-width: 520px; font-size: 16px; line-height: 1.6; }
 
 .launcher-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 20px 0 0; list-style: none; border-top: 1px solid var(--edge-soft); }
 .launcher-points li { display: flex; flex-direction: column; gap: 10px; color: var(--ink-soft); font-size: 13px; line-height: 1.45; }
 .launcher-point-icon { display: grid; place-items: center; width: 30px; height: 30px; color: var(--launcher-gold-bright); background: rgba(198, 162, 84, .1); border: 1px solid var(--edge); border-radius: var(--radius-md); }
-.launcher-point-icon svg { width: 15px; height: 15px; }
+.launcher-point-icon svg { width: 16px; height: 16px; }
 
-.launcher-cta { display: inline-flex; align-self: flex-start; align-items: center; gap: 10px; min-height: 46px; margin-top: auto; padding: 0 20px; color: #17150f; font-size: 15px; font-weight: 600; background: var(--fill-gold); border-radius: var(--radius-md); transition: background-color 200ms ease-out; }
+.launcher-cta { display: inline-flex; align-self: flex-start; align-items: center; gap: 10px; min-height: 46px; margin-top: auto; padding: 0 20px; color: #17150f; font-size: 16px; font-weight: 600; background: var(--fill-gold); border-radius: var(--radius-md); transition: background-color 200ms ease-out; }
 .launcher-cta svg { width: 16px; height: 16px; }
 .launcher-featured:is(:hover, :focus-visible) .launcher-cta { background: var(--fill-gold-bright); }
 .launcher-more { display: inline-flex; align-items: center; gap: 8px; margin-top: auto; color: var(--launcher-gold-bright); font-size: 14px; font-weight: 600; transition: color 200ms ease-out; }
-.launcher-more svg { width: 15px; height: 15px; transition: transform 200ms var(--launcher-ease); }
+.launcher-more svg { width: 16px; height: 16px; transition: transform 200ms var(--launcher-ease); }
 .launcher-tile:is(:hover, :focus-visible) .launcher-more { color: var(--launcher-ink); }
 .launcher-tile:is(:hover, :focus-visible) .launcher-more svg { transform: translateX(3px); }
 
@@ -79,10 +79,10 @@
 @media (max-height: 760px) {
   .launcher-main { padding: 16px 32px 28px; }
   .launcher-content { gap: 16px; }
-  .launcher h1 { font-size: 26px; }
+  .launcher h1 { font-size: 28px; }
   .launcher-featured { gap: 16px; padding: 24px 28px; }
   .launcher-featured .launcher-head img { width: 64px; height: 64px; border-radius: var(--radius-lg); }
-  .launcher-featured .launcher-name { font-size: 24px; }
+  .launcher-featured .launcher-name { font-size: 20px; }
   .launcher-side { gap: 16px; }
   .launcher-side .launcher-tile { gap: 10px; padding: 16px 20px; }
   .launcher-side .launcher-head img { width: 44px; height: 44px; border-radius: var(--radius-lg); }
@@ -91,7 +91,7 @@
 @media (max-width: 720px) {
   .launcher-bar, .launcher-main { padding-inline: 16px; }
   .launcher-points { grid-template-columns: minmax(0, 1fr); }
-  .launcher-featured .launcher-name { font-size: 22px; }
+  .launcher-featured .launcher-name { font-size: 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

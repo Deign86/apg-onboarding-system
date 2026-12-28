@@ -182,7 +182,7 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
               type="submit"
               className="px-4 py-1.5 rounded bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5"
             >
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
               <span>Add Member</span>
             </button>
           </div>

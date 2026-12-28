@@ -8,4 +8,4 @@
 .attention-peek a { min-width: 0; overflow: hidden; color: var(--ink); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .attention-peek a:hover, .attention-peek a:focus-visible { color: var(--gold-bright); }
 .attention-peek-note { flex: 0 1 auto; max-width: 55%; overflow: hidden; color: var(--quiet); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-.attention-peek-foot { margin: 6px 0 0; padding-top: 6px; color: var(--quiet); font-size: .7rem; border-top: 1px solid var(--edge-soft); }
+.attention-peek-foot { margin: 6px 0 0; padding-top: 6px; color: var(--quiet); font-size: .75rem; border-top: 1px solid var(--edge-soft); }

@@ -29,6 +29,8 @@ typography:
     fontFamily: Orbitron
   fs-12:
     fontSize: 0.75rem
+  fs-13:
+    fontSize: 0.8125rem
   fs-14:
     fontSize: 0.875rem
   fs-16:
@@ -87,19 +89,23 @@ Write a palette colour as its theme token (`var(--ink)`, or `text-(--ink)` in Ta
 
 ## Typography
 
-Use Poppins for all interface text. Use Orbitron only for the brand name, the clock, the kiosk greeting, headings and large times.
+Use Poppins for all interface text. Use Orbitron only for the brand name, the clock and the kiosk greeting. Headings are Poppins semibold.
 
 Set badges, counts and small times in Poppins with tabular numerals.
 
-Map the size scale by role:
+Every APG app uses the same six sizes:
 - fs-12: small labels and table text
-- fs-14: body
+- fs-13: body on the admin pages
+- fs-14: body on the intern's page and Daily Progress
 - fs-16: section headings
 - fs-20: page titles
 - fs-28: large titles
-- fs-40 and fs-60: the kiosk greeting
 
-On the kiosk and admin pages, every step above fs-12 shrinks by about 10% so each screen fits a 150% scaled laptop. fs-12 stays the floor.
+The kiosk greeting is larger (fs-40 and fs-60), because it is read from across a room. fs-12 is the floor.
+
+## Icons
+
+Use Lucide icons at 16px beside words and 20px on their own, all at a line weight of 1.75, which `theme.css` sets once. Mark a box that finds things with a magnifier.
 
 ## Layout
 
