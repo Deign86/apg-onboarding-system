@@ -19,7 +19,7 @@ import {
   signOut as firebaseSignOut,
 } from 'firebase/auth';
 import { connectFirestoreEmulator, doc, type DocumentReference, type Firestore, getDocFromServer, initializeFirestore } from 'firebase/firestore';
-import { opensOnboard, setRole } from '../access.ts';
+import { mayBeTicked, opensOnboard, setRole } from '../access.ts';
 import { connectStorageEmulator, type FirebaseStorage, getStorage } from 'firebase/storage';
 
 /** The company's document in Keystone's project (Keystone's platform/firestore.ts, COMPANY). */
@@ -206,6 +206,29 @@ export async function member(): Promise<{ uid: string; email: string; name: stri
   return { uid: user.uid, email: user.email ?? '', name: await memberName() };
 }
 
+/** Two roles from before there was one for interns, which Keystone reads as it (its docs/adr/0092). */
+const NOW_INTERN: ReadonlySet<string> = new Set(['accounting-intern', 'marketing-intern']);
+
+/**
+ * The screens ticked for a member's role on Keystone's Roles screen (its docs/adr/0095), read as its rules do: the company's
+ * own role they were given (`madeRole`), while it exists, or else the one it was made from. Null while neither is ticked.
+ */
+async function tickedFor(company: DocumentReference, kind: string, made: unknown): Promise<string[] | null> {
+  const ids = [typeof made === 'string' ? made : '', NOW_INTERN.has(kind) ? 'intern' : kind].filter(Boolean);
+  for (const id of ids) {
+    try {
+      const found = await getDocFromServer(doc(company, 'roles', id));
+      const opens: unknown = found.get('opens');
+      if (found.exists() && Array.isArray(opens)) return opens.filter((x): x is string => typeof x === 'string');
+    } catch (error) {
+      // Every member reads the roles, so a refusal is a Keystone from before there were any.
+      if (error instanceof FirebaseError && error.code === 'permission-denied') return null;
+      throw error;
+    }
+  }
+  return null;
+}
+
 async function memberName(): Promise<string> {
   const { auth, company } = open();
   const user = auth.currentUser;
@@ -214,7 +237,8 @@ async function memberName(): Promise<string> {
   if (!member.exists()) throw new Error(NOT_A_MEMBER);
   // As Keystone's rules read it: a member without a role opens no Onboard.
   const role = member.get('role');
-  setRole(typeof role === 'string' ? role : '');
+  const kind = typeof role === 'string' ? role : '';
+  setRole(kind, mayBeTicked(kind) ? await tickedFor(company, kind, member.get('madeRole')) : null);
   checkedAt = Date.now();
   const name = member.get('name');
   return typeof name === 'string' && name.trim() ? name.trim() : (user.email ?? 'A member');

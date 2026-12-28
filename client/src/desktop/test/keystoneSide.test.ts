@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SIGNATORIES } from '@apg/shared';
 import { takeKeystoneSignatories, withKeystone } from '../../../../certify/src/keystoneSignatories.ts';
-import { opensOnboard, setRole } from '../../access.ts';
+import { mayBeTicked, opensOnboard, setRole } from '../../access.ts';
 import { excusedFrom, excusedOn } from '../../excused.ts';
 import { sharedRoster } from '../../progress/services/roster.ts';
 import { signatoriesIn } from '../certify/keystone.ts';
@@ -11,6 +11,16 @@ describe('who opens Onboard and Certify', () => {
     const opens = (role: string) => (setRole(role), opensOnboard());
     expect(['owner', 'staff', 'hr', 'hr-intern', 'it-intern'].map(opens)).toEqual([true, true, true, true, true]);
     expect(['marketing', 'intern', 'accounting-intern', 'marketing-intern', 'finance-intern', ''].map(opens)).toEqual([false, false, false, false, false, false]);
+  });
+
+  it('is whoever Keystone’s Roles screen ticked Onboard or Certify for, once a role is ticked', () => {
+    const opens = (role: string, ticked: string[]) => (setRole(role, ticked), opensOnboard());
+    expect(opens('marketing', ['directory', 'onboard'])).toBe(true);
+    expect(opens('marketing', ['certify'])).toBe(true);
+    expect(opens('hr', ['directory'])).toBe(false);
+    // Nobody locks out the CEO, IT or staff.
+    expect(['owner', 'staff', 'it-intern'].map((role) => opens(role, []))).toEqual([true, true, true]);
+    expect(['hr', 'owner', 'it-intern', ''].map(mayBeTicked)).toEqual([true, false, false, false]);
   });
 });
 

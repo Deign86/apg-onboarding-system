@@ -5,13 +5,24 @@
  */
 const OPENS_ONBOARD: ReadonlySet<string> = new Set(['owner', 'staff', 'hr', 'hr-intern', 'it-intern']);
 
-let role: string | null = null;
+/** The roles Keystone's Roles screen never changes: what they open here is always as above. */
+const FIXED: ReadonlySet<string> = new Set(['owner', 'staff', 'it-intern']);
 
-export function setRole(next: string): void {
+let role: string | null = null;
+let ticked: readonly string[] | null = null;
+
+/** The member's role, and the Keystone screens ticked for it on its Roles screen (Keystone docs/adr/0095), or null while none are. */
+export function setRole(next: string, opens: readonly string[] | null = null): void {
   role = next;
+  ticked = FIXED.has(next) ? null : opens;
 }
 
-export const opensOnboard = (): boolean => role === null || OPENS_ONBOARD.has(role);
+/** Whether what a role opens may be ticked on Keystone's Roles screen, so it is worth asking what was. */
+export const mayBeTicked = (next: string): boolean => next !== '' && !FIXED.has(next);
+
+/** Either of the two ticked opens both, since Certify works from Onboard's records. */
+export const opensOnboard = (): boolean =>
+  role === null || (ticked ? ticked.includes('onboard') || ticked.includes('certify') : OPENS_ONBOARD.has(role));
 
 /** Why a system is closed to a member, by its key. */
 export const CLOSED = {
