@@ -7,10 +7,10 @@ import { sharedRoster } from '../../progress/services/roster.ts';
 import { signatoriesIn } from '../certify/keystone.ts';
 
 describe('who opens Onboard and Certify', () => {
-  it('is the CEO, staff, and HR and IT interns, and nobody whose role is another or not set', () => {
+  it('is the CEO, staff, HR, IT and HR interns, and nobody whose role is another or not set', () => {
     const opens = (role: string) => (setRole(role), opensOnboard());
-    expect(['owner', 'staff', 'hr-intern', 'it-intern'].map(opens)).toEqual([true, true, true, true]);
-    expect(['accounting-intern', 'marketing-intern', 'finance-intern', ''].map(opens)).toEqual([false, false, false, false]);
+    expect(['owner', 'staff', 'hr', 'hr-intern', 'it-intern'].map(opens)).toEqual([true, true, true, true, true]);
+    expect(['marketing', 'intern', 'accounting-intern', 'marketing-intern', 'finance-intern', ''].map(opens)).toEqual([false, false, false, false, false, false]);
   });
 });
 
