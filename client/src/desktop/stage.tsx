@@ -13,7 +13,7 @@
  *
  * Without Keystone around it the desktop app has no tabs: each system is a page of its own, chosen on the first one.
  */
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { opensOnboard } from '../access.ts';
@@ -43,6 +43,8 @@ const LOAD: Record<AppKey, () => Promise<SystemPage>> = {
 
 /** How long the system being left stays on screen for the next one to be ready, so a quick one shows no outline. */
 const READY_MS = 150;
+/** The longest a move waits for the pill to start sliding. */
+const SLIDE_BEGINS_MS = 60;
 /** How long a save may keep a move waiting before the browser is left to ask. */
 const SAVE_MS = 10_000;
 /** How long after a move a system's own ways of coming in are skipped, as its records reach its screen. */
@@ -78,9 +80,11 @@ interface Shown {
   /** The system whose page is up, and the one its tab is lit for: ahead of it for the moment a move takes. */
   open: AppKey | null;
   going: AppKey | null;
+  /** Whether the tabs were up when the move began. They stay as they were until it is done. */
+  tabsUp: boolean;
 }
 
-let shown: Shown = { open: null, going: null };
+let shown: Shown = { open: null, going: null, tabsUp: false };
 const tellTabs = new Set<() => void>();
 
 function show(change: Partial<Shown>): void {
@@ -89,40 +93,32 @@ function show(change: Partial<Shown>): void {
 }
 
 function Tabs() {
-  const { open: up, going } = useSyncExternalStore((tell) => (tellTabs.add(tell), () => void tellTabs.delete(tell)), () => shown);
+  const { open: up, going, tabsUp } = useSyncExternalStore((tell) => (tellTabs.add(tell), () => void tellTabs.delete(tell)), () => shown);
   const { headers, notSaved } = useSyncExternalStore(onTabs, readTabs);
-  const nav = useRef<HTMLElement>(null);
-  const [pill, setPill] = useState<{ x: number; width: number } | null>(null);
-  const hidden = !up || !headers.has(up) || !opensOnboard();
+  // A system's header goes when its screens are closed, before the next one's is there. Hiding the tabs for that moment
+  // would end the pill's slide, so while a move is on its way they stay.
+  const hidden = !up || !opensOnboard() || !(going === up ? headers.has(up) : tabsUp);
 
-  useLayoutEffect(() => {
-    const measure = () => {
-      const tab = nav.current?.querySelector<HTMLElement>('[aria-current]');
-      if (tab?.offsetWidth) setPill({ x: tab.offsetLeft, width: tab.offsetWidth });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    if (nav.current) observer.observe(nav.current);
-    return () => observer.disconnect();
-  }, [going, hidden]);
-
-  // It slides from one tab to the next, never on the page's first drawing.
+  // The page's first system is not said, only those moved to.
   const [settled, setSettled] = useState(false);
   useEffect(() => {
-    if (!pill || settled) return;
+    if (hidden || settled) return;
     const timer = window.setTimeout(() => setSettled(true), 50);
     return () => window.clearTimeout(timer);
-  }, [pill, settled]);
+  }, [hidden, settled]);
 
   return (
     <>
-      <nav ref={nav} className={`keystone-nav${settled ? ' is-moving' : ''}`} aria-label="Interns' systems" hidden={hidden}>
-        {pill ? <span className="keystone-nav-pill" style={{ width: pill.width, transform: `translateX(${pill.x}px)` }} aria-hidden /> : null}
+      <nav className="keystone-nav" aria-label="Interns' systems" hidden={hidden}>
+        {going ? <span className="keystone-nav-pill" style={{ transform: `translateX(${SYSTEMS.indexOf(going) * 100}%)` }} aria-hidden /> : null}
         {SYSTEMS.map((key) => {
           const trouble = key === 'progress' && notSaved && going !== 'progress';
           return (
             <a key={key} href={appUrl(key, '/')} data-tab={key} data-name={NAMES[key]} aria-current={key === going ? 'page' : undefined}>
-              {NAMES[key]}
+              <span className="keystone-nav-name">{NAMES[key]}</span>
+              <span className="keystone-nav-name is-lit" aria-hidden>
+                {NAMES[key]}
+              </span>
               {trouble ? (
                 <span className="keystone-nav-trouble">
                   <span className="keystone-said">: not saved, open it to see why</span>
@@ -212,6 +208,23 @@ function readyIn(box: HTMLElement, ms: number): Promise<void> {
 
 const stillness = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+/**
+ * Until the pill's slide is on screen. Drawing the next system holds the page up, and a slide that has not begun by then
+ * is seen only from its middle. Not waited for when nothing is drawn: in a tab at the back, or with reduced motion.
+ */
+function slideBegun(): Promise<void> {
+  if (stillness.matches || document.hidden) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(resolve, SLIDE_BEGINS_MS);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        window.clearTimeout(timer);
+        resolve();
+      }),
+    );
+  });
+}
+
 /** A page's own way of coming in is for opening it, not for coming back to it. */
 function skipEntrances(box: HTMLElement, until: number): void {
   for (const animation of box.getAnimations({ subtree: true })) {
@@ -291,8 +304,11 @@ async function move(key: AppKey, address: string, how: Move): Promise<void> {
 async function moveOnce(key: AppKey, address: string, { push, scroll = 0 }: Move): Promise<void> {
   const mine = ++turn;
   if (key === open) return show({ going: key });
-  show({ going: key });
+  // A move begun during another finds the header gone already: the tabs are as they were before the first.
+  show({ going: key, tabsUp: shown.going === open ? open !== null && readTabs().headers.has(open) : shown.tabsUp });
   setMoved();
+  await slideBegun();
+  if (mine !== turn) return;
   // What the page being left is saving is saved first, and what it saves on closing (closeAnswering) after that.
   if (!(await requestsAnswered(SAVE_MS))) return window.location.assign(address);
   if (mine !== turn) return;

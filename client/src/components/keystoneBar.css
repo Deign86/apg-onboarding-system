@@ -15,15 +15,17 @@ html[data-keystone] body { display: flow-root; margin: 0; }
 .keystone-back svg { width: 15px; height: 15px; }
 .keystone-rule { flex: none; width: 1px; height: 22px; background: var(--line-bright); }
 
-.keystone-nav { position: fixed; z-index: 26; top: 14px; left: 0; right: 0; box-sizing: border-box; display: flex; gap: 2px; width: max-content; margin: 0 auto; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-well); }
+/* The tabs are equally wide, so the pill only slides: nothing is measured, and a slide does not wait for the page. */
+.keystone-nav { --slide: 340ms; position: fixed; z-index: 26; top: 14px; left: 0; right: 0; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: max-content; margin: 0 auto; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-well); }
 .keystone-nav[hidden] { display: none; }
-.keystone-nav a { position: relative; box-sizing: border-box; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; height: 26px; padding: 0 13px; border-radius: 999px; color: var(--muted); font: 500 12px/26px Poppins, sans-serif; text-decoration: none; white-space: nowrap; }
-/* The open one's name is bolder, so wider: each keeps the room for it, or the others would shift. */
-.keystone-nav a::after { content: attr(data-name); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
+.keystone-nav a { position: relative; box-sizing: border-box; height: 26px; padding: 0 13px; border-radius: 999px; color: var(--muted); font: 500 12px/26px Poppins, sans-serif; text-align: center; text-decoration: none; white-space: nowrap; }
 .keystone-nav a:hover { color: var(--gold-bright); }
-.keystone-nav a[aria-current] { color: var(--on-fill); font-weight: 600; }
-.keystone-nav-pill { position: absolute; top: 3px; left: 0; height: 26px; border-radius: 999px; background: linear-gradient(180deg, var(--fill-gold-bright), var(--fill-gold)); }
-.keystone-nav.is-moving .keystone-nav-pill { transition: transform 180ms ease-out, width 180ms ease-out; }
+/* The open one's name is dark and bolder: it lies over the other and fades in as the pill arrives. */
+.keystone-nav-name { display: block; transition: opacity calc(var(--slide) * .7) ease-out; }
+.keystone-nav-name.is-lit { position: absolute; inset: 0; color: var(--on-fill); font-weight: 600; opacity: 0; }
+.keystone-nav a[aria-current] .keystone-nav-name { opacity: 0; }
+.keystone-nav a[aria-current] .keystone-nav-name.is-lit { opacity: 1; }
+.keystone-nav-pill { position: absolute; top: 3px; left: 3px; width: calc((100% - 6px) / 3); height: 26px; border-radius: 999px; background: linear-gradient(180deg, var(--fill-gold-bright), var(--fill-gold)); transition: transform var(--slide) cubic-bezier(.2, .7, .2, 1); }
 .keystone-nav-trouble { position: absolute; top: 3px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--danger-strong); }
 .keystone-back:focus-visible, .keystone-nav a:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
 .keystone-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -31,16 +33,21 @@ html[data-keystone] body { display: flow-root; margin: 0; }
 /* Wide: one line that stays at the top, so another system is a press away from anywhere on a page. */
 @media (min-width: 1181px) {
   html[data-keystone] { --bar: 62px; }
-  .keystone-tabs-room { width: 280px; }
+  .keystone-tabs-room { width: 344px; }
   .keystone-bar { position: sticky; z-index: 25; top: 0; box-sizing: border-box; height: var(--bar); padding-block: 0; }
   /* Its ground, from one side of the window to the other, once the page is scrolled under it. */
   .keystone-bar::before { content: ''; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); background: var(--page); border-bottom: 1px solid var(--line-soft); opacity: 0; }
   html[data-scrolled] .keystone-bar::before { opacity: 1; }
 }
+/* Just wide enough for one line: the tabs leave more room for the longest system's name. */
+@media (min-width: 1181px) and (max-width: 1280px) {
+  .keystone-tabs-room { width: 314px; }
+  .keystone-nav a { padding: 0 8px; }
+}
 /* Narrower: the tabs have a line of their own above it, which stays at the top; on a phone it scrolls away. */
 @media (max-width: 1180px) {
   .keystone-nav { position: relative; top: auto; width: calc(100% - 2 * clamp(16px, 4vw, 72px)); margin-top: 10px; }
-  .keystone-nav a { flex: 1 1 0; height: 38px; padding: 0 6px; line-height: 38px; }
+  .keystone-nav a { height: 38px; padding: 0 6px; line-height: 38px; }
   .keystone-nav-pill { height: 38px; }
   .keystone-bar { grid-template-columns: auto minmax(0, 1fr); padding-block: 10px; }
   .keystone-tabs-room { display: none; }
@@ -57,7 +64,7 @@ html[data-keystone] body { display: flow-root; margin: 0; }
   .keystone-bar { grid-template-columns: minmax(0, 1fr); }
   .keystone-rule { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .keystone-nav.is-moving .keystone-nav-pill { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .keystone-nav-pill, .keystone-nav-name { transition: none; } }
 @media print { .keystone-nav { display: none; } }
 
 /* A system's page while its records open, after moving to it: its bar, and the shape of what comes. */
