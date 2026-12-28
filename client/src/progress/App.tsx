@@ -20,7 +20,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { InternProfile, InternStatus, TaskRecord, TaskStatus } from './types';
-import { MONTH_NAMES } from './data/defaultTasks';
+import { MONTH_NAMES, STARTER_TASK } from './data/defaultTasks';
 import { downloadPaper } from './papers/download';
 import { progressPaper } from './papers/paper';
 import {
@@ -604,7 +604,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
         date: `${selectedYear}-${formattedM}-${formattedD}`,
         assignedPerson: cleanName,
         employeeNo: profile?.employee_no,
-        task: 'Look for listing and inquiries',
+        task: STARTER_TASK,
         time: '',
         listingsCount: 0,
         inquiriesCount: 0,

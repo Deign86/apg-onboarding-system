@@ -397,7 +397,7 @@ export const GoogleDocImportDialog: React.FC<GoogleDocImportDialogProps> = ({
       size="wide"
       tone={stage === 'undo' ? 'danger' : 'normal'}
       onClose={onClose}
-      footerStart={stage === 'preview' && plan ? 'Only adds; changes nothing already in the app.' : undefined}
+      footerStart={stage === 'preview' && plan ? 'Work already in the app stays as it is.' : undefined}
       footer={footer}
     >
       <div className="space-y-4 leading-relaxed">

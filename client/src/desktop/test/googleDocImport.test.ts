@@ -244,6 +244,36 @@ describe('Daily Progress: what the Google Doc import adds', () => {
     expect(result.days.map((d) => d.date)).toEqual(['2026-09-01', '2026-09-02', '2026-09-03', '2026-10-13']);
   });
 
+  it('brings in the day of an intern who has only the task a day starts with, filling that one in', () => {
+    const starter: TaskRecord = {
+      id: 'typed', year: 2026, month: 9, day: 1, date: '2026-09-01', assignedPerson: 'NOEME', employeeNo: '114',
+      task: 'Look for listing and inquiries', time: '', listingsCount: 3, inquiriesCount: 0, status: 'In progress', details: [],
+    };
+    const noeme = (existing: TaskRecord[], date = '2026-09-01') =>
+      plan(existing).tasks.filter((t) => t.date === date && t.employeeNo === '114');
+    const filled = noeme([starter]);
+    expect(filled).toHaveLength(4);
+    expect(filled.filter((t) => t.id === 'typed')).toMatchObject([{ listingsCount: 3, inquiriesCount: 1, status: 'Completed' }]);
+    expect(noeme([starter, { ...starter, id: 'more', task: 'Called an owner' }])).toEqual([]);
+    // September 2 has no such line in the doc: an untouched one stays beside the doc's, one with a count is their work.
+    const second = { ...starter, day: 2, date: '2026-09-02' };
+    expect(noeme([{ ...second, listingsCount: 0 }], '2026-09-02')).toHaveLength(1);
+    expect(noeme([second], '2026-09-02')).toEqual([]);
+  });
+
+  it('leaves out a day whose only task is the starting one once the app says as much', () => {
+    const only: DatedDay = {
+      tab: 1, stated: '2026-09-01', statedText: '', date: '2026-09-01', include: true, note: null,
+      rows: [{ person: 'NOEME', tasks: [{ text: 'Look for listing and inquiries', details: [] }], time: '2 listings', status: 'Completed', group: false }],
+    };
+    const again = (existing: TaskRecord[]) =>
+      planImport({ days: [only], choices: {}, names: collectNames([only], directory, {}), directory, existing }).tasks;
+    const first = again([]);
+    expect(first).toHaveLength(1);
+    expect(again(first)).toEqual([]);
+    expect(again([{ ...first[0], listingsCount: 0 }])).toMatchObject([{ id: first[0].id, listingsCount: 2 }]);
+  });
+
   it('gives an individual row with two names to both, and counts its listings once', () => {
     const shared: DatedDay = {
       tab: 1,
@@ -266,7 +296,7 @@ describe('Daily Progress: what the Google Doc import adds', () => {
   });
 
   it('leaves out an intern who already has tasks on that day', () => {
-    const existing = [{ date: '2026-09-02', assignedPerson: 'NOEME', employeeNo: '114' } as TaskRecord];
+    const existing = [{ date: '2026-09-02', assignedPerson: 'NOEME', employeeNo: '114', task: 'Posting' } as TaskRecord];
     const result = plan(existing);
     expect(result.tasks.some((t) => t.date === '2026-09-02')).toBe(false);
     expect(result.alreadyLogged).toBe(1);
