@@ -353,3 +353,27 @@ test('the Google Doc comes in with its days and interns, and importing it again 
   await expect(screen.getByText(/^3 person-days already have tasks in the app/)).toBeVisible();
   await expect(screen.getByRole('button', 'Import 0 tasks')).toBeDisabled();
 });
+
+test('one tab of the Google Doc with the wrong date is put between its neighbours, whose dates stay', async ({ app, screen, browser }) => {
+  const file = '.e2e/made-up-wrong-date.docx';
+  mkdirSync('.e2e', { recursive: true });
+  const work = (task: string) => [{ person: 'ANDREA', task, time: '', status: 'Completed' }];
+  writeFileSync(
+    file,
+    progressDoc([
+      { date: 'April 6, 2026', rows: work('Made-up Monday work') },
+      { date: 'April 9, 2026', rows: work('Made-up Tuesday work') },
+      { date: 'April 8, 2026', rows: work('Made-up Wednesday work') },
+      { date: 'April 9, 2026', rows: work('Made-up Thursday work') },
+    ]),
+  );
+  await signIn(app, screen);
+  await browser.goto(PROGRESS);
+  await screen.getByRole('button', 'Import Google Doc').tap();
+  await screen.getByRole('button', 'Choose the Word file').setInputFiles(file);
+
+  await expect(screen.getByText('Dates to check (1)')).toBeVisible();
+  await expect(screen.getByLabel('Date for tab 2')).toHaveValue('2026-04-07');
+  await expect(screen.getByText('Apr 6 – Apr 9, 2026')).toBeVisible();
+  await expect(screen.getByRole('button', 'Import 4 tasks')).toBeEnabled();
+});

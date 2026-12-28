@@ -161,6 +161,22 @@ describe('Daily Progress: the dates the Google Doc import gives each tab', () =>
     const copy = { ...friday, tab: 3 };
     expect(assignDates([thursday, friday, copy], TODAY).map((d) => d.date)).toEqual(['2026-12-10', '2026-12-11', '2026-12-14']);
   });
+
+  const dated = (...stated: (string | null)[]) =>
+    assignDates(stated.map((date, i) => ({ tab: i + 1, stated: date, statedText: date ?? '', rows: [] })), TODAY);
+
+  it('lets a tab dated too late move no other day', () => {
+    // The June 25 tab says June 29, as the real June 29 tab does too.
+    const days = dated('2026-06-24', '2026-06-29', '2026-06-26', '2026-06-29', '2026-06-30');
+    expect(days.map((d) => d.date)).toEqual(['2026-06-24', '2026-06-25', '2026-06-26', '2026-06-29', '2026-06-30']);
+    expect(days.map((d) => d.note?.kind ?? null)).toEqual([null, 'out-of-order', null, null, null]);
+  });
+
+  it('leaves out a copied tab with no day free for it, and keeps the days after it', () => {
+    const days = dated('2026-12-08', '2026-12-09', '2026-12-09', '2026-12-10');
+    expect(days.map((d) => [d.date, d.include])).toEqual([['2026-12-08', true], ['2026-12-09', true], [null, false], ['2026-12-10', true]]);
+    expect(days[2].note).toEqual({ kind: 'repeat', guessed: null });
+  });
 });
 
 describe('Daily Progress: matching the Google Doc names to interns', () => {

@@ -7,8 +7,9 @@
  * it, and so does a blank one; each bullet in TASKS is a task; listings and inquiries are written in TIME ("1 Listing",
  * "2 inquiries"). Other tables (REMINDERS, POSTING & JOINING) are left out.
  *
- * The download keeps no tab names, so a day's date is its date line. A tab copied from an older one can keep the old
- * date: a date that repeats or goes back is taken as the weekday after the tab before, and shown for checking.
+ * The download keeps no tab names, so a day's date is its date line. A tab copied from another can keep the wrong date:
+ * one that does not fit the order of the tabs around it is taken as the weekday after the tab before, and shown for
+ * checking. The other tabs keep the dates they state.
  */
 import type { InternProfile, TaskRecord, TaskStatus } from '../types';
 import type { DocBlock, DocCell, DocParagraph, DocTable } from './docxBlocks';
@@ -209,8 +210,11 @@ export function readDays(blocks: DocBlock[]): DocDay[] {
 export type DayNote =
   /** The first tab, dated like the one after it: the template. */
   | { kind: 'template' }
-  /** The date repeats or goes back (or there is none): the weekday after the tab before is taken, when there is one. */
-  | { kind: 'repeat' | 'no-date'; guessed: string | null }
+  /**
+   * The date is the tab before's, does not fit between the tabs around it, or is missing: the weekday after the tab
+   * before is taken, when it comes before the next tab's date.
+   */
+  | { kind: 'repeat' | 'out-of-order' | 'no-date'; guessed: string | null }
   /** Dated after today: left out unless HR changes it. `after` is the date of the tab before. */
   | { kind: 'future'; after: string | null };
 
@@ -228,26 +232,54 @@ export function nextWeekday(iso: string): string {
   return isoDate(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
 }
 
+/**
+ * The tabs whose stated dates are kept: the most that go up from tab to tab, so one wrong date moves no other day. Of
+ * two with the same date it is the first, since the second is the copy.
+ */
+function tabsInOrder(stated: (string | null)[]): Set<number> {
+  const longest = stated.map(() => 0);
+  for (let i = stated.length - 1; i >= 0; i -= 1) {
+    const date = stated[i];
+    if (!date) continue;
+    longest[i] = 1;
+    for (let j = i + 1; j < stated.length; j += 1) {
+      const later = stated[j];
+      if (later && later > date) longest[i] = Math.max(longest[i], longest[j] + 1);
+    }
+  }
+  const kept = new Set<number>();
+  let left = Math.max(0, ...longest);
+  let last = '';
+  stated.forEach((date, i) => {
+    if (!date || left === 0 || longest[i] !== left || date <= last) return;
+    kept.add(i);
+    last = date;
+    left -= 1;
+  });
+  return kept;
+}
+
 /** Each day's date, and whether it is brought in, as the preview first shows them. */
 export function assignDates(days: DocDay[], today: string): DatedDay[] {
+  const isTemplate = Boolean(days[0]?.stated && days[1]?.stated && days[0].stated >= days[1].stated);
+  const kept = tabsInOrder(days.map((day, i) => (day.stated && day.stated <= today && !(i === 0 && isTemplate) ? day.stated : null)));
   let previous: string | null = null;
   return days.map((day, index) => {
     const stated = day.stated;
-    if (index === 0 && stated && days[1]?.stated && stated >= days[1].stated) {
-      return { ...day, date: null, include: false, note: { kind: 'template' } };
-    }
-    if (stated && (!previous || stated > previous)) {
-      if (stated > today) return { ...day, date: stated, include: false, note: { kind: 'future', after: previous } };
+    if (index === 0 && isTemplate) return { ...day, date: null, include: false, note: { kind: 'template' } };
+    if (stated && kept.has(index)) {
       previous = stated;
       return { ...day, date: stated, include: true, note: null };
     }
+    if (stated && stated > today) return { ...day, date: stated, include: false, note: { kind: 'future', after: previous } };
+    const kind = !stated ? 'no-date' : stated === previous ? 'repeat' : 'out-of-order';
+    const next = days.find((_, i) => i > index && kept.has(i))?.stated;
     const guessed = previous ? nextWeekday(previous) : null;
-    const kind = stated ? 'repeat' : 'no-date';
-    if (guessed && guessed <= today) {
+    if (guessed && guessed <= today && (!next || guessed < next)) {
       previous = guessed;
       return { ...day, date: guessed, include: true, note: { kind, guessed } };
     }
-    return { ...day, date: stated, include: false, note: { kind, guessed: null } };
+    return { ...day, date: null, include: false, note: { kind, guessed: null } };
   });
 }
 

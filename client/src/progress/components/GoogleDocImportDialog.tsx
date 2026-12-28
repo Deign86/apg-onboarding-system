@@ -108,6 +108,10 @@ function noteText(note: DayNote, day: DatedDay): string {
       return note.guessed
         ? 'Same date as a tab before it, so likely copied without changing the date. Taken as the next weekday.'
         : 'Same date as a tab before it. Left out: set its date to bring it in.';
+    case 'out-of-order':
+      return note.guessed
+        ? 'Its date does not fit between the tabs around it. Taken as the weekday after the tab before.'
+        : 'Its date does not fit between the tabs around it. Left out: set its date to bring it in.';
     case 'no-date':
       return note.guessed
         ? 'No date line. Taken as the next weekday after the tab before.'
