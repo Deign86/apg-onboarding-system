@@ -214,7 +214,7 @@ export const PostingScheduleView: React.FC<PostingScheduleViewProps> = ({
                   }`}
                   title="Copy ready-to-post caption"
                 >
-                  {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {isCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                   <span className="text-xs">{isCopied ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>

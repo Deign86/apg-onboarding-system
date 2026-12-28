@@ -26,15 +26,15 @@
   width: min(520px, 100%);
   max-height: calc(100dvh - 40px);
   color: var(--ink);
-  font-family: 'Poppins', 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  font-family: 'Poppins', 'Segoe UI', sans-serif;
   font-size: 13px;
   line-height: 1.45;
   text-align: left;
   background:
     linear-gradient(90deg, transparent 10%, rgba(225, 196, 119, 0.6) 50%, transparent 90%) top / 100% 1px no-repeat,
     var(--glass-dialog);
-  border: 1px solid rgba(198, 162, 84, 0.3);
-  border-radius: 14px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
   box-shadow: 0 30px 80px rgb(var(--shade) / calc(var(--shade-k) * 0.6));
   outline: none;
   animation: dpr-dlg-up 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -71,7 +71,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 18px 20px 12px;
+  padding: 16px 20px 12px;
 }
 
 .dpr-dlg-hl {
@@ -81,11 +81,10 @@
 .apg-dpr-root .dpr-dlg-h h2 {
   margin: 0;
   color: var(--ink);
-  font-family: 'Orbitron', sans-serif;
+  font-family: 'Poppins', sans-serif;
   font-size: 16px;
   font-weight: 600;
   line-height: 1.3;
-  letter-spacing: 0.02em;
   overflow-wrap: anywhere;
 }
 
@@ -96,7 +95,7 @@
 .dpr-dlg-h p {
   margin: 3px 0 0;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 
@@ -111,7 +110,7 @@
   color: var(--muted);
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: color 160ms ease-out, background-color 160ms ease-out;
 }
@@ -130,7 +129,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 4px 20px 18px;
+  padding: 4px 20px 16px;
 }
 
 .dpr-dlg-f {
@@ -140,7 +139,7 @@
   justify-content: flex-end;
   gap: 8px;
   padding: 12px 20px 16px;
-  border-top: 1px solid rgba(198, 162, 84, 0.12);
+  border-top: 1px solid var(--edge-soft);
 }
 
 .dpr-dlg-fs {
@@ -151,7 +150,7 @@
   min-width: 0;
   margin-right: auto;
   color: var(--quiet-dim);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .dpr-dlg-fs strong {
@@ -194,11 +193,11 @@
   width: 100%;
   min-width: 0;
   height: 36px;
-  padding: 0 11px;
+  padding: 0 12px;
   color: var(--ink);
   background-color: var(--surface-input);
   border: 1px solid var(--line-soft);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   font-size: 13px;
   outline: none;
   transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
@@ -221,7 +220,7 @@
 
 textarea.dpr-in {
   height: auto;
-  padding: 8px 11px;
+  padding: 8px 12px;
   line-height: 1.5;
   resize: vertical;
 }
@@ -264,8 +263,8 @@ select.dpr-in option {
 
 .dpr-in-btn svg {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   color: var(--gold-bright);
 }
 
@@ -279,9 +278,9 @@ select.dpr-in option {
   padding: 10px 12px;
   color: var(--ink-soft);
   background: rgb(var(--shade) / calc(var(--shade-k) * 0.22));
-  border: 1px solid rgba(198, 162, 84, 0.16);
-  border-radius: 10px;
-  font-size: 12.5px;
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--radius-md);
+  font-size: 13px;
 }
 
 .dpr-box strong {
@@ -295,8 +294,8 @@ select.dpr-in option {
   gap: 0;
   padding: 2px 12px;
   background: rgb(var(--shade) / calc(var(--shade-k) * 0.22));
-  border: 1px solid rgba(198, 162, 84, 0.16);
-  border-radius: 10px;
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--radius-md);
 }
 
 .dpr-facts > div {
@@ -305,7 +304,7 @@ select.dpr-in option {
   justify-content: space-between;
   gap: 12px;
   min-height: 36px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .dpr-facts > div + div {
@@ -333,7 +332,7 @@ select.dpr-in option {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .dpr-ok {
@@ -347,8 +346,8 @@ select.dpr-in option {
 .dpr-ok svg,
 .dpr-err svg {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   margin-top: 1px;
 }
 
@@ -362,11 +361,11 @@ select.dpr-in option {
   max-width: calc(100vw - 32px);
   padding: 12px;
   color: var(--ink);
-  font-family: 'Poppins', 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  font-family: 'Poppins', 'Segoe UI', sans-serif;
   font-size: 13px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 20px 48px rgb(var(--shade) / calc(var(--shade-k) * 0.6));
   animation: dpr-dlg-up 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
@@ -411,7 +410,7 @@ select.dpr-in option {
   color: var(--muted);
   background: none;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 
@@ -457,7 +456,7 @@ select.dpr-in option {
   color: var(--ink-soft);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -626,7 +625,7 @@ select.dpr-in option {
 .dpr-in.dpr-in--sm {
   height: 32px;
   padding: 0 10px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 /* A field shown as text: kept elsewhere (APG Onboard), so it reads but doesn't edit. */
@@ -706,8 +705,8 @@ select.dpr-in option {
   position: absolute;
   top: 50%;
   left: 11px;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   color: var(--quiet-dim);
   transform: translateY(-50%);
   pointer-events: none;
@@ -739,14 +738,14 @@ select.dpr-in option {
   color: var(--muted);
   background: none;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: color 140ms ease-out, background-color 140ms ease-out;
 }
 
 .dpr-icon-btn svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 
 .dpr-icon-btn:hover:not(:disabled) {
@@ -766,7 +765,7 @@ select.dpr-in option {
 /* A list in a pop-up: quiet column heads, then a row a card. */
 .dpr-list-h {
   gap: 8px;
-  padding: 0 11px 6px;
+  padding: 0 12px 6px;
   color: var(--quiet-dim);
   font-size: 12px;
   font-weight: 500;
@@ -775,10 +774,10 @@ select.dpr-in option {
 :where(.dpr-dlg) .dpr-row {
   gap: 8px;
   align-items: center;
-  padding: 7px 10px;
+  padding: 8px 10px;
   background: rgb(var(--shade) / calc(var(--shade-k) * 0.2));
   border: 1px solid var(--line-faint);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   transition: border-color 140ms ease-out;
 }
 
@@ -817,7 +816,7 @@ select.dpr-in option {
   font-size: 13px;
   text-align: center;
   border: 1px dashed var(--line-soft);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 /* ---- The report pop-ups (Weekly School Report, Intern Turnover) ---- */
@@ -831,8 +830,8 @@ select.dpr-in option {
   gap: 12px;
   padding: 12px;
   background: rgb(var(--shade) / calc(var(--shade-k) * 0.2));
-  border: 1px solid rgba(198, 162, 84, 0.16);
-  border-radius: 12px;
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--radius-lg);
 }
 
 .dpr-panel-f {
@@ -852,7 +851,7 @@ select.dpr-in option {
   gap: 6px 10px;
   min-width: 0;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .dpr-who > strong {
@@ -882,13 +881,13 @@ select.dpr-in option {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 3px 0 11px;
+  padding: 0 3px 0 12px;
 }
 
 .dpr-combo > svg {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   color: var(--quiet-dim);
 }
 
@@ -951,12 +950,12 @@ select.dpr-in option {
   justify-content: space-between;
   gap: 10px;
   width: 100%;
-  padding: 7px 8px;
+  padding: 8px;
   color: var(--ink-soft);
   text-align: left;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: background-color 120ms ease-out;
 }
@@ -1003,7 +1002,7 @@ select.dpr-in option {
 .dpr-opts-none {
   padding: 20px 10px;
   color: var(--quiet-dim);
-  font-size: 12.5px;
+  font-size: 13px;
   text-align: center;
 }
 
@@ -1012,13 +1011,13 @@ select.dpr-in option {
   overflow: auto;
   background: rgb(var(--shade) / calc(var(--shade-k) * 0.2));
   border: 1px solid var(--line-faint);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 
 .dpr-dlg-b.is-split > .dpr-sheet {
   flex: 1 1 auto;
   min-height: 160px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .dpr-sheet-none {
@@ -1044,7 +1043,7 @@ select.dpr-in option {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .dpr-sheet-card-h strong {
@@ -1088,14 +1087,14 @@ select.dpr-in option {
 }
 
 .dpr-table .dpr-table-k {
-  padding-top: 18px;
+  padding-top: 16px;
   color: var(--ink);
   font-weight: 600;
   white-space: nowrap;
 }
 
 .dpr-table .dpr-table-q {
-  padding-top: 18px;
+  padding-top: 16px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -1128,7 +1127,7 @@ select.dpr-in option {
 /* A note that grows with what's typed (AutoResizeTextarea sets its height). */
 .dpr-in.dpr-area {
   min-height: 40px;
-  padding: 8px 11px;
+  padding: 8px 12px;
   overflow: hidden;
   line-height: 1.55;
   resize: none;
@@ -1141,8 +1140,8 @@ select.dpr-in option {
 .dpr-in.dpr-in--xs {
   width: auto;
   height: 30px;
-  padding: 0 26px 0 9px;
-  font-size: 12.5px;
+  padding: 0 24px 0 8px;
+  font-size: 13px;
   font-weight: 600;
   background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%;
 }
@@ -1153,12 +1152,12 @@ select.dpr-in option {
   align-items: center;
   gap: 6px;
   color: var(--quiet-dim);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .dpr-state svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 .dpr-state.is-dirty {
@@ -1173,7 +1172,7 @@ select.dpr-in option {
 .dpr-saved {
   display: inline-block;
   margin-left: 8px;
-  padding: 0 7px;
+  padding: 0 8px;
   color: var(--success);
   background: rgba(152, 210, 168, 0.1);
   border-radius: 999px;
@@ -1207,7 +1206,7 @@ select.dpr-in option {
 
 .dpr-doc td {
   position: relative;
-  padding: 14px 18px;
+  padding: 14px 16px;
   vertical-align: top;
   background: rgb(var(--shade) / calc(var(--shade-k) * 0.18));
   border: 1px solid var(--line-soft);

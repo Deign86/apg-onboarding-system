@@ -122,7 +122,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors whitespace-nowrap"
               title="View the proposal pitch deck to present to management"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+              <Sparkles className="w-4 h-4 text-amber-600" />
               <span className="hidden sm:inline">System Proposal</span>
               <span className="sm:hidden">Pitch</span>
             </button>
@@ -142,7 +142,7 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-500 font-medium flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+              <Calendar className="w-4 h-4 text-slate-400" />
               Report Date:
             </span>
             <input
@@ -156,7 +156,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-500 font-medium flex items-center gap-1">
-              <UserCheck className="w-3.5 h-3.5 text-slate-400" />
+              <UserCheck className="w-4 h-4 text-slate-400" />
               Working as:
             </span>
             <select
@@ -218,7 +218,7 @@ export const Header: React.FC<HeaderProps> = ({
                     : 'text-slate-600 hover:bg-slate-200/50'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-4 h-4" />
                 <span>{item.label}</span>
               </button>
             );

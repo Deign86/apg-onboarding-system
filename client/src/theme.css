@@ -67,6 +67,17 @@
   --scrollbar-thumb: #3a3426;
   --scrollbar-thumb-hover: #8d753e;
   --scrollbar-track: #0d0e0c;
+  /*
+   * Corners, each 4px in from the last, as Keystone's (Deign86/apg-keystone, docs/adr/0093): a panel, a dialog or a menu;
+   * what sits in it (buttons, fields, tabs, notices); a mark in that (a tick box, a tag).
+   */
+  --radius-lg: 12px;
+  --radius-md: 8px;
+  --radius-sm: 4px;
+  /* Gold edges, always 1px: between rows and parts; round a panel or a group; round what can be pressed or is chosen. */
+  --edge-soft: rgba(198, 162, 84, .15);
+  --edge: rgba(198, 162, 84, .22);
+  --edge-strong: rgba(198, 162, 84, .42);
   color-scheme: dark;
 }
 
@@ -126,5 +137,15 @@
   --scrollbar-thumb: #d4c8ad;
   --scrollbar-thumb-hover: #b08d46;
   --scrollbar-track: #f1ece1;
+  --edge-soft: rgba(176, 141, 70, .22);
+  --edge: rgba(176, 141, 70, .32);
+  --edge-strong: rgba(138, 104, 32, .5);
   color-scheme: light;
+}
+
+/* One line weight for every icon, as in every APG app. In a layer, so a tick in its box can still say its own. */
+@layer base {
+  .lucide {
+    stroke-width: 1.75;
+  }
 }

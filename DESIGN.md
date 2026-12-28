@@ -29,6 +29,8 @@ typography:
     fontFamily: Orbitron
   fs-12:
     fontSize: 0.75rem
+  fs-13:
+    fontSize: 0.8125rem
   fs-14:
     fontSize: 0.875rem
   fs-16:
@@ -43,8 +45,8 @@ typography:
     fontSize: 3.75rem
 rounded:
   sm: 4px
-  md: 6px
-  lg: 8px
+  md: 8px
+  lg: 12px
 components:
   button-primary:
     backgroundColor: "{colors.gold}"
@@ -87,19 +89,23 @@ Write a palette colour as its theme token (`var(--ink)`, or `text-(--ink)` in Ta
 
 ## Typography
 
-Use Poppins for all interface text. Use Orbitron only for the brand name, the clock, the kiosk greeting, headings and large times.
+Use Poppins for all interface text. Use Orbitron only for the brand name, the clock and the kiosk greeting. Headings are Poppins semibold.
 
 Set badges, counts and small times in Poppins with tabular numerals.
 
-Map the size scale by role:
+Every APG app uses the same six sizes:
 - fs-12: small labels and table text
-- fs-14: body
+- fs-13: body on the admin pages
+- fs-14: body on the intern's page and Daily Progress
 - fs-16: section headings
 - fs-20: page titles
 - fs-28: large titles
-- fs-40 and fs-60: the kiosk greeting
 
-On the kiosk and admin pages, every step above fs-12 shrinks by about 10% so each screen fits a 150% scaled laptop. fs-12 stays the floor.
+The kiosk greeting is larger (fs-40 and fs-60), because it is read from across a room. fs-12 is the floor.
+
+## Icons
+
+Use Lucide icons at 16px beside words and 20px on their own, all at a line weight of 1.75, which `theme.css` sets once. Mark a box that finds things with a magnifier.
 
 ## Layout
 
@@ -111,6 +117,8 @@ Keep toolbars to one row: the filters or fields, then the main action, then seco
 
 Stack panels into a single column on tablets and phones.
 
+Take spaces from one scale: 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 40 px. Space groups things: 6 between a label and its field, 8 to 12 between things that belong together, 16 to 24 between groups. A panel's words start the same distance from its edge as its heading.
+
 ## Elevation & Depth
 
 Raise panels with glass: a translucent dark gradient over a backdrop blur, a glass-edge border, a faint top highlight and a deep soft shadow.
@@ -119,7 +127,9 @@ Give the gold thumb of switches and tabs a soft vertical gradient and a thin lig
 
 ## Shapes
 
-Use rounded.lg for panels and cards, and rounded.md for buttons, fields and other controls.
+Use rounded.lg for panels, cards, tables and pop-ups, rounded.md for buttons, fields and other controls, and rounded.sm for what sits inside a control. Keystone uses the same three, so a part that looks the same works the same in every APG app. In CSS they are `--radius-lg`, `--radius-md` and `--radius-sm`. The ID card keeps its own corner, because it is drawn like the printed one.
+
+Draw gold lines in three strengths: `--edge-soft` divides inside a panel, `--edge` outlines a panel or a quiet control, and `--edge-strong` marks what is hovered or picked. Don't write a new opacity.
 
 Make mode switches and the admin tab bar full pills, with a round thumb that slides between options.
 

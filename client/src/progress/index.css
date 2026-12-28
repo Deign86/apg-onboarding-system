@@ -5,7 +5,7 @@
 
 @layer base {
   .apg-dpr-root {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: var(--black);
     color: var(--ink);
   }
@@ -16,15 +16,10 @@
 
   .apg-dpr-root h1,
   .apg-dpr-root h2,
-  .apg-dpr-root h3,
-  .apg-dpr-root .font-tech {
-    font-family: 'Orbitron', 'Outfit', 'Plus Jakarta Sans', sans-serif;
-    letter-spacing: 0.06em;
+  .apg-dpr-root h3 {
+    font-family: 'Poppins', sans-serif;
   }
 
-  .apg-dpr-root .font-display {
-    font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
-  }
 
   .apg-dpr-root ::selection {
     background-color: rgba(198, 162, 84, 0.32);
@@ -89,11 +84,10 @@
   }
 
   .apg-dpr-root .dpr-title {
-    font-family: 'Orbitron', sans-serif;
-    font-size: 1.125rem;
+    font-family: 'Poppins', sans-serif;
+    font-size: 1.25rem;
     font-weight: 600;
     line-height: 1.25;
-    letter-spacing: 0.02em;
     color: var(--ink);
   }
 
@@ -111,8 +105,8 @@
     height: 34px;
     padding: 0 14px;
     border: 1px solid transparent;
-    border-radius: 6px;
-    font-size: 0.75rem;
+    border-radius: var(--radius-md);
+    font-size: .75rem;
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
@@ -122,8 +116,8 @@
 
   .apg-dpr-root .dpr-btn svg {
     flex: none;
-    width: 15px;
-    height: 15px;
+    width: 16px;
+    height: 16px;
   }
 
   .apg-dpr-root .dpr-btn:focus-visible,
@@ -150,7 +144,7 @@
   .apg-dpr-root .dpr-btn-outline {
     color: var(--ink);
     background: rgb(var(--shade) / calc(var(--shade-k) * 0.18));
-    border-color: rgba(198, 162, 84, 0.42);
+    border-color: var(--edge-strong);
   }
 
   .apg-dpr-root .dpr-btn-outline:hover {
@@ -179,7 +173,7 @@
     align-items: center;
     gap: 6px;
     margin-top: 2px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 14px;
     letter-spacing: 0.02em;
@@ -248,9 +242,9 @@
     color: var(--ink);
     background-color: rgb(var(--shade) / calc(var(--shade-k) * 0.24));
     border: 1px solid rgba(198, 162, 84, 0.6);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    font-size: 0.75rem;
+    font-size: .75rem;
     cursor: pointer;
     transition: border-color 160ms ease-out, box-shadow 160ms ease-out;
   }
@@ -284,7 +278,7 @@
     border-radius: 999px;
     background: rgba(198, 162, 84, 0.16);
     color: var(--gold-bright);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.3;
   }

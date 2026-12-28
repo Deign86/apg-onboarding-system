@@ -1563,7 +1563,7 @@ export function DailyProgressApp({ className = '' }: DailyProgressAppProps = {})
                   className="dpr-field w-full sm:w-auto justify-between"
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">
-                    <Calendar className="w-3.5 h-3.5 text-(--gold) shrink-0" />
+                    <Calendar className="w-4 h-4 text-(--gold) shrink-0" />
                     <span className="font-semibold text-(--ink) truncate">
                       {selectedDay === 'all' ? (
                         <>
